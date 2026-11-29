@@ -18,7 +18,7 @@ import { OrbitCamera } from '../../src/lib/linkage/camera3d';
 import type { Vec3 } from '../../src/lib/linkage/solver3d';
 import { COHABIT_BAKE_URL, unpackTrajectories } from '../../src/lib/space/cohabit-bake-format';
 import { fetchMeshBuffer, forgetMeshBuffer } from '../../src/lib/linkage/mesh-fetch';
-import { VIGNETTES, VignetteSim, vignetteLayout, vignetteScript, type SpaceSimLike, type VignetteKey } from '../../src/lib/space/cohabit-vignette';
+import { STILL_SCENES, VIGNETTES, VignetteSim, vignetteLayout, vignetteScript, type SpaceSimLike, type VignetteKey } from '../../src/lib/space/cohabit-vignette';
 import { DESIGN, SOURCES, formText, roleName, type Source, type UnitDesign } from '../../src/lib/space/cohabit-design';
 import { logicalToCss, projectLogical } from '../../src/lib/linkage/machine-behavior';
 import { ruleReadout, unitReasons, type RuleHit, type RuleRow } from '../../src/lib/space/cohabit-reasons';
@@ -30,12 +30,13 @@ import {
   COHABIT_PIVOT,
   FRAMES,
   SHELTER,
+  DUAL_RISE,
+  shelterBands,
   UNIT_DUAL_DEFS,
   UNIT_DUAL_OPTS,
   bakedGet,
   bakedKey,
   bakedPut,
-  unitFormPlan,
   type BakeJob,
   type BakeOpts,
   type BakeReply,
@@ -124,9 +125,9 @@ import {
  * 默认开。开着时：静止态的单元只画外皮（带子、键、带间的膜都在皮里面，不画）；有带子在让路的单元，门那里接缝片张开，
  * 带子与键照画，从门口看得见里面。关掉 = 回到结构视图（带子 + 键 + 半透明的膜）。
  *
- * **按用途定形（2026-10-30）**：当桌子的那台按家具定高，给猫落的那台在三种形里随机抽一种（cohabit-solid `unitFormPlan` /
- * `UNIT_FORM_ODDS`）：平台、有顶的一台（338 节布全部铺出去成上下两块方台，上台只盖半圈）、整圈两层；下台 0.90 m 给猫。
- * 落在坐着的人身边 1.5 m 内的那台多半落成有顶的、敞开那半圈朝那个人，猫坐进有顶那半边看他。两组轨迹（平台三档、两层六条，
+ * **按用途定形（2026-11-28 改）**：当桌子的那台按家具定高；落在坐着的人身边 1.5 m 内的台成有顶的一台（338 节布全部铺出去成
+ * 上下两块方台，上台只盖半圈，下台 0.90 m 给猫，敞开那半圈朝那个人，猫坐进有顶那半边看他）；别处的台只成平台
+ * （cohabit-solid `unitFormPlan`，平面模型用同一个判断记在 `CohabitSim.roofed`）。两组轨迹（平台三档、两层六条，
  * 都带让路回程与键）在后台线程里烘（cohabit-bake.worker.ts），两层那组烘完之前全照平台落。抽签用仿真的种子，不动仿真的随机数，
  * 平面模型逐位不变。两层的单元逐条摆（不进整台网格），上夹环、芯、吊杆、键、外皮都按它自己那组轨迹（`orders[u]`）取。
  *
@@ -219,10 +220,10 @@ const COPY = {
     title: '人猫同台 · 立体',
     sub: (side: number, roomH: number) => `8×8 · 方台边长 ${side.toFixed(2)} m · 房高 ${roomH.toFixed(2)} m · ${SCENE.people} 位访客 · ${SCENE.cats} 只猫`,
     hint: '拖拽旋转 · 单元平时收在天花下，按实验 2-14 的规则落下成形、收回、给人让路 · 控制在实验室',
-    hintCtl: '拖拽旋转 · 空间三档对照 · 单元平时收在天花下，按实验 2-14 的规则落下成形、收回，挡路的带各自收回 · 给猫落的台随机成平台、半圈有顶的两层或整圈两层，坐着的人身边那台多半是有顶的、朝那个人敞开 · 当桌子的台照家具定高 · 蒙皮可关掉看里面的带子与键 · 带子形状取自引擎烘好的关键帧 · 访客的穿着与猫的花色每一场随机、不重样',
+    hintCtl: '拖拽旋转 · 空间三档对照 · 单元平时收在天花下，按实验 2-14 的规则落下成形、收回，挡路的带各自收回 · 坐着的人身边的台给猫多成一层（半圈有顶的两层、朝那个人敞开），猫更愿意走过去；别处的台只成平台 · 当桌子的台照家具定高，沙发前的茶几背后半圈多一层给猫 · 蒙皮可关掉看里面的带子与键 · 带子形状取自引擎烘好的关键帧 · 访客的穿着与猫的花色每一场随机、不重样',
     baking: (p: number) => `算带子轨迹 ${Math.round(p * 100)}%`,
-    line: (t: number, formed: number, total: number, c: Record<EventKind, number>, roofed: number) =>
-      `t ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')} · 成形 ${formed} / ${total}${roofed ? ` · 有顶的台 ${roofed}` : ''} · 共视 ${c.gaze} · 共温 ${c.warmth} · 共触 ${c.touch} · 交接 ${c.pass}`,
+    line: (t: number, formed: number, total: number, c: Record<EventKind, number>, roofed: number, coUse: number) =>
+      `t ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')} · 成形 ${formed} / ${total}${roofed ? ` · 有顶的台 ${roofed}` : ''} · 共视 ${c.gaze} · 共温 ${c.warmth} · 共触 ${c.touch} · 交接 ${c.pass} · 共用单元 ${coUse}`,
     aria: '一间房里 8×8 个方形的收缩张紧外皮单元平时收在天花下，六位访客在地上走、站、坐，四只猫在方台上；单元按人猫同台的规则落下成形、收回，挡路的带各自收回',
     space: '空间',
     shell: '蒙皮',
@@ -235,10 +236,10 @@ const COPY = {
     title: 'People and cats together, in 3D',
     sub: (side: number, roomH: number) => `8×8 · square platform ${side.toFixed(2)} m · room ${roomH.toFixed(2)} m high · ${SCENE.people} visitors · ${SCENE.cats} cats`,
     hint: 'Drag to orbit · units rest stowed at the ceiling, then descend, form, retract and give way under the Lab 2-14 rules · controls in the lab',
-    hintCtl: 'Drag to orbit · three spaces to compare · units rest stowed at the ceiling, then descend and form under the Lab 2-14 rules, bands in the way retract on their own · a unit lowered for a cat takes one of three forms at random (flat, two levels roofed over half, or two levels all round), and beside a seated visitor it is usually roofed at the back and open toward that visitor · units used as tables keep the height set by the furniture · turn the skin off to see the bands and keys inside · band shapes come from baked engine keyframes · outfits and coats are dealt at random each run, no two alike',
+    hintCtl: 'Drag to orbit · three spaces to compare · units rest stowed at the ceiling, then descend and form under the Lab 2-14 rules, bands in the way retract on their own · a unit that comes down beside a seated visitor gets a second level for the cat, roofed at the back and open toward that visitor, and cats are more willing to move onto it; units elsewhere are flat platforms · units used as tables keep the height set by the furniture, and a coffee table gets an upper shelf for a cat over its back half · turn the skin off to see the bands and keys inside · band shapes come from baked engine keyframes · outfits and coats are dealt at random each run, no two alike',
     baking: (p: number) => `baking band trajectory ${Math.round(p * 100)}%`,
-    line: (t: number, formed: number, total: number, c: Record<EventKind, number>, roofed: number) =>
-      `t ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')} · formed ${formed} / ${total}${roofed ? ` · roofed ${roofed}` : ''} · co-gaze ${c.gaze} · co-warmth ${c.warmth} · contact ${c.touch} · crossing ${c.pass}`,
+    line: (t: number, formed: number, total: number, c: Record<EventKind, number>, roofed: number, coUse: number) =>
+      `t ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')} · formed ${formed} / ${total}${roofed ? ` · roofed ${roofed}` : ''} · co-gaze ${c.gaze} · co-warmth ${c.warmth} · contact ${c.touch} · crossing ${c.pass} · shared unit ${coUse}`,
     aria: 'A room with an 8×8 field of square contracting-skin units stowed at the ceiling; six visitors walk, stand and sit on the floor, four cats live on the square platforms; units descend, form and retract under the cohabitation rules and bands in the way retract on their own',
     space: 'space',
     shell: 'skin',
@@ -323,11 +324,12 @@ export function CohabitSpaceBench({
   const shellRef = useRef(true);
   const [shell, setShell] = useState(true);
   const [view, setView] = useState<ViewKey>('axon');
-  const [hud, setHud] = useState<{ t: number; formed: number; total: number; counts: Record<EventKind, number>; bake: number; note: string; side: number; roomH: number; roofed: number; beat: { zh: string; en: string } | null; dur: number; field: number }>({
+  const [hud, setHud] = useState<{ t: number; formed: number; total: number; counts: Record<EventKind, number>; bake: number; note: string; side: number; roomH: number; roofed: number; coUse: number; beat: { zh: string; en: string } | null; dur: number; field: number }>({
     field: 0,
     beat: null,
     dur: 0,
     roofed: 0,
+    coUse: 0,
     t: 0,
     formed: 0,
     total: COHABIT.SEATS.GRID * COHABIT.SEATS.GRID,
@@ -345,7 +347,7 @@ export function CohabitSpaceBench({
     const preset = vignette ? null : (planFromHash('2-15', SPACE_MODES.map((m) => m.key)) as SpaceMode | null);
     let spaceKey: SpaceMode = preset ?? 'live';
     if (preset) setSpace(preset);
-    const vigPreset = vignette ? (planFromHash('2-16', VIGNETTES.map((v) => v.key)) as VignetteKey | null) : null;
+    const vigPreset = vignette ? (planFromHash('2-16', [...VIGNETTES, ...STILL_SCENES].map((v) => v.key)) as VignetteKey | null) : null;
     let vigKeyNow: VignetteKey = vigPreset ?? 'guide';
     if (vigPreset) setVigKey(vigPreset);
     let seed = SCENE.seed;
@@ -697,14 +699,15 @@ export function CohabitSpaceBench({
     // 每条带在成形段两条路上走到哪一格（stepBandCursor：涨走正向路、退走回程路，反向时跳到另一条路上形状最近的格）
     let cursors = bandCursors(layout.units.length * BANDS);
     let frameOf = new Int32Array(layout.units.length * BANDS);
-    // 每台落下时抽的形（unitFormPlan）：当桌子的那台照平台；给猫落的在 平台 / 有顶的一台 / 整圈两层 里抽一种。
-    // 排法在开始落下那一刻定、收回天花之前不换（作者 10-06「换形先收回再落」）。roofOn = 两层（有顶的或整圈的）；
-    // roofToward = 有顶的那台敞开那半圈朝哪（整圈两层是 NaN）；dropSerial = 这台第几次落下（抽签用）；
+    // 每台落下时的形（平面模型定，CohabitSim.roofed）：坐着的人身边的台给猫多成一层，别处只成平台。
+    // 排法在开始落下那一刻定、收回天花之前不换（作者 10-06「换形先收回再落」）。roofOn = 两层；
+    // roofToward = 有顶的那台敞开那半圈朝哪（小样的整圈两层是 NaN）；
     // orders[u][j] = 这台第 j 条带取哪条轨迹（平台 = UNIT_ORDER；两层 = 两块都成 / 只成下台那三档）
     let roofOn = new Uint8Array(layout.units.length);
     let planSet = new Uint8Array(layout.units.length);
-    let dropSerial = new Int32Array(layout.units.length);
     let roofToward = new Float32Array(layout.units.length);
+    // 茶几兼猫台（teaShelfToward，2026-11-28）：沙发前的茶几那台落下时，朝座位那半圈只成下台、背后半圈两块都成，猫站上台
+    let teaOn = new Uint8Array(layout.units.length);
     let orders: (readonly number[])[] = layout.units.map(() => UNIT_ORDER);
     /** 换了场地（小样换一个）：按新的格数重摆所有逐台的东西 */
     const relayout = (): void => {
@@ -721,8 +724,8 @@ export function CohabitSpaceBench({
       frameOf = new Int32Array(U * BANDS);
       roofOn = new Uint8Array(U);
       planSet = new Uint8Array(U);
-      dropSerial = new Int32Array(U);
       roofToward = new Float32Array(U);
+      teaOn = new Uint8Array(U);
       orders = layout.units.map(() => UNIT_ORDER);
       bakeRoom();
       bakePlates();
@@ -789,8 +792,6 @@ export function CohabitSpaceBench({
         else if (sim.furn) for (let u = 0; u < layout.units.length; u++) if (sim.tableBy[u] >= 0) tableWant[u] = tableTopFor(sim.furn.rects[sim.tableBy[u]]);
         const dtT = Math.max(0, Math.min(0.1 * timeRef.current, sim.t - tableT));
         tableT = sim.t;
-        // 正坐着的人的座位（有顶的一台朝离它最近的那个人敞开）
-        const seated = sim.people.filter((p) => p.seated && p.seat !== null).map((p) => sim.seats[p.seat as number]);
         roofed = 0;
         for (let u = 0; u < layout.units.length; u++) {
           const c = rig.cells[u];
@@ -804,32 +805,23 @@ export function CohabitSpaceBench({
           if (deg <= 1e-4) {
             planSet[u] = 0;
             roofOn[u] = 0;
+            teaOn[u] = 0;
             orders[u] = UNIT_ORDER;
           } else if (!planSet[u]) {
             planSet[u] = 1;
-            // 第几次落下照数（与两层那组烘没烘完无关），抽签只看种子、第几台、第几次
-            const serial = dropSerial[u]++;
+            // 成什么形由平面模型定（CohabitSim.roofed，cohabit-solid unitFormPlan 的判断）：坐着的人身边的台给猫多成一层，别处只成平台
             const plan = !dualReady
               ? null
               : sim.formOf
                 ? sim.formOf(u)
-                : sim.furn
-                ? unitFormPlan({
-                    seed,
-                    unit: u,
-                    serial,
-                    layout,
-                    at: layout.units[u],
-                    seated,
-                    rects: sim.furn.rects,
-                    tableUnit: sim.tableBy[u] >= 0 || sim.seats.some((st) => st.table === u),
-                    count: BANDS,
-                  })
-                : null;
+                : sim instanceof CohabitSim && sim.roofed[u]
+                  ? { form: sim.roofed[u] === 2 ? 'tea' : 'half', toward: sim.roofFace[u], bands: shelterBands(sim.roofFace[u], BANDS) }
+                  : null;
             if (plan && plan.bands) {
               const bands = plan.bands;
               roofOn[u] = 1;
               roofToward[u] = plan.toward ?? NaN;
+              teaOn[u] = (plan as { form?: string }).form === 'tea' ? 1 : 0;
               orders[u] = UNIT_ORDER.map((t, j) => (bands[j] ? DUAL_BOTH : DUAL_LOWER) + t);
             }
             // 小样的续坡 / 先低后高：平台三档，各条带的台面各抬一点（liftTrajectory，纯平移）
@@ -839,8 +831,13 @@ export function CohabitSpaceBench({
           const roof = roofOn[u] === 1;
           if (roof) {
             // 小样的台面高度由脚本给（茶几那台的下台 0.42 m），不按 2-15 给猫的两层台的 0.90 m
-            if (!sim.topOf) tableWant[u] = SHELTER.lowerTop;
-            roofed++;
+            // 茶几兼猫台的下台就是茶几：有人用着按家具定高；人走了、猫还在上面时停在原来的高度，不动
+            if (sim.topOf) roofed++;
+            else if (teaOn[u]) tableWant[u] = sim.furn && sim.tableBy[u] >= 0 ? tableTopFor(sim.furn.rects[sim.tableBy[u]]) : tableTop[u];
+            else {
+              tableWant[u] = SHELTER.lowerTop;
+              roofed++;
+            }
           }
           const order = orders[u];
           // 整束布的高度跟单元的升降程度走；让路的带走收直回程、按上夹环截（pickUnitBands）；立杆下端跟布束底
@@ -1034,11 +1031,13 @@ export function CohabitSpaceBench({
         const key = `c-${pl.pose}-${pl.tail}-${pl.bend.toFixed(3)}-${k}|${look.coat}`;
         const r = rigOf(key, () => catRig({ unit: UNITS_PER_M, pose: pl.pose, tail: pl.tail, bend: pl.bend, phase: k / WALK_FRAMES.cat, coat: look.coat }));
         // 台上的猫站在自己那台的台面上（各台高度不同；两层的是下台）；跨台时按走到几成在两台之间插值
+        // 茶几兼猫台：猫站的是上台（下台是人的茶几）
+        const catTop = (i: number): number => tableTop[i] + (teaOn[i] ? DUAL_RISE : 0);
         const under = c.h !== undefined ? c.h :
           support.length === 2 && pl.t !== undefined
-            ? tableTop[support[0].i] + (tableTop[support[1].i] - tableTop[support[0].i]) * pl.t
+            ? catTop(support[0].i) + (catTop(support[1].i) - catTop(support[0].i)) * pl.t
             : support.length
-              ? Math.max(...support.map((u) => tableTop[u.i]))
+              ? Math.max(...support.map((u) => catTop(u.i)))
               : TABLE_TOP.stand;
         // 地面上的猫照旧踩地；小样里正在跳上跳下的猫按脚本给的高度（c.h），2-15 的猫没有 h，逐位不变
         const footY = pl.onPlatform ? ROOM.FLOOR_Y - under * UNITS_PER_M - pl.lift * UNITS_PER_M : ROOM.FLOOR_Y - (c.h ?? 0) * UNITS_PER_M;
@@ -1184,10 +1183,11 @@ export function CohabitSpaceBench({
       const s = sim.summary();
       const ready = vignette ? (dualReady ? 1 : trajs ? 0.5 + bakeP / 2 : bakeP / 2) : trajs ? 1 : bakeP;
       const beat = sim instanceof VignetteSim ? sim.beat() : null;
-      const key = `${Math.floor(s.t)}|${s.formed}|${roofed}|${s.ledger.counts.gaze}|${s.ledger.counts.warmth}|${s.ledger.counts.touch}|${s.ledger.counts.pass}|${Math.round(ready * 20)}|${beat ? beat.t : ''}`;
+      const coUse = sim instanceof CohabitSim ? sim.coUse.count : 0;
+      const key = `${Math.floor(s.t)}|${s.formed}|${roofed}|${coUse}|${s.ledger.counts.gaze}|${s.ledger.counts.warmth}|${s.ledger.counts.touch}|${s.ledger.counts.pass}|${Math.round(ready * 20)}|${beat ? beat.t : ''}`;
       if (key === lastHud) return;
       lastHud = key;
-      setHud((h) => ({ ...h, t: s.t, formed: s.formed, roofed, counts: { ...s.ledger.counts }, bake: ready, beat, dur: sim instanceof VignetteSim ? sim.script.duration : 0 }));
+      setHud((h) => ({ ...h, t: s.t, formed: s.formed, roofed, coUse, counts: { ...s.ledger.counts }, bake: ready, beat, dur: sim instanceof VignetteSim ? sim.script.duration : 0 }));
     };
 
     bakeGroup(
@@ -1233,7 +1233,6 @@ export function CohabitSpaceBench({
       tableTop.fill(TABLE_TOP.stand);
       roofOn.fill(0);
       planSet.fill(0);
-      dropSerial.fill(0);
       orders.fill(UNIT_ORDER);
       resetRules();
       lastHud = '';
@@ -1339,7 +1338,7 @@ export function CohabitSpaceBench({
   }, []);
 
   const vt = VIG_COPY[lang];
-  const vigMeta = VIGNETTES.find((v) => v.key === vigKey)!;
+  const vigMeta = [...VIGNETTES, ...STILL_SCENES].find((v) => v.key === vigKey)!;
   // 小样的标签与图例：每台在这件事里做什么、成什么形、用上了哪几台研究（形由 cohabit-design 给，见 cohabit-vignette）
   const vigTags = useMemo(() => {
     if (!vignette) return [];
@@ -1420,7 +1419,7 @@ export function CohabitSpaceBench({
           </div>
         ) : (
           <div className="lab-hud br">
-            <div className="dim">{hud.bake < 1 ? t.baking(hud.bake) : t.line(hud.t, hud.formed, hud.total, hud.counts, hud.roofed)}</div>
+            <div className="dim">{hud.bake < 1 ? t.baking(hud.bake) : t.line(hud.t, hud.formed, hud.total, hud.counts, hud.roofed, hud.coUse)}</div>
           </div>
         )}
         <div className="lab-hud bl dim" style={vignette ? { maxWidth: '46%' } : undefined}>{hud.note ? tx('3D preview unavailable') : vignette ? vt.hint : controls ? t.hintCtl : t.hint}</div>

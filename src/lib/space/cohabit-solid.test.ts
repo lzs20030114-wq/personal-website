@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DUAL, DUAL_STOWED, SHELTER, UNIT_DUAL_DEFS, UNIT_DUAL_OPTS, dualUnitSpec, membraneIndexAt, shelterBands, shelterClear, shelterToward, unitFormPlan, UNIT_FORM_ODDS, BRIDGE_BASE, DOOR_BASE, DOOR_EPS, FRAMES, SHELL, bakeUnitShell, shellCoverVerts, shellGoreVerts, shellJoins, bandVertsAt, bakeBandKeys, boxesMesh, bakeHanger, bakeUnitKeys, bakeUnitMech, FURN_ERGO, HOIST, STEADY, TABLE_TOP, bandTop, clipToReel, doorFrame, isDoorFrame, pickUnitBands, rigYForTop, tableTopFor, bandCursors, bandPaths, membraneIndex, membraneJoins, resetBandCursors, stepBandCursor, TrajectoryBaker, UNITS_PER_M, UNIT_BAND, UNIT_CUT, UNIT_ORDER, UNIT_SHAPE, UNIT_STORED, UNIT_TIERS, UnitBaker, bakeBand, bakeMembrane, bakeUnit, bakeUnitSkin, bandFrame, bandTopology, catPlacement, figureYaw, furnitureBoxes, hoistProfile, platesMesh, platformBand, platformSide, postsMesh, rigFor, roomMesh, seatSpecOf, unitDrop, unitFootY, unitTopY } from './cohabit-solid';
+import { DUAL, DUAL_STOWED, SHELTER, UNIT_DUAL_DEFS, UNIT_DUAL_OPTS, dualUnitSpec, membraneIndexAt, shelterBands, shelterClear, shelterToward, teaShelfToward, roofToward, standardSceneSim, DUAL_RISE, unitFormPlan, BRIDGE_BASE, DOOR_BASE, DOOR_EPS, FRAMES, SHELL, bakeUnitShell, shellCoverVerts, shellGoreVerts, shellJoins, bandVertsAt, bakeBandKeys, boxesMesh, bakeHanger, bakeUnitKeys, bakeUnitMech, FURN_ERGO, HOIST, STEADY, TABLE_TOP, bandTop, clipToReel, doorFrame, isDoorFrame, pickUnitBands, rigYForTop, tableTopFor, bandCursors, bandPaths, membraneIndex, membraneJoins, resetBandCursors, stepBandCursor, TrajectoryBaker, UNITS_PER_M, UNIT_BAND, UNIT_CUT, UNIT_ORDER, UNIT_SHAPE, UNIT_STORED, UNIT_TIERS, UnitBaker, bakeBand, bakeMembrane, bakeUnit, bakeUnitSkin, bandFrame, bandTopology, catPlacement, figureYaw, furnitureBoxes, hoistProfile, platesMesh, platformBand, platformSide, postsMesh, rigFor, roomMesh, seatSpecOf, unitDrop, unitFootY, unitTopY } from './cohabit-solid';
 import type { BandTrajectory } from './cohabit-solid';
 import { planLayout } from './unit-activation';
 import { FIGURE, RIG_ANCHOR_Y, ROOM, ringOuter } from './skin-grid';
@@ -12,7 +12,7 @@ import { SKIN, createSkinUnit, renderSmooth } from './skin-unit';
 import { CAT_COATS, catMesh, figureMesh, styleKey as styleKeyOf, type HumanStyle } from './figure';
 import { OUTFITS } from '../../../components/lab/figurePalette';
 import { partBox } from './mesh-shell';
-import { COHABIT, CohabitSim, SQUARE_SCALE, bandAngle, furnRect, rectDist, squarePlanLayout, type FurnRect } from './cohabit';
+import { COHABIT, CohabitSim, SQUARE_SCALE, populateCohabit, scatterCats, bandAngle, furnRect, rectDist, squarePlanLayout, type FurnRect } from './cohabit';
 
 /**
  * 守门：Lab 2-15 立体演示的几何胶水。它不解新物理，错法是尺度错、帧取错、外形错——都不报错，只看着「差不多」。
@@ -1182,73 +1182,140 @@ describe('按用途定形：有顶的一台（2026-10-30，形态方案 §11）'
   });
 });
 
-describe('给猫落的台随机成形（2026-10-30 第二轮）', () => {
+describe('一台落下时成什么形（2026-11-28：坐着的人身边的台给猫多成一层，别处只成平台）', () => {
   const l = { platR: 0.35 };
   const u = { x: 0, y: 0 };
   const chair = { x0: 0.2, x1: 0.8, y0: -0.3, y1: 0.3, kind: 'chair' as const, ergo: true as const };
-  const base = { seed: 11, unit: 7, serial: 0, layout: l, at: u, seated: [] as { x: number; y: number }[], rects: [], tableUnit: false };
+  const base = { layout: l, at: u, seated: [] as { x: number; y: number }[], rects: [], tableUnit: false };
 
-  it('当桌子的那台、压在椅背上方的那台永远是平台', () => {
-    for (let s = 0; s < 200; s++) {
-      expect(unitFormPlan({ ...base, serial: s, tableUnit: true }).form).toBe('flat');
-      expect(unitFormPlan({ ...base, serial: s, rects: [chair] }).form).toBe('flat');
-      expect(unitFormPlan({ ...base, serial: s, seated: [{ x: 0, y: 1.2 }], rects: [chair] }).form).toBe('flat');
-    }
+  it('当桌子的那台、压在椅背上方的那台是平台', () => {
+    expect(unitFormPlan({ ...base, tableUnit: true }).form).toBe('flat');
+    expect(unitFormPlan({ ...base, tableUnit: true, seated: [{ x: 0, y: 1.2 }] }).form).toBe('flat');
+    expect(unitFormPlan({ ...base, rects: [chair] }).form).toBe('flat');
+    expect(unitFormPlan({ ...base, seated: [{ x: 0, y: 1.2 }], rects: [chair] }).form).toBe('flat');
     expect(shelterClear(l, u, [chair])).toBe(false);
     expect(shelterClear(l, u, [{ ...chair, kind: 'sofa' as const }])).toBe(true);
   });
 
-  it('同样的种子、第几台、第几次落下抽出同一种；不碰 Math.random（仿真的随机数流不动）', () => {
+  it('坐着的人 1.5 m 内：上台盖背向他的半圈、正好十条带对十条带；别处只成平台；不抽签', () => {
     const real = Math.random;
     Math.random = () => {
       throw new Error('不该用 Math.random');
     };
     try {
-      for (let s = 0; s < 50; s++) {
-        const a = unitFormPlan({ ...base, serial: s });
-        const b = unitFormPlan({ ...base, serial: s });
-        expect(a.form).toBe(b.form);
-        expect(a.toward).toBe(b.toward);
+      const near = unitFormPlan({ ...base, seated: [{ x: 0, y: 1.2 }] });
+      expect(near.form).toBe('half');
+      expect(near.toward).toBeCloseTo(Math.PI / 2, 12);
+      expect([...(near.bands as Uint8Array)].reduce((a, b) => a + b, 0)).toBe(10);
+      for (let j = 0; j < SQUARE.COUNT; j++) expect(near.bands![j]).toBe(Math.cos(bandAngle(j) - (near.toward as number)) < 0 ? 1 : 0);
+      // 两个人都在 1.5 m 内：朝近的那个
+      expect(unitFormPlan({ ...base, seated: [{ x: 0, y: 1.2 }, { x: -1.0, y: 0 }] }).toward).toBeCloseTo(Math.PI, 12);
+      // 没有人坐着、人在 1.5 m 外：平台
+      for (const seated of [[], [{ x: 0, y: 1.6 }], [{ x: 3, y: 3 }]]) {
+        const p = unitFormPlan({ ...base, seated });
+        expect(p.form).toBe('flat');
+        expect(p.toward).toBeNull();
+        expect(p.bands).toBeNull();
       }
     } finally {
       Math.random = real;
     }
-    const forms = new Set(Array.from({ length: 40 }, (_, s) => unitFormPlan({ ...base, serial: s }).form));
-    expect(forms.size).toBe(3);
   });
 
-  it('抽到各形的频率与 UNIT_FORM_ODDS 相符（共温带里 / 别处两套）', () => {
-    for (const [near, odds] of [
-      [true, UNIT_FORM_ODDS.near],
-      [false, UNIT_FORM_ODDS.other],
-    ] as const) {
-      const n = 4000;
-      const c = { flat: 0, half: 0, full: 0 };
-      for (let i = 0; i < n; i++) c[unitFormPlan({ ...base, seed: 3 + (i % 7), unit: i % 64, serial: Math.floor(i / 64), seated: near ? [{ x: 0, y: 1.2 }] : [] }).form]++;
-      expect(c.half / n).toBeCloseTo(odds.half, 1);
-      expect(c.full / n).toBeCloseTo(odds.full, 1);
-      expect(c.flat / n).toBeCloseTo(1 - odds.half - odds.full, 1);
+  it('茶几兼猫台（2026-11-28）：标准布置四张茶几都成，敞开那半圈盖住用它的每个座位；餐桌那台不成；座位分在两边的不成', () => {
+    const sim = new CohabitSim({ grid: COHABIT.SEATS.GRID, unit: 'square', cover: 'room', trigger: 'posture', seed: 1 });
+    const rects = sim.furn!.rects;
+    const tables = [...new Set(sim.seats.map((s) => s.table).filter((t) => t >= 0))];
+    let tea = 0;
+    for (const t of tables) {
+      const u = sim.layout.units[t];
+      const users = sim.seats.filter((s) => s.table === t);
+      const toward = teaShelfToward(u, sim.seats, rects);
+      if (users.some((s) => rects[s.furn].kind === 'chair')) {
+        expect(toward, `餐桌那台 ${t}`).toBeNull();
+        continue;
+      }
+      expect(toward, `茶几那台 ${t}`).not.toBeNull();
+      tea++;
+      const bands = shelterBands(toward as number);
+      // 上台只盖一半；每个座位都在敞开那半圈里，朝它的那条带只成下台
+      expect([...bands].reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(9);
+      expect([...bands].reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(11);
+      for (const s of users) {
+        const a = Math.atan2(s.y - u.y, s.x - u.x);
+        expect(Math.cos(a - (toward as number))).toBeGreaterThan(0);
+        let near = 0;
+        for (let j = 1; j < SQUARE.COUNT; j++) if (Math.cos(bandAngle(j) - a) > Math.cos(bandAngle(near) - a)) near = j;
+        expect(bands[near]).toBe(0);
+      }
+      // 给了方位，桌子那台就落成这种形；不给照旧是平台
+      const plan = unitFormPlan({ ...base, layout: sim.layout, at: u, rects, tableUnit: true, tea: toward });
+      expect(plan.form).toBe('tea');
+      expect(plan.toward).toBe(toward);
+      expect([...(plan.bands as Uint8Array)]).toEqual([...bands]);
+      expect(unitFormPlan({ ...base, layout: sim.layout, at: u, rects, tableUnit: true, tea: null }).form).toBe('flat');
     }
+    expect(tea).toBe(4);
+    // 上台台面 = 茶几 + DUAL_RISE = 1.00 m，低于坐在沙发上的人的眼睛（约 1.17 m）
+    expect(TABLE_TOP.sofaFront + DUAL_RISE).toBeCloseTo(1.0, 9);
+    // 座位分在台的两边：哪半圈盖上台都会盖到一个人面前，不成
+    const far = furnRect({ kind: 'sofa', x: 9, y: 9, face: [1, 0], ergo: true });
+    const u0 = { x: 0, y: 0, i: 0 };
+    expect(teaShelfToward(u0, [{ x: 1.3, y: 0, table: 0, furn: 0 }, { x: -1.3, y: 0, table: 0, furn: 0 }], [far])).toBeNull();
+    expect(teaShelfToward(u0, [{ x: 1.3, y: 0.2, table: 0, furn: 0 }, { x: 1.3, y: -0.2, table: 0, furn: 0 }], [far])).toBeCloseTo(0, 9);
+    expect(teaShelfToward(u0, [{ x: 1.3, y: 0, table: 3, furn: 0 }], [far])).toBeNull();
   });
 
-  it('有顶的一台：共温带里朝那个人敞开；别处朝四条边之一、正好十条带对十条带；整圈两层二十条全是两块', () => {
-    const dirs = new Set<number>();
-    for (let s = 0; s < 400; s++) {
-      const near = unitFormPlan({ ...base, serial: s, seated: [{ x: 0, y: 1.2 }] });
-      if (near.form === 'half') expect(near.toward).toBeCloseTo(Math.PI / 2, 12);
-      const p = unitFormPlan({ ...base, serial: s });
-      if (p.form === 'half') {
-        const k = (p.toward as number) / (Math.PI / 2);
-        expect(Math.abs(k - Math.round(k))).toBeLessThan(1e-12);
-        dirs.add(Math.round(k));
-        expect([...(p.bands as Uint8Array)].reduce((a, b) => a + b, 0)).toBe(10);
-        for (let j = 0; j < SQUARE.COUNT; j++) expect(p.bands![j]).toBe(Math.cos(bandAngle(j) - (p.toward as number)) < 0 ? 1 : 0);
-      } else if (p.form === 'full') {
-        expect(p.toward).toBeNull();
-        expect([...(p.bands as Uint8Array)].every((b) => b === 1)).toBe(true);
-      } else expect(p.bands).toBeNull();
+  it('平面模型记的与立体定的是同一个判断：一台开始落下时定，收回天花才清；不给 roof 就全是平台', () => {
+    // 几率 = 0.5 × 282 / 170 = 0.83
+    expect(COHABIT.CAT.roamP * COHABIT.CAT.roofPull).toBeCloseTo(0.83, 2);
+    const sim = standardSceneSim('live', 3);
+    const U = sim.layout.units.length;
+    const dt = 1 / 30;
+    const kinds = [0, 0, 0];
+    const prev = new Uint8Array(U);
+    const prevDeg = new Float64Array(U);
+    for (let t = 0; t < 600; t += dt) {
+      sim.step(dt);
+      const seated = sim.people.filter((p) => p.seated && p.seat !== null).map((p) => sim.seats[p.seat as number]);
+      for (let u = 0; u < U; u++) {
+        const deg = sim.act.degree[u];
+        if (prevDeg[u] <= 1e-4 && deg > 1e-4) {
+          // 开始落下的那一步：就是 roofToward 此刻的回答
+          const at = sim.layout.units[u];
+          const face = roofToward(at, sim);
+          kinds[sim.roofed[u]]++;
+          expect(sim.roofed[u] > 0).toBe(face !== null);
+          if (face !== null) expect(sim.roofFace[u]).toBe(face);
+          if (sim.roofed[u] === 2) {
+            // 正当茶几：用它的座位是沙发 / 单人沙发
+            expect(sim.tableBy[u]).toBeGreaterThanOrEqual(0);
+            expect(teaShelfToward(at, sim.seats, sim.furn!.rects)).toBe(face);
+          } else if (sim.roofed[u] === 1) {
+            // 坐着的人 1.5 m 内、不是谁的桌子那台、下面的家具不碍事
+            expect(seated.some((s) => Math.hypot(s.x - at.x, s.y - at.y) <= COHABIT.BAND.far + 1e-9)).toBe(true);
+            expect(sim.seats.some((s) => s.table === u)).toBe(false);
+            expect(shelterClear(sim.layout, at, sim.furn!.rects)).toBe(true);
+          } else if (sim.tableBy[u] < 0 && !sim.seats.some((s) => s.table === u) && shelterClear(sim.layout, at, sim.furn!.rects)) {
+            // 平台：1.5 m 内没有人坐着
+            expect(seated.some((s) => Math.hypot(s.x - at.x, s.y - at.y) <= COHABIT.BAND.far + 1e-9)).toBe(false);
+          }
+        } else if (deg > 1e-4) expect(sim.roofed[u], `第 ${u} 台落着时形不换`).toBe(prev[u]); // 形在开始落下时定，收回天花才清
+        else expect(sim.roofed[u]).toBe(0);
+        prev[u] = sim.roofed[u];
+        prevDeg[u] = deg;
+      }
     }
-    expect(dirs).toEqual(new Set([0, 1, 2, 3]));
+    // 三种都出现过：平台、坐着的人身边有顶的一台、茶几兼猫台
+    expect(kinds[0]).toBeGreaterThan(5);
+    expect(kinds[1]).toBeGreaterThan(0);
+    expect(kinds[2]).toBeGreaterThan(0);
+    // 不给 roof：一台都不记
+    const off = new CohabitSim({ trigger: 'posture', grid: COHABIT.SEATS.GRID, unit: 'square', cover: 'room', seed: 3, opening: false, auto: true, faces: true, social: true, catFloor: true, cat: { ...COHABIT.CAT_MT, ...COHABIT.CAT_LEVELS.mid }, guide: COHABIT.GUIDE });
+    populateCohabit(off, 6, 0);
+    scatterCats(off, 4, 3);
+    for (let t = 0; t < 120; t += dt) off.step(dt);
+    expect([...off.roofed].some((v) => v)).toBe(false);
   });
 
   it('2-15 标准布置：座位的桌子那台全被排除，其余给猫的台里两层放得下的不少于四十台', () => {
@@ -1256,7 +1323,7 @@ describe('给猫落的台随机成形（2026-10-30 第二轮）', () => {
     const tables = new Set(sim.seats.map((s) => s.table).filter((t) => t >= 0));
     expect(tables.size).toBeGreaterThan(0);
     for (const t of tables)
-      for (let s = 0; s < 30; s++) expect(unitFormPlan({ ...base, unit: t, serial: s, layout: sim.layout, at: sim.layout.units[t], rects: sim.furn!.rects, tableUnit: true }).form).toBe('flat');
+      expect(unitFormPlan({ ...base, layout: sim.layout, at: sim.layout.units[t], rects: sim.furn!.rects, tableUnit: true }).form).toBe('flat');
     const ok = sim.layout.units.filter((q) => !tables.has(q.i) && shelterClear(sim.layout, q, sim.furn!.rects));
     expect(ok.length).toBeGreaterThanOrEqual(40);
   });

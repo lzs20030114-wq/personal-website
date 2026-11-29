@@ -45,8 +45,8 @@
  * 分界取平面模型「对人成墙」那条线（`COHABIT.WALL_AT`）：落到位的直筒已经挡人，两边口径一致。
  * 立杆也随单元伸缩（作者同日补「中间这根棍子也得缩上去」）：下端跟着布束底走（`unitFootY`），收起时只剩
  * 天花下一小截；天花上的方板仍是静件。
- * 第二阶段「成什么」现在有三种（2026-10-30 按用途定形，形态方案 §11）：平台（方形环平档那只方箱，桌子都是它），
- * 与给猫落的台随机抽到的上下两层（DUAL / unitFormPlan：上台只盖半圈，或整圈两层）。
+ * 第二阶段「成什么」（unitFormPlan，2026-11-28）：平台（方形环平档那只方箱），坐着的人身边的台给猫多成一层
+ * （DUAL：上台只盖半圈；沙发前的茶几是茶几兼猫台）。
  */
 import type { RingUnitDef } from './skin-ring';
 import { SQUARE, SQUARE_TIERS, buildSquareOrder, buildSquareUnits, squareHalfSide, squareSeg, squareStructureAt, SQUARE_REACH } from './skin-square';
@@ -58,7 +58,7 @@ import { bandTriIndex, bandVerts } from '../linkage/skin';
 import type { Vec3 } from '../linkage/solver3d';
 import { MM_PER_UNIT, RIG_ANCHOR_Y, RIG_SCALE, RING_GRID_FIT, RING_GRID_PIVOT_Y, ROOM, roomBoxesBySpan, viewFitBySpan, type RingGridView } from './skin-grid';
 import type { PlanLayout } from './unit-activation';
-import { COHABIT, CohabitSim, PACE_DEMO, SQUARE_SCALE, bandAngle, partySizes, platformClear, scatterCats, type FurnBox, type FurnRect, type SpaceMode } from './cohabit';
+import { COHABIT, CohabitSim, PACE_DEMO, SQUARE_SCALE, bandAngle, partySizes, platformClear, scatterCats, tableClass, type FurnBox, type FurnRect, type Seat, type SpaceMode, type VisitorPace } from './cohabit';
 import type { CatPose, CatTail, SeatSpec } from './figure';
 
 /** 一米 = 多少世界单位（由「人 = 1.70 m = 215 单位」定） */
@@ -116,7 +116,7 @@ export const SCENE = { people: 6, cats: 4, seed: 11 } as const;
  * （scripts/cohabit/case-compare.mjs），多两条：单元是方形的（`unit: 'square'`）；64 台铺满整间房（`cover: 'room'`）。
  * 放人照 runCohabit 的摆法（各组沿一圈分开），猫按种子散放。
  */
-export function standardSceneSim(space: SpaceMode = 'live', seed: number = SCENE.seed): CohabitSim {
+export function standardSceneSim(space: SpaceMode = 'live', seed: number = SCENE.seed, pace: VisitorPace = PACE_DEMO): CohabitSim {
   const sim = new CohabitSim({
     trigger: 'posture',
     grid: COHABIT.SEATS.GRID,
@@ -131,7 +131,8 @@ export function standardSceneSim(space: SpaceMode = 'live', seed: number = SCENE
     catFloor: true,
     cat: { ...COHABIT.CAT_MT, ...COHABIT.CAT_LEVELS.mid },
     guide: COHABIT.GUIDE,
-    pace: PACE_DEMO,
+    pace,
+    roof: roofToward,
   });
   const half = sim.layout.fieldM / 2;
   const sizes = partySizes(SCENE.people);
@@ -478,6 +479,8 @@ export const UNIT_ORDER: readonly number[] = buildSquareOrder();
  * 两块 6.5 cm 方台的键与平台同一组（UNIT_SHAPE.k）。
  */
 export const DUAL = { mid: 32 } as const;
+/** 两个结构的带：上台台面比下台台面高多少（m）。2-15 的两层台下台 0.90、上台台面 1.48（人猫同台lab §14.24）；小样的守门按烘好的轨迹现量核对 */
+export const DUAL_RISE = 0.58;
 
 /** 两个结构的谱：upper / lower = 上 / 下那块扣不扣键；a0 / b0 = 上 / 下结构段的起点（引擎节点下标），fs = 结构段节数。mid 省略 = DUAL.mid */
 export function dualUnitSpec(k: number, upper: boolean, lower: boolean, mid: number = DUAL.mid): { spec: SkinSpec; a0: number; b0: number; fs: number } {
@@ -580,47 +583,61 @@ export function shelterClear(
 }
 
 /**
- * 给猫落的那台成哪种形（2026-10-30 第二轮，作者「随机出现各种形态也 ok，不需要精确的设计好每一种的出现」→「你自己 review，觉得 ok 就做」）。
- * 规则管这台给谁用，随机管成哪种：
- *   - 当桌子的那台（任何一个座位的 Seat.table）不随机，照旧按家具定高的平台（茶几 0.42 / 餐桌 0.74 是按人体尺寸定的，抽了就用不了；
- *     排除整个座位的桌子那台，不只此刻的：有人后来坐下，那台要当桌子，而一台落下后形不换）；
- *   - 下面的家具比下台底面高的不成两层（shelterClear）；
- *   - 其余给猫落的台在 平台 / 有顶的一台（上台盖半圈）/ 整圈两层 里抽一种。落在正坐着的人共温带里的（shelterToward 给得出方位），
- *     抽中有顶的几率高、敞开那半圈朝那个人；别处有顶的那半圈朝方台四条边之一随机（沿一条中线分，正好十条带对十条带）。
- * 几率是演示值（资料里没有对应的数），写在 UNIT_FORM_ODDS。用仿真的种子 + 第几台 + 这台第几次落下抽（不动仿真自己的随机数流，
- * 平面模型逐位不变；同一个种子画面一样，案例页截图对得上）。两层的下台都在 SHELTER.lowerTop（上台顶 1.48 m 比站着的人的眼睛低）。
+ * 茶几兼猫台（作者 2026-11-28「可以一起做」；形与小样 2-16 的同名那个相同，cohabit-design teaShelfDesign）：
+ * 沙发前的茶几那台落下时，朝座位那半圈只成下台当茶几（TABLE_TOP.sofaFront），背后那半圈两块都成，上台（下台 + DUAL_RISE = 1.00 m）
+ * 给猫——人用下层、猫用上层，就是平面模型记的「共用单元」（CohabitSim.coUse）在立体里的样子。
+ * 返回敞开那半圈朝哪（平面方位角），不成返回 null：
+ *   - 只有茶几（用这台的座位全是沙发 / 单人沙发）；餐桌那台照旧是平台（0.74 m 的桌面上再加一层，上台 1.32 m 挡在对坐的两人之间）；
+ *   - 敞开那半圈朝用这台的座位所占方位的正中；座位分在台的两边、哪半圈都装不下的不成（上台会盖到一个人面前）。
+ *     标准布置的四张茶几都成。
+ * 只读平面模型定好的东西（哪台是谁的桌子），规则一条不加，也没有另取的数。桌子那台本来就不压家具（COHABIT.TABLE），不用再核上台。
  */
-export type UnitForm = 'flat' | 'half' | 'full';
-export const UNIT_FORM_ODDS = {
-  /** 落在正坐着的人的共温带里 */
-  near: { half: 0.6, full: 0.15 },
-  /** 其余给猫落的台 */
-  other: { half: 0.2, full: 0.1 },
-} as const;
+
+export function teaShelfToward(
+  u: { x: number; y: number; i: number },
+  seats: readonly Pick<Seat, 'x' | 'y' | 'table' | 'furn'>[],
+  rects: readonly (FurnBox & Pick<FurnRect, 'kind' | 'ergo'>)[],
+): number | null {
+  const users = seats.filter((s) => s.table === u.i);
+  if (!users.length || users.some((s) => !rects[s.furn] || tableClass(rects[s.furn].kind) !== 'coffee')) return null;
+  // 这些座位所占方位的正中：按方位角排一圈，最大的那个空档对面那段弧的中点
+  const a = users.map((s) => Math.atan2(s.y - u.y, s.x - u.x)).sort((p, q) => p - q);
+  let gap = -1;
+  let start = a[0];
+  for (let k = 0; k < a.length; k++) {
+    const next = k + 1 < a.length ? a[k + 1] : a[0] + 2 * Math.PI;
+    if (next - a[k] > gap) {
+      gap = next - a[k];
+      start = next;
+    }
+  }
+  const span = 2 * Math.PI - gap;
+  if (span >= Math.PI - 1e-9) return null;
+  const mid = start + span / 2;
+  return Math.atan2(Math.sin(mid), Math.cos(mid));
+}
+
+/**
+ * 一台落下时成哪种形（2026-11-28，作者「人周围能够碰触到的单元更吸引猫，其他单元都是通道形式的和平台形式的」；
+ * 取代 10-30 的抽签）：
+ *   - 此刻正当茶几落下的那台：茶几兼猫台（teaShelfToward 给得出方位的）；餐桌那台只成平台；
+ *   - 落在一位正坐着的人共温带里（台心离座位 ≤ 1.5 m，shelterToward）、下面的家具不碍事的：上台盖背向他的半圈，
+ *     下台 SHELTER.lowerTop，猫坐进有顶那半边；
+ *   - 是某个座位的桌子那台、此刻没当桌子的：平台（以后有人坐下它要当桌子，而一台落下后形不换）；
+ *   - 其余：平台。猫走的路、猫自己待的台都是它。
+ * 没有随机，也不读种子。平面模型用同一个判断记「这台给猫多成了一层」（roofToward → CohabitSim.roofed），猫更愿意走过去。
+ */
+export type UnitForm = 'flat' | 'half' | 'tea';
 
 export interface UnitFormPlan {
   form: UnitForm;
-  /** 有顶的一台：敞开那半圈朝的平面方位角（猫坐进有顶那半边、头转向它）；其余 null */
+  /** 敞开那半圈朝的平面方位角（有顶的一台：猫坐进有顶那半边、头转向它）；平台为 null */
   toward: number | null;
   /** 二十条带各成什么：1 = 两块都成、0 = 只成下台；平台为 null */
   bands: Uint8Array | null;
 }
 
-/** 整数混合（Math.imul + 无符号移位，各版本 Node 逐位相同） → [0, 1) */
-function formDraw(seed: number, unit: number, serial: number, salt: number): number {
-  let h = Math.imul(seed | 0, 0x9e3779b1) ^ Math.imul(unit + 1, 0x85ebca77) ^ Math.imul(serial + 1, 0xc2b2ae3d) ^ Math.imul(salt + 1, 0x27d4eb2f);
-  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
-  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
-}
-
 export function unitFormPlan(o: {
-  seed: number;
-  /** 第几台 */
-  unit: number;
-  /** 这台第几次落下（从 0 数） */
-  serial: number;
   layout: Pick<PlanLayout, 'platR'>;
   at: { x: number; y: number };
   /** 正坐着的人的座位点 */
@@ -628,20 +645,32 @@ export function unitFormPlan(o: {
   rects: readonly (FurnBox & Pick<FurnRect, 'kind' | 'ergo'>)[];
   /** 这台是某个座位的桌子那台 */
   tableUnit: boolean;
+  /** 这台此刻正当桌子落下、并且能落成茶几兼猫台（teaShelfToward 给得出方位）：敞开那半圈朝哪。不给 = 桌子照旧是平台 */
+  tea?: number | null;
   count?: number;
 }): UnitFormPlan {
-  const flat: UnitFormPlan = { form: 'flat', toward: null, bands: null };
-  if (o.tableUnit || !shelterClear(o.layout, o.at, o.rects)) return flat;
-  const toward = shelterToward(o.layout, o.at, o.seated, o.rects);
-  const odds = toward !== null ? UNIT_FORM_ODDS.near : UNIT_FORM_ODDS.other;
-  const r = formDraw(o.seed, o.unit, o.serial, 0);
   const n = o.count ?? SQUARE.COUNT;
-  if (r < odds.half) {
-    const dir = toward ?? (Math.floor(formDraw(o.seed, o.unit, o.serial, 1) * 4) * Math.PI) / 2;
-    return { form: 'half', toward: dir, bands: shelterBands(dir, n) };
-  }
-  if (r < odds.half + odds.full) return { form: 'full', toward: null, bands: new Uint8Array(n).fill(1) };
-  return flat;
+  if (o.tea !== undefined && o.tea !== null) return { form: 'tea', toward: o.tea, bands: shelterBands(o.tea, n) };
+  const toward = o.tableUnit ? null : shelterToward(o.layout, o.at, o.seated, o.rects);
+  if (toward === null) return { form: 'flat', toward: null, bands: null };
+  return { form: 'half', toward, bands: shelterBands(toward, n) };
+}
+
+/**
+ * 交给平面模型的 CohabitOpts.roof：这一台此刻开始落下，给猫多成的那一层敞开那半圈朝哪，只成平台 = null。
+ * 就是 unitFormPlan 的判断，读的全是平面模型里的东西（谁坐着、哪台是谁的桌子、家具）。
+ */
+export function roofToward(u: { x: number; y: number; i: number }, sim: Pick<CohabitSim, 'layout' | 'seats' | 'furn' | 'people' | 'tableBy'>): number | null {
+  const rects = sim.furn ? sim.furn.rects : [];
+  const seated = sim.people.filter((p) => p.seated && p.seat !== null).map((p) => sim.seats[p.seat as number]);
+  return unitFormPlan({
+    layout: sim.layout,
+    at: u,
+    seated,
+    rects,
+    tableUnit: sim.tableBy[u.i] >= 0 || sim.seats.some((s) => s.table === u.i),
+    tea: sim.tableBy[u.i] >= 0 ? teaShelfToward(u, sim.seats, rects) : null,
+  }).toward;
 }
 
 /** 已经烘好的三档轨迹（同一页面里换路由、重挂台架时直接拿，不重烘） */

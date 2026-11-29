@@ -177,6 +177,15 @@ export const COHABIT = {
      *  没有实测数，模块默认 1 = 不启用；研究里做敏感性扫描 */
     crowdTolMul: 1,
     /**
+     * 休息与醒着两层节奏（2026-11-27 试验，默认 0 = 不启用，逐位不变）：猫在「醒着」与「休息」之间交替，各取 min–max（s）。
+     * 休息 = 卧着不动：不靠近人、不接递过来的台、不换位置；人在 1 m 内忍够了照旧退开，退开即醒。醒着 = 原有的全部规则
+     * （Mertens 与 Turner 那组数是对醒着的猫标的）。时长另用一串随机数。
+     */
+    restMin: 0,
+    restMax: 0,
+    awakeMin: 0,
+    awakeMax: 0,
+    /**
      * 猫能下地（`catFloor` 开着时：会动 / 钉死两档的猫也能下地，作者 2026-10-08）。每次「去哪」的决定（换格、退开）先选层：
      * 上台的几率 = logistic(upBias + upCrowd · n)，n = 猫 1.5 m 内的访客数。方向来自 Hirsch 等 2025（同一家猫咖：客流高
      * 时猫多在层架上、客流低时地面与家具偏多），幅度没有实测——upBias 按「钉死档（= 有固定层架的普通猫咖）· 6 人时
@@ -197,6 +206,13 @@ export const COHABIT = {
     lie: CAT_DEMO.lieSeconds,
     /** 卧完有多大几率换一格（演示值） */
     roamP: 0.5,
+    /**
+     * 坐着的人身边给猫多成一层的台（有顶的半边、茶几上面那层，见 CohabitOpts.roof）：猫坐满后，旁边落着的台里有这样的，
+     * 走过去的几率乘这个比值（0.5 × 1.66 = 0.83）。
+     * 出处：Parrales Zambrano 等 2024（Centro Sur 8(3):145–165），30 只同处一室的收容所猫，箱子被用 282 次、层板 170 次。
+     * 只有 CohabitOpts.roof 给了才起作用（作者 2026-11-28「用 0.83 写」）。
+     */
+    roofPull: 282 / 170,
     /** 等落点成形最多等多久（s），空间不给就另选 */
     waitMax: 10,
   },
@@ -1055,6 +1071,12 @@ export interface Visitor {
   offered: boolean;
   /** 不理猫（Mertens & Turner 1988 的「被动」条件：人坐着看书、不看猫）——坐着时不转头看猫。默认 false */
   ignores: boolean;
+  /** 节奏里给了 attend 时：坐着的这一段（看猫 / 不看猫）还剩多久（s），到 0 就换另一段 */
+  attendLeft: number;
+  /** attend.near / activities.near：上一步在 near 以内的猫（按 cats 里的序号记位） */
+  nearCats: number;
+  /** 节奏里给了 activities 时：坐着此刻在做什么（null = 没坐着） */
+  activity: 'cat' | 'talk' | 'phone' | null;
   /** 坐着时：被引来的猫已经在座位前方那台上、他也看着它，累计了多久（s；meetThenSide 用） */
   meetHeld: number;
   /** social 开着时：同组编号（单人 = 自己的 id；组里排在最前的在场者是领头）、这一程要去的交叉点（−1 = 没有）、
@@ -1079,6 +1101,9 @@ export interface Cat {
   id: number;
   walker: Walker;
   mode: BodyMode;
+  /** CatCfg.restMax > 0 时：正在休息；这一段（休息 / 醒着）还剩多久（s） */
+  resting: boolean;
+  restLeft: number;
   /** 脚下单元（空房间档为 null：猫在地面） */
   unit: PlanUnit | null;
   /** 下一落点（等它成形） */
@@ -1118,6 +1143,8 @@ export interface Ledger {
 interface PairState {
   active: Record<EventKind, boolean>;
   hold: Record<EventKind, number>;
+  /** 共用单元（CohabitSim.coUse）：这一对此刻连续共用了多久、记上了没有 */
+  share: { hold: number; active: boolean };
 }
 
 export interface Link {
@@ -1200,6 +1227,13 @@ export interface CohabitOpts {
    */
   retarget?: boolean;
   /**
+   * 人身边的台更吸引猫（2026-11-28，作者「人周围能够碰触到的单元更吸引猫，其他单元都是通道形式的和平台形式的」）：
+   * 一台开始落下时，它在一位坐着的人身边（共温带 1.5 m 内，或正当他的茶几），就给猫多成一层，猫更愿意走过去（cat.roofPull）；
+   * 别处的台只成平台。这个函数在一台开始落下时问一次：多成的那一层敞开那半圈朝哪（平面方位角），不成 = null。
+   * 由立体层给（cohabit-solid 的 roofToward，与 2-15 定形是同一个函数）。不给 = 全是平台，逐位不变。
+   */
+  roof?: (u: PlanUnit, sim: CohabitSim) => number | null;
+  /**
    * 第 3 条 · 同伴没坐上（座被抢、门口等太久另选了路、猫占着的台盖在座位头顶）：每次站着停满一段（pace.pause）就再找一次领头
    * 座位附近（PARTY_SEAT 以内）的空座。关着时只在领头去坐那一刻派一次座，没坐上就在领头身边站满整段。
    */
@@ -1234,6 +1268,27 @@ export interface VisitorPace {
   toCatP: number;
   sitP: number;
   sit: { min: number; max: number };
+  /**
+   * 坐着的人看猫与不看猫交替（秒）：坐下先看 look 那么久，再有 away 那么久不看（面朝座位的朝向、不转头，即 Visitor.ignores），如此往复。
+   * 省略 = 坐着时一直看 3 m 内最近的那只猫（旧口径，逐位不变）。站着看猫不受它影响。
+   */
+  attend?: {
+    look: { min: number; max: number };
+    away: { min: number; max: number };
+    /** 有猫来到这么近（m）以内（上一步还在外面）：正在不看的人立刻转去看它，重新计一段「看」。省略 = 只按时长交替 */
+    near?: number;
+  };
+  /**
+   * 试验（2026-11-27，没有实测支撑）：坐着的人在几种活动之间切换，给了它就不用 attend。看猫（cat）时才算注视；
+   * 和同伴说话（talk，同组有人坐着才有，面朝同伴）与看手机（phone）都不看猫。一段做完按权重 w 抽下一种，时长取 dur；
+   * 坐下先看猫；near 同 attend.near。权重与时长都是试验值，见 PACE_ACTIVITIES_TRIAL。
+   */
+  activities?: {
+    near?: number;
+    cat: { w: number; dur: { min: number; max: number } };
+    talk: { w: number; dur: { min: number; max: number } };
+    phone: { w: number; dur: { min: number; max: number } };
+  };
 }
 
 /** 研究与案例页对照图用的那一套（COHABIT.VISITOR / SEATS 原值，模块默认） */
@@ -1259,12 +1314,44 @@ export const PACE_STUDY: VisitorPace = {
  * 顾客，没写停留时长）。10–30 分钟 = 一次 30–60 分钟的到访里坐两三回、中间起身看猫走动几分钟；站着停与看猫的时长不动。
  * 研究的标准场景（6 人 4 猫，scripts/cohabit/guide-effect.mjs）也用这一套。
  * 只给台架的自由演示与新的标准场景研究；案例页对照图与 2-14 的「正文对照」四钮仍用 PACE_STUDY（否则正文引用的读数会跟着变）。
+ * 2026-11-27 作者「人不应该 99% 的时间都看着猫」：坐着的人看猫一段（30–90 s）、不看一段（50–160 s）交替（attend）。此前坐着的人
+ * 一直看 3 m 内最近的猫，标准场景里猫 90% 的时间有人理，几乎总按 Mertens 与 Turner「人主动互动」那组数走。目标取 Hirsch 等 2025
+ * 逐只跟拍的数：44.4% 的时间没有任何人与猫互动，只看或逗 29.0% + 摸 23.2% = 52.2%。按它标定（scripts/cohabit/calibrate-attend.mjs，
+ * 标准场景 · 8 种子 × 1800 s，扫不看一段的平均时长）：105 s → 52.6%，120 → 50.6%，135 → 49.3%，150 → 47.3%；取 105（50–160 s）。
+ * 每一段多长没有实测，是演示值；比例有出处。猫那组数不用重标：calibrate-mt 本来就是按「不理猫 / 主动互动」两种条件分别标的。
+ * 同日作者「先看再不看、如此交替，有点太死板」：加一条——有猫来到 1.5 m 内（上一步还在外面），正在不看的人立刻转去看它、
+ * 重新计一段「看」（attend.near）。标定也改到钉死档（Hirsch 那家店是固定层架的普通猫咖，与 calibrate-levels 同一个口径）：
+ * 只按时长交替时钉死档是 50.8%（会动 · 引导开 52.6%）；加了这条以后猫来得频繁，看 30–90 s 时把不看拉到平均 200 s 也有 55.1%，
+ * 所以连「看一段」一起调：看 20–60 s、不看 70–200 s → 51.8%（8 种子 × 1800 s）。
  */
 export const PACE_DEMO: VisitorPace = {
   ...PACE_STUDY,
   pause: { min: 3, max: 12 },
   sitP: 0.35,
   sit: { min: 600, max: 1800 },
+  attend: { look: { min: 20, max: 60 }, away: { min: 70, max: 200 }, near: COHABIT.BAND.far },
+};
+
+/**
+ * 试验用的节奏（2026-11-27，作者「第三个做法试验性质地去做」）：坐着的人在看猫、和同伴说话、看手机之间切换。
+ * 没有猫咖访客时间分配的实测，三种活动的时长与权重都是试验值，只有两处有来由：整体比例仍按 Hirsch 等 2025 的
+ * 「一只猫约 52% 的时间有人理」调（calibrate-attend.mjs 的 activities 一档）；两人交谈时看手机约占一成
+ * （Vanden Abeele 等 2019：100 对学生各谈 10 分钟，62 对里有人用手机，用的那些中位 99 s）。
+ * 钉死档标定（8 种子 × 1800 s）：看猫的权重 2.2 / 1 / 0.3 / 0.1 / 0.05 → 猫有人理 79% / 75% / 67% / 55% / 54%。权重压到 0.05 才接近 52%：
+ * 坐下先看、猫来到 1.5 m 内就看，这两样已经占了大半，自己想起来去看猫的份额几乎不剩。
+ * 台架与标准场景研究不用它，只给对照脚本比三种写法。
+ */
+export const PACE_ACTIVITIES_TRIAL: VisitorPace = {
+  ...PACE_STUDY,
+  pause: PACE_DEMO.pause,
+  sitP: PACE_DEMO.sitP,
+  sit: PACE_DEMO.sit,
+  activities: {
+    near: COHABIT.BAND.far,
+    cat: { w: 0.05, dur: { min: 20, max: 90 } },
+    talk: { w: 1, dur: { min: 30, max: 150 } },
+    phone: { w: 0.25, dur: { min: 20, max: 100 } },
+  },
 };
 
 export class CohabitSim {
@@ -1319,10 +1406,24 @@ export class CohabitSim {
   readonly seatRetry: boolean;
   readonly exitDiff: boolean;
   readonly tableBy: Int16Array;
+  /**
+   * 人身边的台（CohabitOpts.roof）：roofed = 这台这次落下给猫多成了一层（1 = 有顶的半边，2 = 正当茶几、上面多一层；0 = 平台），
+   * 开始落下时定、收回天花才清（形不换）；roofFace = 敞开那半圈朝哪
+   */
+  private readonly roof: ((u: PlanUnit, sim: CohabitSim) => number | null) | null;
+  readonly roofed: Uint8Array;
+  readonly roofFace: Float64Array;
+  private readonly roofSet: Uint8Array;
   /** 感知层（opts.sense）；null = 空间读真值 */
   private readonly sense: SpaceSense | null;
   tableSeat = 0;
   tableReady = 0;
+  /**
+   * 共用单元（作者 2026-11-28 定）：一台单元已经落成某位坐着的人的桌子，同时有猫停在这台上。
+   * 按人和猫逐对记（两个人共用一张桌子就各记一次），连续满 MIN_S.warmth（与共温同一个最短时长）才记一次，之后按秒累计。
+   * 只是多记一项，不进四类事件的 ledger，不改任何规则；tables 关着时恒 0。
+   */
+  coUse = { count: 0, seconds: 0 };
   /** 触发档；「走 · 站 · 坐」下的家具、座位，空间此刻铺的路，累计「猫到了坐着的人座位前方那台」次数 */
   readonly trigger: TriggerMode;
   /** 家具清单（可加减、拖动；「走 · 站 · 坐」默认 = 标准布置）与由它算出的占位 / 座位 */
@@ -1353,6 +1454,10 @@ export class CohabitSim {
   private readonly rng: () => number;
   /** streams 开着时每个访客 / 每只猫自己那串（按编号）；cur = 此刻在替谁做决定（null = 共用那串） */
   private readonly actorRng = new Map<number, () => number>();
+  /** 坐着看猫 / 不看猫的时长用的那几串（pickAttend） */
+  private readonly attendRng = new Map<number, () => number>();
+  /** 猫休息 / 醒着的时长用的那几串（restRand） */
+  private readonly restRng = new Map<number, () => number>();
   private cur: (() => number) | null = null;
   /** 此刻盖在某个坐着的人头顶的单元（stepSpace 里算；retarget 挑引导目标时避开） */
   private readonly overSeated: Uint8Array;
@@ -1422,6 +1527,10 @@ export class CohabitSim {
     this.exitDiff = opts.exitDiff ?? opts.cover === 'room';
     this.overSeated = new Uint8Array(n);
     this.tableBy = new Int16Array(n).fill(-1);
+    this.roof = opts.roof ?? null;
+    this.roofed = new Uint8Array(n);
+    this.roofFace = new Float64Array(n);
+    this.roofSet = new Uint8Array(n);
     this.wallScratch = new Uint8Array(n);
     this.faces = opts.faces ?? false;
     this.sense = opts.sense ?? null;
@@ -1588,6 +1697,9 @@ export class CohabitSim {
       offer: null,
       offered: false,
       ignores: false,
+      attendLeft: 0,
+      nearCats: 0,
+      activity: null,
       meetHeld: 0,
       party: party ?? id,
       goalNode: -1,
@@ -1643,6 +1755,13 @@ export class CohabitSim {
     p.offered = false;
     p.legFrom = null;
     p.pause = this.pick(this.pace.sit);
+    // 坐下先看猫一段（attend 没给时不碰 ignores：标定脚本直接设它）
+    p.nearCats = 0;
+    if (this.pace.activities) this.startActivity(p, 'cat');
+    else if (this.pace.attend) {
+      p.ignores = false;
+      p.attendLeft = this.pickAttend(p, this.pace.attend.look);
+    }
   }
 
   /** 起身：放开座位，返回入口交叉点（下一程从这儿出发） */
@@ -1651,7 +1770,48 @@ export class CohabitSim {
     p.seat = null;
     p.seated = false;
     p.watching = null;
+    if (this.pace.attend || this.pace.activities) p.ignores = false;
+    p.activity = null;
     return node;
+  }
+
+  /**
+   * 坐着看猫 / 不看猫的时长另用一串随机数（种子只看场次种子与这是第几个访客）：开不开 attend，访客自己那串（站多久、去哪、
+   * 坐多久）抽到的数都一样，同种子的两档能配对比。
+   */
+  private attendRand(p: Visitor): number {
+    let g = this.attendRng.get(p.id);
+    if (!g) {
+      const index = Math.max(0, this.people.indexOf(p));
+      g = makeRng((Math.imul(this.seed, 0x9e3779b1) ^ 0x3c6ef372 ^ Math.imul(index + 1, 0xc2b2ae35)) >>> 0);
+      this.attendRng.set(p.id, g);
+    }
+    return g();
+  }
+
+  private pickAttend(p: Visitor, r: { min: number; max: number }): number {
+    return r.min + this.attendRand(p) * (r.max - r.min);
+  }
+
+  /** 同组里另一位坐着的人（activities 的「和同伴说话」要有他） */
+  private seatedMate(p: Visitor): Visitor | null {
+    return this.people.find((q) => q !== p && q.party === p.party && q.seated && q.walker.present) ?? null;
+  }
+
+  /** activities：开始一种活动（看猫才算注视） */
+  private startActivity(p: Visitor, a: 'cat' | 'talk' | 'phone'): void {
+    const acts = this.pace.activities!;
+    p.activity = a;
+    p.ignores = a !== 'cat';
+    p.attendLeft = this.pickAttend(p, acts[a].dur);
+  }
+
+  /** activities：一段做完，按权重抽下一种（没有坐着的同伴就不抽「说话」） */
+  private nextActivity(p: Visitor): 'cat' | 'talk' | 'phone' {
+    const acts = this.pace.activities!;
+    const talk = this.seatedMate(p) ? acts.talk.w : 0;
+    const r = this.attendRand(p) * (acts.cat.w + talk + acts.phone.w);
+    return r < acts.cat.w ? 'cat' : r < acts.cat.w + talk ? 'talk' : 'phone';
   }
 
   // ── 家具（独立一层：可加减、拖动；标准布置随时能回去）─────────────────────
@@ -1839,10 +1999,65 @@ export class CohabitSim {
       presentTime: 0,
       settledTime: 0,
       transfers: 0,
+      resting: false,
+      restLeft: 0,
     };
     this.cats.push(c);
     if (unit) this.keepSupport(c);
+    if (this.cat.restMax > 0) {
+      // 开场：按两段各占多少时间抽它此刻在哪一段，这一段已经过了一部分
+      const rest = (this.cat.restMin + this.cat.restMax) / 2;
+      const awake = (this.cat.awakeMin + this.cat.awakeMax) / 2;
+      c.resting = this.restRand(c) < rest / (rest + awake);
+      c.restLeft = this.restRand(c) * this.pickRest(c, c.resting);
+      if (c.resting) c.state = 'lie';
+    }
     return c;
+  }
+
+  /** 休息 / 醒着的时长用的那几串随机数（种子只看场次种子与这是第几只猫）：开不开它，猫自己那串抽到的数都一样 */
+  private restRand(c: Cat): number {
+    let g = this.restRng.get(c.id);
+    if (!g) {
+      const index = Math.max(0, this.cats.indexOf(c));
+      g = makeRng((Math.imul(this.seed, 0x9e3779b1) ^ 0x1b873593 ^ Math.imul(index + 1, 0xcc9e2d51)) >>> 0);
+      this.restRng.set(c.id, g);
+    }
+    return g();
+  }
+
+  private pickRest(c: Cat, resting: boolean): number {
+    const lo = resting ? this.cat.restMin : this.cat.awakeMin;
+    const hi = resting ? this.cat.restMax : this.cat.awakeMax;
+    return lo + this.restRand(c) * (hi - lo);
+  }
+
+  /**
+   * 休息这一层：到点就在休息 / 醒着之间换（正在靠近、退开、上台途中的等它停下再休息）。返回 true = 这一步它在休息，
+   * 后面的靠近、被动靠近、换位置都不做。退开（K2）在它之前判，退开了就算醒。
+   */
+  private restStep(c: Cat, dt: number): boolean {
+    if (!(this.cat.restMax > 0)) return false;
+    if (c.resting && c.state === 'retreat') {
+      c.resting = false;
+      c.restLeft = this.pickRest(c, false);
+    }
+    c.restLeft -= dt;
+    if (c.restLeft <= 0) {
+      if (c.resting) {
+        c.resting = false;
+        c.restLeft = this.pickRest(c, false);
+        c.state = 'sit';
+        c.phaseTime = 0;
+      } else if (!c.homing && !c.climb && !c.pending && !c.transfer && c.state !== 'approach' && c.state !== 'retreat') {
+        c.resting = true;
+        c.restLeft = this.pickRest(c, true);
+        c.approaching = null;
+      }
+    }
+    if (!c.resting) return false;
+    c.state = 'lie';
+    return true;
   }
 
   /** social：放一组（领头放在 (x,y) 附近，同伴站在离他 PARTY_D 以内的空交叉点）；返回放下的人 */
@@ -1883,6 +2098,7 @@ export class CohabitSim {
     this.catArrivals = 0;
     this.seatedWarmth = 0;
     this.seatedTouch = 0;
+    this.coUse = { count: 0, seconds: 0 };
     for (const v of this.people) {
       v.detour = 0;
       v.straight = 0;
@@ -2332,6 +2548,11 @@ export class CohabitSim {
       for (const c of this.cats) {
         this.cur = this.actorRng.get(c.id) ?? null;
         this.stepCat(c, h);
+        // 休息着的猫这一步退开了（K2）：当场算醒
+        if (c.resting && c.state === 'retreat') {
+          c.resting = false;
+          c.restLeft = this.pickRest(c, false);
+        }
       }
       this.cur = null;
       this.account(h);
@@ -2347,6 +2568,7 @@ export class CohabitSim {
     }
     if (!this.sense) {
       this.stepSpace(dt);
+      this.roofStep();
       return;
     }
     // 感知层：空间这一步读传感器给的那一份，做完换回真值（人和猫的行为、记账不受影响）
@@ -2357,6 +2579,7 @@ export class CohabitSim {
     this.cats = this.sense.seenCats();
     try {
       this.stepSpace(dt);
+      this.roofStep();
     } finally {
       this.people = people;
       this.cats = cats;
@@ -2392,8 +2615,41 @@ export class CohabitSim {
       const halted = w.state !== 'walk' || p.yieldFor > 0 || p.waitFor > 0; // 站着，或在让路 / 等门（停在原地）
       if (this.layout.bandReach && p.mode === 'auto' && !p.seated && p.seat === null && halted && w.present && this.pressed(p)) this.stepAside(p);
       if (p.mode === 'auto') this.wander(p, dt);
-      // 坐着：看 3 m 内最近的那只猫（身子跟着转）；没有猫就面朝座位的朝向
+      // 坐着：看 3 m 内最近的那只猫（身子跟着转）；没有猫就面朝座位的朝向。节奏里给了 attend 时看一段、不看一段交替
+      if ((this.pace.attend || this.pace.activities) && !p.seated) {
+        p.ignores = false; // 不看猫只在坐着时：没经 standUp 离座的（座位被挪走等）也在这儿复位
+        p.activity = null;
+      }
       if (p.seated && p.seat !== null) {
+        const at = this.pace.attend;
+        const acts = this.pace.activities;
+        if (at || acts) {
+          // 有猫来到 near 以内（上一步还在外面）：正在不看的人转去看它
+          const nearD = acts ? acts.near : at!.near;
+          let arrived = false;
+          if (nearD !== undefined) {
+            let mask = 0;
+            for (let i = 0; i < this.cats.length; i++) {
+              const c = this.cats[i];
+              if (Math.hypot(c.walker.x - w.x, c.walker.y - w.y) < nearD) mask |= 1 << i;
+            }
+            arrived = (mask & ~p.nearCats) !== 0;
+            p.nearCats = mask;
+          }
+          p.attendLeft -= dt;
+          if (acts) {
+            if (p.activity === null || (arrived && p.activity !== 'cat')) this.startActivity(p, 'cat');
+            else if (p.attendLeft <= 0) this.startActivity(p, this.nextActivity(p));
+          } else if (at) {
+            if (arrived && p.ignores) {
+              p.ignores = false;
+              p.attendLeft = this.pickAttend(p, at.look);
+            } else if (p.attendLeft <= 0) {
+              p.ignores = !p.ignores;
+              p.attendLeft = this.pickAttend(p, p.ignores ? at.away : at.look);
+            }
+          }
+        }
         let best: Cat | null = null;
         let bd: number = p.ignores ? -1 : COHABIT.GAZE_D;
         for (const c of this.cats) {
@@ -2406,7 +2662,8 @@ export class CohabitSim {
         p.watching = best ? best.id : null;
         if (!best) {
           const f = this.seats[p.seat].face;
-          w.heading = Math.atan2(f[1], f[0]);
+          const mate = p.activity === 'talk' ? this.seatedMate(p) : null;
+          w.heading = mate ? Math.atan2(mate.walker.y - w.y, mate.walker.x - w.x) : Math.atan2(f[1], f[0]);
         }
       }
       // 看猫：站着时视线锁住那只猫（专注驻留，C4）
@@ -3381,6 +3638,7 @@ export class CohabitSim {
     }
     // 台上靠近走在半路：接着走（不再掷骰）
     if (c.homing && this.homeStep(c, dt)) return;
+    if (this.restStep(c, dt)) return;
     // K3：有人站着看它、潜伏期过了 ⇒ 按几率靠过去（旧口径只挪到本台边缘；approachTravel = 1 时沿落着的台走过去）
     if (att && c.latency <= 0 && c.state !== 'approach' && c.phaseTime >= 1) {
       if (this.rand() < this.cat.approachP) {
@@ -3426,9 +3684,12 @@ export class CohabitSim {
     // 节奏：坐 → 卧 → （一半几率）换一格
     if (c.state === 'sit' && c.phaseTime >= this.cat.sit) {
       // 「走 · 站 · 坐」：坐满了、旁边有一台空间刚递过来的（落着、没别的猫占着）⇒ 按同样的几率挪过去，不走才卧下（R3：走不走仍是猫的事）
+      // 旁边落着的台里有人身边给猫多成一层的：去那台，几率乘 roofPull
       const offered = this.offeredNext(c);
-      if (offered.length && this.rand() < this.cat.roamP) {
-        c.pending = offered[Math.floor(this.rand() * offered.length)];
+      const roofed = offered.filter((u) => this.roofed[u.i]);
+      const pool = roofed.length ? roofed : offered;
+      if (offered.length && this.rand() < (roofed.length ? this.cat.roamP * this.cat.roofPull : this.cat.roamP)) {
+        c.pending = pool[Math.floor(this.rand() * pool.length)];
         c.waited = 0;
         c.state = 'wait';
         return;
@@ -3710,6 +3971,7 @@ export class CohabitSim {
       c.phaseTime = 0;
       return;
     }
+    if (this.restStep(c, dt)) return;
     if (att && c.latency <= 0 && c.state !== 'approach' && c.phaseTime >= 1) {
       if (this.rand() < this.cat.approachP) {
         const ang = Math.atan2(att.walker.y - w.y, att.walker.x - w.x);
@@ -3742,7 +4004,7 @@ export class CohabitSim {
     if (c.state === 'sit' && c.phaseTime >= this.cat.sit) {
       // catFloor · 「走 · 站 · 坐」 · 会动的单元：坐满了、空间为它递下来一台 ⇒ 按换格的几率跳上去（与台上的猫「优先走递过来的那台」同一条）
       const off = levels && this.space === 'live' ? this.offeredUp(c) : null;
-      if (off && this.upCands(c).includes(off) && this.rand() < this.cat.roamP) {
+      if (off && this.upCands(c).includes(off) && this.rand() < (this.roofed[off.i] ? this.cat.roamP * this.cat.roofPull : this.cat.roamP)) {
         this.startClimb(c, off);
         return;
       }
@@ -3777,6 +4039,24 @@ export class CohabitSim {
     } else if (c.state === 'walk') {
       c.state = 'sit';
       c.phaseTime = 0;
+    }
+  }
+
+  /** 人身边的台（CohabitOpts.roof）：一台开始落下的那一步定它给不给猫多成一层，收回天花才清 */
+  private roofStep(): void {
+    if (!this.roof || this.space !== 'live') return;
+    for (let u = 0; u < this.roofed.length; u++) {
+      if (this.act.degree[u] <= 1e-4) {
+        this.roofed[u] = 0;
+        this.roofSet[u] = 0;
+      } else if (!this.roofSet[u]) {
+        this.roofSet[u] = 1;
+        const face = this.roof(this.layout.units[u], this);
+        if (face !== null) {
+          this.roofed[u] = this.tableBy[u] >= 0 ? 2 : 1;
+          this.roofFace[u] = face;
+        }
+      }
     }
   }
 
@@ -4037,8 +4317,20 @@ export class CohabitSim {
         const key = `${p.id}:${c.id}`;
         let st = this.pairs.get(key);
         if (!st) {
-          st = { active: { gaze: false, warmth: false, touch: false, pass: false }, hold: { gaze: 0, warmth: 0, touch: 0, pass: 0 } };
+          st = { active: { gaze: false, warmth: false, touch: false, pass: false }, hold: { gaze: 0, warmth: 0, touch: 0, pass: 0 }, share: { hold: 0, active: false } };
           this.pairs.set(key, st);
+        }
+        // 共用单元：p 坐着、他那张桌子已经落好（这台此刻归他那件家具或同一类的），c 停在这台上
+        if (this.sharing(p, c)) {
+          st.share.hold += dt;
+          if (!st.share.active && st.share.hold >= K.MIN_S.warmth) {
+            st.share.active = true;
+            this.coUse.count++;
+          }
+          if (st.share.active) this.coUse.seconds += dt;
+        } else {
+          st.share.hold = 0;
+          st.share.active = false;
         }
         const dx = c.walker.x - w.x;
         const dy = c.walker.y - w.y;
@@ -4076,6 +4368,15 @@ export class CohabitSim {
         }
       }
     }
+  }
+
+  /** 共用单元的判定（coUse）：这台已落成 p 的桌子，c 停在这台上（走着穿过的不算） */
+  sharing(p: Visitor, c: Cat): boolean {
+    if (!p.seated || p.seat === null || !c.unit || c.walker.state === 'walk') return false;
+    const s = this.seats[p.seat];
+    const u = s.table;
+    if (u < 0 || c.unit.i !== u) return false;
+    return this.tableBy[u] >= 0 && this.sameTable(this.tableBy[u], s.furn) && this.act.degree[u] >= 1 - 1e-9;
   }
 
   // ── 读数汇总 ──────────────────────────────────────────────────────────────
@@ -4134,6 +4435,8 @@ export class CohabitSim {
       minGap: this.minGap,
       tableSeat: this.tableSeat,
       tableReady: this.tableReady,
+      coUseCount: this.coUse.count,
+      coUseSeconds: this.coUse.seconds,
     };
   }
 }
@@ -4173,6 +4476,9 @@ export interface CohabitSummary {
   /** 桌子（COHABIT.TABLE）：坐在有桌子可落的座位上的人·秒 · 其中桌子已经落到位的人·秒（tables 关着时恒 0） */
   tableSeat: number;
   tableReady: number;
+  /** 共用单元：一台已落成某位坐着的人的桌子、同时有猫停在这台上，逐对记的次数与人·猫·秒（CohabitSim.coUse） */
+  coUseCount: number;
+  coUseSeconds: number;
 }
 
 export interface RunOpts extends CohabitOpts {

@@ -244,7 +244,7 @@ export function seatPoints(specs: readonly FurnSpec[]): SimSeat[] {
  * （桌子 / 路上的一步 / 座位前方那台 / 站桌 / 接上邻台 / 合腔 / 先低后高 / 让路），再由它按之前的研究给形，并记下用上了哪几台研究
  * （design.uses），台架按它挂标签、列图例。脚本只管人、猫与时刻。
  */
-export type VignetteKey = 'guide' | 'tea' | 'cavity' | 'counter' | 'step' | 'giveway';
+export type VignetteKey = 'guide' | 'tea' | 'cavity' | 'counter' | 'step' | 'giveway' | 'stillguide' | 'stillwatch' | 'stillhead' | 'stillcorner';
 export const VIGNETTES = [
   { key: 'guide', n: 3, zh: '坐下，把地上的猫引过来', en: 'Sitting down draws a cat up from the floor' },
   { key: 'tea', n: 3, zh: '茶几兼猫台', en: 'Coffee table and cat shelf' },
@@ -252,6 +252,16 @@ export const VIGNETTES = [
   { key: 'counter', n: 2, zh: '站桌下给猫一层', en: 'A shelf under the standing counter' },
   { key: 'step', n: 2, zh: '先低后高', en: 'Low half, then high half' },
   { key: 'giveway', n: 2, zh: '交叉点让路', en: 'Giving way at a crossing' },
+] as const satisfies readonly { key: VignetteKey; n: number; zh: string; en: string }[];
+/**
+ * 只用来出静帧线稿的场景（scripts/moments，2026-11-23）：不进 Lab 2-16 的按钮与差分清单，用 /lab#lab2-16-<键> 打开。
+ * 与上面六个的差别是时刻照规则文档排（项目二_输入到输出的规则.md §4、§5），不为演示好看挪先后。
+ */
+export const STILL_SCENES = [
+  { key: 'stillguide', n: 3, zh: '坐下那一刻桌子落下，同时给地上的猫落第一步', en: 'On sitting, the table comes down and the first step is laid for the cat' },
+  { key: 'stillwatch', n: 3, zh: '站着看猫满 3 秒，猫旁边朝人的一台落下；猫换台，要去的台先落', en: 'Three seconds of standing and watching lowers a unit beside the cat; when the cat moves on, its target comes down first' },
+  { key: 'stillhead', n: 3, zh: '猫朝坐着的人靠近：人头顶上方那台不落，猫停在旁边那台', en: 'A cat approaches a seated visitor: the unit over the visitor’s head stays up and the cat stops beside the seat' },
+  { key: 'stillcorner', n: 3, zh: '猫要去的台的角会碰到站着的人：暂不落', en: 'A corner of the cat’s target would touch a standing visitor: it waits' },
 ] as const satisfies readonly { key: VignetteKey; n: number; zh: string; en: string }[];
 
 /** 3×3 / 2×2 的格心坐标（行优先，与 vignetteLayout 同序） */
@@ -275,7 +285,7 @@ const m2 = (v: number): string => v.toFixed(2);
  * 桌子、路上两步、座位前方那台各自的形都是它算的——与 2-15 立体以后要接的是同一个函数。
  * 路在房间中间、下面不压家具，所以第一步低的那一端能落到 0.42 m。
  */
-function guideScript(l: PlanLayout): VignetteScript {
+function guideScript(l: PlanLayout, byRule = false): VignetteScript {
   const n = 3;
   const p = l.pitchM;
   const half = l.roomM / 2;
@@ -311,9 +321,10 @@ function guideScript(l: PlanLayout): VignetteScript {
   const dB = formed[B.i]!;
   const dM = formed[M.i]!;
   // 时刻：桌子先落（2026-11-10 作者「桌子先落」），猫走到了再落下一步（2-14 一次只落一步），身后那台随即收回
-  const tT = 2.5;
-  const sit = tT + RAMP.drop + RAMP.form;
-  const t1 = 13;
+  // byRule（静帧用）：桌子在坐下那一刻落（§5），猫的第一步也在坐下那一步落（§4 ③），猫等着的时候坐着
+  const tT = byRule ? 6 : 2.5;
+  const sit = byRule ? tT : tT + RAMP.drop + RAMP.form;
+  const t1 = byRule ? sit : 13;
   const on1 = t1 + RAMP.drop + RAMP.form + 0.5; // 猫跳上第一步
   const t2 = on1 + 0.5;
   const x2 = t2 + RAMP.drop + RAMP.form + 3; // 走过第一道接缝（第二步成形以后才开始跨，跨 2.5 s）
@@ -332,7 +343,7 @@ function guideScript(l: PlanLayout): VignetteScript {
   const N = -Math.PI / 2;
   const down: [number, number] = [M.x - l.platR - 0.12, M.y];
   const cat: CatBeat[] = [
-    { t: 0, x: catStart.x, y: catStart.y, heading: N, on: [], state: 'lie', h: 0 },
+    { t: 0, x: catStart.x, y: catStart.y, heading: byRule ? E : N, on: [], state: byRule ? 'sit' : 'lie', h: 0 },
     { t: on1 - 3, x: catStart.x, y: catStart.y, heading: E, on: [], state: 'sit', h: 0 },
     { t: on1 - 0.6, x: catStart.x, y: catStart.y, heading: E, on: [], state: 'walk', h: 0 },
     // 跳上第一步低的那一端（西边，0.42 m），沿环的南边走到东边高的那一端
@@ -371,7 +382,7 @@ function guideScript(l: PlanLayout): VignetteScript {
       {
         path: [
           [0, ...enter],
-          [tT - 0.5, ...enter],
+          [byRule ? 1.5 : tT - 0.5, ...enter],
           [sit - 1, ...front],
           [sit, ...front],
           [leave, ...front],
@@ -386,9 +397,16 @@ function guideScript(l: PlanLayout): VignetteScript {
     cats: [cat],
     beats: [
       { t: 0, zh: '猫在地上，房间西边。单元都收在天花板下', en: 'The cat is on the floor by the west wall; every unit is stowed at the ceiling' },
-      { t: tT - 0.5, zh: `一位访客走进来。他要坐的椅子前面那台先落下当桌子（${m2(dT.top)} m）`, en: `A visitor comes in. The unit in front of the chair comes down first as a table (${m2(dT.top)} m)` },
-      { t: sit, zh: '桌子落好了，访客坐下，看着地上的猫', en: 'With the table in place, the visitor sits and watches the cat on the floor' },
-      { t: t1, zh: `空间给猫铺第一步：靠猫那一侧低（${m2(sA.from)} m），朝下一台那侧高（${m2(sA.to)} m）`, en: `The room lays the first step: low on the cat’s side (${m2(sA.from)} m), high toward the next unit (${m2(sA.to)} m)` },
+      ...(byRule
+        ? [
+            { t: 1.5, zh: '一位访客走进来，走向椅子。走着的时候没有单元落下', en: 'A visitor comes in and walks to the chair. Nothing comes down while the visitor is walking' },
+            { t: sit, zh: `访客坐下。这一刻椅子前面那台落下当桌子（${m2(dT.top)} m），同时给地上的猫落第一步`, en: `The visitor sits. At that moment the unit in front of the chair comes down as a table (${m2(dT.top)} m) and the first step is laid for the cat on the floor` },
+          ]
+        : [
+            { t: tT - 0.5, zh: `一位访客走进来。他要坐的椅子前面那台先落下当桌子（${m2(dT.top)} m）`, en: `A visitor comes in. The unit in front of the chair comes down first as a table (${m2(dT.top)} m)` },
+            { t: sit, zh: '桌子落好了，访客坐下，看着地上的猫', en: 'With the table in place, the visitor sits and watches the cat on the floor' },
+          ]),
+      { t: t1 + (byRule ? 0.01 : 0), zh: `空间给猫铺第一步：靠猫那一侧低（${m2(sA.from)} m），朝下一台那侧高（${m2(sA.to)} m）`, en: `The room lays the first step: low on the cat’s side (${m2(sA.from)} m), high toward the next unit (${m2(sA.to)} m)` },
       { t: on1, zh: '猫跳上低的那一端，沿坡走上去', en: 'The cat hops onto the low end and walks up the slope' },
       { t: t2, zh: `第二步落下，在这一台拐向座位，从 ${m2(sB.from)} m 升到 ${m2(sB.to)} m。接缝两边一样高，猫不用跳`, en: `The second step comes down and turns toward the seat, rising from ${m2(sB.from)} to ${m2(sB.to)} m; the seams are level, so the cat need not jump` },
       { t: t3, zh: `最后一台落成两层：下层 ${m2(dM.top)} m，猫坐上去眼睛与坐着的人一样高；上层盖住背向座位的半圈`, en: `The last unit forms two levels: the lower at ${m2(dM.top)} m puts a sitting cat at the visitor’s eye height; the upper covers the half facing away from the seat` },
@@ -743,8 +761,184 @@ function stepScript(l: PlanLayout): VignetteScript {
   };
 }
 
+// ── 只用于出静帧的三个场景（STILL_SCENES）：时刻照规则文档 §4、§5 排 ──────────────────────────
+/** 开场就落着、t1 开始收的那台（猫离开后收回） */
+function heldUntil(t1: number): Keys {
+  return [[0, 1], [t1, 1], [t1 + RAMP.unform, COHABIT.WALL_AT], [t1 + RAMP.unform + RAMP.hoist, 0]];
+}
+/** 猫从 A 台跨到相邻的 B 台（两台一样高）：t 起跨 2.5 s，落在 B 上朝 A 的那一侧 */
+function crossBeats(A: { i: number; x: number; y: number }, B: { i: number; x: number; y: number }, dB: UnitDesign, t: number): CatBeat[] {
+  const dir = Math.atan2(B.y - A.y, B.x - A.x);
+  return [
+    { t, x: A.x, y: A.y, heading: dir, on: [A.i, B.i], state: 'walk', h: dB.top },
+    { t: t + 2.5, x: B.x, y: B.y, heading: dir, on: [A.i, B.i], state: 'walk', h: dB.top },
+    onRing(B, dB, dir + Math.PI, t + 2.6, 'walk', dir),
+  ];
+}
+/** 没有人引猫时的读数：三个场景里猫待的台都按「猫待着」定形（1.05 m 的平台），站着给的一步按 offer */
+function restSnap(l: PlanLayout, n: number, rects: FurnRect[], seats: SimSeat[], guides: DesignSim['guides'], home: number, table = -1, seated = false): DesignSim {
+  const tableBy = new Array<number>(n * n).fill(-1);
+  if (table >= 0) tableBy[table] = 0;
+  return { layout: l, tableBy, furn: { rects }, seats, people: [{ id: 0, seated, seat: seated ? 0 : null }], cats: [{ id: 0, unit: l.units[home], state: 'sit', walker: l.units[home] }], guides };
+}
+
+/**
+ * §4 ②：人站着、注视一只在台上不动的猫满 3 s → 猫的相邻台里离这人最近、比猫更近的一台落下；
+ * §4 ⑤：猫有了新的目标台 → 目标台先落，猫随后移过去；猫离开的台收回。
+ */
+function watchStill(l: PlanLayout): VignetteScript {
+  const n = 3;
+  const p = l.pitchM;
+  const half = l.roomM / 2;
+  const H = cell(n, p, 0, 0); // 猫待的台
+  const O = cell(n, p, 1, 0); // 站着给的一步
+  const N = cell(n, p, 1, 1); // 猫后来要去的台
+  const stand: [number, number] = [p / 2, p / 2]; // 过道交叉点（不挨着要落的台）
+  const enter: [number, number] = [half + 0.3, p / 2];
+  const snap = restSnap(l, n, [], [], [{ kind: 'stand', person: 0, cat: 0, path: [H.i, O.i] }], H.i);
+  const formed: (UnitDesign | null)[] = new Array(n * n).fill(null);
+  for (const u of [H.i, O.i, N.i]) formed[u] = designUnit(snap, u, formed);
+  const dH = formed[H.i]!, dO = formed[O.i]!, dN = formed[N.i]!;
+  const arrive = 5;
+  const tO = arrive + 3; // 站定注视满 3 s（规则文档 §4 ②）
+  const xO = tO + RAMP.drop + RAMP.form + 1; // 猫跨到给的那台
+  const go = xO + 6; // 人走开
+  const tN = go + 6; // 猫的新目标
+  const xN = tN + RAMP.drop + RAMP.form + 0.5;
+  const toP = (u: { x: number; y: number }) => Math.atan2(stand[1] - u.y, stand[0] - u.x);
+  const units: (UnitScript | null)[] = Array.from({ length: n * n }, () => null);
+  units[H.i] = unitOf(heldUntil(xO + 3.5), dH, 'A');
+  units[O.i] = unitOf(unitRamp(tO, xN + 3.5), dO, 'B');
+  units[N.i] = unitOf(unitRamp(tN), dN, 'C');
+  const cat: CatBeat[] = [
+    onRing(H, dH, toP(H), 0, 'sit', toP(H)),
+    onRing(H, dH, toP(H), xO - 0.1, 'walk', Math.PI / 2),
+    ...crossBeats(H, O, dO, xO),
+    onRing(O, dO, toP(O), xO + 3.4, 'sit', toP(O)),
+    onRing(O, dO, toP(O), xN - 0.1, 'walk', 0),
+    ...crossBeats(O, N, dN, xN),
+    onRing(N, dN, Math.PI / 4, xN + 3.4, 'sit', Math.PI / 4),
+  ];
+  return {
+    n,
+    duration: xN + 12,
+    furniture: [],
+    units,
+    people: [{ path: [[0, ...enter], [1.5, ...enter], [arrive, ...stand], [go, ...stand], [go + 3.5, ...enter], [xN + 12, ...enter]], watch: [[arrive, go, 0]] }],
+    cats: [cat],
+    beats: [
+      { t: 0, zh: '一只猫在一台上坐着', en: 'A cat sits on a unit' },
+      { t: arrive, zh: '一位访客站住，注视这只猫', en: 'A visitor stops and watches the cat' },
+      { t: tO, zh: '注视满 3 s：猫的相邻台里离这位访客最近的一台落下', en: 'After 3 s of watching, the neighbouring unit nearest the visitor comes down' },
+      { t: xO, zh: '猫走不走由猫的规则决定。这一次它走了过去，原来那台收回', en: 'Whether the cat moves is the cat’s rule. This time it crosses, and the unit it left retracts' },
+      { t: tN, zh: '猫有了新的目标台：目标台先落下', en: 'The cat picks a new target: the target comes down first' },
+      { t: xN, zh: '猫移过去，身后那台收回', en: 'The cat moves over and the unit behind it retracts' },
+    ],
+  };
+}
+
+/**
+ * §5：要落的台会伸到坐着的人头顶上方 → 不落。
+ * 猫沿着台朝坐着的人靠近（§2「接近人」，目标台逐台先落 = §4 ⑤），到旁边那台已经挨着人；再往前一台在人头顶上方，不落，
+ * 猫停在旁边那台（仿真里要再近就下地走过去，这里不演）。11-25 作者指出原例子（猫本来就在旁边、又被挪到斜对角）说不通，改成这个。
+ */
+function headStill(l: PlanLayout): VignetteScript {
+  const n = 3;
+  const p = l.pitchM;
+  const half = l.roomM / 2;
+  const chair = furnKind({ kind: 'chair', ergo: true });
+  const furniture: FurnSpec[] = [{ kind: 'chair', x: cell(n, p, 2, 2).x, y: half - chair.d / 2 - 0.08, face: [0, -1], ergo: true }];
+  const rects = furniture.map(furnRect);
+  const seats = seatPoints(furniture);
+  const S = seats[0];
+  const tIdx = tableFor(l, rects, seats, S);
+  const T = l.units[tIdx >= 0 ? tIdx : cell(n, p, 1, 2).i];
+  const W = cell(n, p, 2, 0); // 猫原来待的台：与座位同一排，隔着一台
+  const C = cell(n, p, 2, 1); // 座位旁边那台：猫走到这里就挨着人了；再往前 (2,2) 在人头顶上方，整场不落
+  const snap = restSnap(l, n, rects, seats, [], W.i, T.i, true);
+  const formed: (UnitDesign | null)[] = new Array(n * n).fill(null);
+  for (const u of [T.i, W.i, C.i]) formed[u] = designUnit(snap, u, formed);
+  const dT = formed[T.i]!, dW = formed[W.i]!, dC = formed[C.i]!;
+  const sit = 6;
+  const tC = 14; // 猫朝人靠近：目标台先落
+  const xC = tC + RAMP.drop + RAMP.form + 0.5;
+  const leave = xC + 22;
+  const units: (UnitScript | null)[] = Array.from({ length: n * n }, () => null);
+  units[T.i] = unitOf(unitRamp(sit, leave + 0.5), dT, 'A');
+  units[W.i] = unitOf(heldUntil(xC + 3.5), dW, 'B');
+  units[C.i] = unitOf(unitRamp(tC), dC, 'C');
+  const enter: [number, number] = [half + 0.3, S.y - 0.5];
+  const front: [number, number] = [S.x - 0.05, S.y - 0.4];
+  const toS = Math.atan2(S.y - C.y, S.x - C.x);
+  const cat: CatBeat[] = [
+    onRing(W, dW, 0, 0, 'sit', 0),
+    onRing(W, dW, 0, xC - 0.1, 'walk', 0),
+    ...crossBeats(W, C, dC, xC),
+    onRing(C, dC, toS, xC + 3.4, 'sit', toS),
+  ];
+  return {
+    n,
+    duration: leave + 6,
+    furniture,
+    units,
+    people: [{ path: [[0, ...enter], [1.5, ...enter], [sit - 1, ...front], [sit, ...front], [leave, ...front], [leave + 0.5, ...front], [leave + 3.5, ...enter], [leave + 6, ...enter]], sit: [sit, leave, 0], watch: [[sit + 1, leave, 0]] }],
+    cats: [cat],
+    beats: [
+      { t: 0, zh: '一只猫在一台上坐着', en: 'A cat sits on a unit' },
+      { t: sit, zh: `一位访客坐下，面前那台落下当桌子（${m2(dT.top)} m）`, en: `A visitor sits and the unit in front comes down as a table (${m2(dT.top)} m)` },
+      { t: tC, zh: '猫朝坐着的人靠近：目标台先落下', en: 'The cat approaches the seated visitor: its target comes down first' },
+      { t: xC, zh: '猫到了座位旁边那台。再往前一台在人头顶上方：不落', en: 'The cat reaches the unit beside the seat. The next one is over the visitor’s head: it stays up' },
+    ],
+  };
+}
+
+/** §5：猫的目标台未落过一半、台角会碰到站着的人 → 暂不落，猫等待；人走开以后落下 */
+function cornerStill(l: PlanLayout): VignetteScript {
+  const n = 3;
+  const p = l.pitchM;
+  const half = l.roomM / 2;
+  const K = cell(n, p, 0, 1); // 猫待的台
+  const N = cell(n, p, 1, 1); // 目标台：它的一个角正对着人站的交叉点
+  const stand: [number, number] = [p / 2, p / 2];
+  const enter: [number, number] = [half + 0.3, p / 2];
+  const snap = restSnap(l, n, [], [], [], K.i);
+  const formed: (UnitDesign | null)[] = new Array(n * n).fill(null);
+  for (const u of [K.i, N.i]) formed[u] = designUnit(snap, u, formed);
+  const dK = formed[K.i]!, dN = formed[N.i]!;
+  const arrive = 5;
+  const want = 8; // 猫想去目标台
+  const go = 13; // 人走开
+  const tN = go + 2; // 人离开那一角，目标台落下
+  const xN = tN + RAMP.drop + RAMP.form + 0.5;
+  const units: (UnitScript | null)[] = Array.from({ length: n * n }, () => null);
+  units[K.i] = unitOf(heldUntil(xN + 3.5), dK, 'A');
+  units[N.i] = unitOf(unitRamp(tN), dN, 'B');
+  const cat: CatBeat[] = [
+    onRing(K, dK, -Math.PI / 2, 0, 'sit', Math.PI / 2),
+    onRing(K, dK, Math.PI / 2, want, 'sit', Math.PI / 2), // 走到朝目标台的一侧等着
+    onRing(K, dK, Math.PI / 2, xN - 0.1, 'walk', Math.PI / 2),
+    ...crossBeats(K, N, dN, xN),
+    onRing(N, dN, Math.PI / 4, xN + 3.4, 'sit', Math.PI / 4),
+  ];
+  return {
+    n,
+    duration: xN + 12,
+    furniture: [],
+    units,
+    people: [{ path: [[0, ...enter], [1.5, ...enter], [arrive, ...stand], [go, ...stand], [go + 3.5, ...enter], [xN + 12, ...enter]] }],
+    cats: [cat],
+    beats: [
+      { t: 0, zh: '一只猫在一台上坐着', en: 'A cat sits on a unit' },
+      { t: arrive, zh: '一位访客站在过道交叉点上', en: 'A visitor stands at an aisle crossing' },
+      { t: want, zh: '猫的目标台有一个角会碰到站着的人：暂不落，猫等待', en: 'A corner of the cat’s target would touch the standing visitor: it waits, and so does the cat' },
+      { t: tN, zh: '人走开，目标台落下', en: 'The visitor walks away and the target comes down' },
+      { t: xN, zh: '猫移过去，身后那台收回', en: 'The cat moves over and the unit behind it retracts' },
+    ],
+  };
+}
+
 export function vignetteScript(key: VignetteKey): VignetteScript {
-  const n = VIGNETTES.find((v) => v.key === key)!.n;
+  const n = [...VIGNETTES, ...STILL_SCENES].find((v) => v.key === key)!.n;
   const l = vignetteLayout(n);
   switch (key) {
     case 'guide':
@@ -759,6 +953,14 @@ export function vignetteScript(key: VignetteKey): VignetteScript {
       return stepScript(l);
     case 'giveway':
       return givewayScript(l);
+    case 'stillguide':
+      return guideScript(l, true);
+    case 'stillwatch':
+      return watchStill(l);
+    case 'stillhead':
+      return headStill(l);
+    case 'stillcorner':
+      return cornerStill(l);
   }
 }
 

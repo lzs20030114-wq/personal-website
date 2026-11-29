@@ -50,30 +50,8 @@ export function frameSrc(set: string, file: string, thumb = false): string {
 }
 
 export const CASE_FRAMES: Record<string, FrameSet> = {
-  // FIG.02 · 方法：一位访客坐下，猫被一步一步引到座位前方那台（Lab 2-14 默认场景，平面）
-  'plan-sit': {
-    project: 'letting-agent',
-    lab: '2-14',
-    w: 900,
-    h: 894,
-    tw: 560,
-    cols: 4,
-    caption: {
-      zh: '一位访客、一只猫的一场（实验 2-14，平面）。实心圆是坐着的人，绿色虚线是空间给猫铺的路，紫色点线框是座位前方那台。猫走不走、什么时候下地，由猫自己决定',
-      en: 'One visitor and one cat (Lab 2-14, plan). A filled circle is a seated person, the green dashes are the route the space lays for the cat, and the dotted purple square is the unit in front of the seat. Whether the cat follows, and when it goes down to the floor, is up to the cat',
-    },
-    frames: [
-      { file: 't000', t: { zh: '0:00', en: '0:00' }, note: { zh: '访客在走，猫在左上角的台上', en: 'the visitor walks, the cat is on a unit in the top-left corner' } },
-      { file: 't071', t: { zh: '1:11', en: '1:11' }, note: { zh: '在中间那把餐椅上坐下，面前那台落成餐桌（74 cm），猫脚下铺出第一步', en: 'sits on the dining chair in the middle, the unit in front becomes a table (74 cm) and the first step is laid from the cat' } },
-      { file: 't100', t: { zh: '1:40', en: '1:40' }, note: { zh: '猫沿着递过来的台走了两步', en: 'the cat has walked two of the units offered' } },
-      { file: 't160', t: { zh: '2:40', en: '2:40' }, note: { zh: '猫自己跳下了地，空间把它身边那台落下，等它跳回来', en: 'the cat jumps down to the floor on its own, and the space lowers the unit beside it for it to climb back' } },
-      { file: 't175', t: { zh: '2:55', en: '2:55' }, note: { zh: '猫在地上走到另一头，从那里上了台，路改从这里铺', en: 'the cat crosses the room on the floor and climbs up at the far end, and the route is laid again from there' } },
-      { file: 't283', t: { zh: '4:43', en: '4:43' }, note: { zh: '又下了一次地之后，猫回到访客身后那台，路绕到他面前那台还要三步', en: 'after one more trip to the floor the cat is back on the unit behind the visitor, three steps from the unit in front of him' } },
-      { file: 't288', t: { zh: '4:48', en: '4:48' }, note: { zh: '猫到了座位前方那台', en: 'the cat reaches the unit in front of the seat' } },
-      { file: 't300', t: { zh: '5:00', en: '5:00' }, note: { zh: '猫又挪上了桌子，就在访客面前', en: 'the cat then steps onto the table, right in front of the visitor' } },
-    ],
-  },
-  // FIG.03 · 一条带：四张键谱同一次收缩（Lab 2-1）
+  // FIG.02–04 = 规则图（RuleFigure，页面里现画的，不在这里；src/lib/site/rule-figures.ts）
+  // FIG.05 · 一条带：四张键谱同一次收缩（Lab 2-1）
   'strip-forming': {
     project: 'letting-agent',
     lab: '2-1',
@@ -94,7 +72,7 @@ export const CASE_FRAMES: Record<string, FrameSet> = {
       { file: 's1500', t: { zh: '步 1500', en: 'step 1500' }, note: { zh: '芯停住，布被拉紧', en: 'the core holds and the fabric is pulled taut' } },
     ],
   },
-  // FIG.05 · 形态的连续：十二条带目录渐变（Lab 2-4，正视，终态）
+  // FIG.07 · 形态的连续：十二条带目录渐变（Lab 2-4，正视，终态）
   'series-gradient': {
     project: 'letting-agent',
     lab: '2-4',
@@ -108,7 +86,7 @@ export const CASE_FRAMES: Record<string, FrameSet> = {
     },
     frames: [{ file: 's1500', t: { zh: '步 1500', en: 'step 1500' } }],
   },
-  // FIG.06 · 裂成两片台：十条带（Lab 2-4 捏分，正视）
+  // FIG.08 · 裂成两片台：十条带（Lab 2-4 捏分，正视）
   'series-split': {
     project: 'letting-agent',
     lab: '2-4',
@@ -130,7 +108,7 @@ export const CASE_FRAMES: Record<string, FrameSet> = {
       { file: 's1500', t: { zh: '步 1500', en: 'step 1500' }, note: { zh: '终态', en: 'final state' } },
     ],
   },
-  // FIG.07 · 绕成一圈（Lab 2-5 整环同形 · 阶梯方箱，轴测）
+  // FIG.09 · 绕成一圈（Lab 2-5 整环同形 · 阶梯方箱，轴测）
   'ring-forming': {
     project: 'letting-agent',
     lab: '2-5',
@@ -151,7 +129,7 @@ export const CASE_FRAMES: Record<string, FrameSet> = {
       { file: 's1500', t: { zh: '步 1500', en: 'step 1500' }, note: { zh: '一圈平台', en: 'a ring-shaped platform' } },
     ],
   },
-  // FIG.08 · 由圆到方（Lab 2-7 整环平，五种轮廓，高角度俯视，终态）
+  // FIG.10 · 由圆到方（Lab 2-7 整环平，五种轮廓，高角度俯视，终态）
   'round-to-square': {
     project: 'letting-agent',
     lab: '2-7',
@@ -171,7 +149,7 @@ export const CASE_FRAMES: Record<string, FrameSet> = {
       { file: 'o5', t: { zh: '方', en: 'square' } },
     ],
   },
-  // FIG.09 · 在房间里（Lab 2-15，左边那张双人沙发，放大）：落下、成形、收回。2026-11-08 按规则审阅后的规则重截（§14.30）
+  // FIG.11 · 在房间里（Lab 2-15，左边那张双人沙发，放大）：落下、成形、收回。2026-11-08 按规则审阅后的规则重截（§14.30）
   'room-cycle': {
     project: 'letting-agent',
     lab: '2-15',
@@ -192,7 +170,7 @@ export const CASE_FRAMES: Record<string, FrameSet> = {
       { file: 't1222_65', t: { zh: '20:22.7', en: '20:22.7' }, note: { zh: '收回天花板下，一只橘猫在两人脚边的地上', en: 'back under the ceiling, with a ginger cat on the floor at their feet' } },
     ],
   },
-  // FIG.10 · 两种用法（Lab 2-15 正视；2026-11-08 由侧视改正视，20 座布置下侧视里的茶几都被沙发靠背挡住）
+  // FIG.12 · 两种用法（Lab 2-15 正视；2026-11-08 由侧视改正视，20 座布置下侧视里的茶几都被沙发靠背挡住）
   'two-uses': {
     project: 'letting-agent',
     lab: '2-15',

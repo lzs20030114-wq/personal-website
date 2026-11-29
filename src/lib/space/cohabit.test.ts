@@ -16,6 +16,7 @@ import {
   furnRect,
   furnishRoom,
   nearestNode,
+  PACE_ACTIVITIES_TRIAL,
   PACE_DEMO,
   PACE_STUDY,
   partySizes,
@@ -1320,6 +1321,152 @@ describe('cohabit · 方形单元（unit: square，Lab 2-15，作者 2026-10-25�
       expect(demo.standUps).toBe(0);
       expect(demo.seated).toBeGreaterThan(def.seated);
     }, 60_000);
+
+    // 2026-11-27 作者「人不应该 99% 的时间都看着猫」：坐着的人看一段、不看一段（VisitorPace.attend）。
+    // 目标值（猫约 52% 的时间有人理，Hirsch 等 2025）由 scripts/cohabit/calibrate-attend.mjs 现跑核对，这里只卡机制
+    it('坐着的人看猫与不看猫交替：没给 attend 时几乎一直看，给了以后看猫的时间降到三到五成；不看只发生在坐着时', () => {
+      const { attend, ...always } = PACE_DEMO;
+      expect(attend).toEqual({ look: { min: 20, max: 60 }, away: { min: 70, max: 200 }, near: COHABIT.BAND.far });
+      const measure = (pace: typeof PACE_DEMO) => {
+        const sim = new CohabitSim({ trigger: 'posture', grid: COHABIT.SEATS.GRID, unit: 'square', cover: 'room', space: 'live', seed: 11, opening: false, auto: true, faces: true, social: true, catFloor: true, cat: { ...COHABIT.CAT_MT, ...COHABIT.CAT_LEVELS.mid }, guide: COHABIT.GUIDE, pace });
+        const half = sim.layout.fieldM / 2;
+        partySizes(6).forEach((sz, i, a) => {
+          const t = (i / a.length) * 2 * Math.PI + 0.3;
+          sim.addParty(Math.cos(t) * half * 0.6, Math.sin(t) * half * 0.6, sz);
+        });
+        scatterCats(sim, 4, 11);
+        let seated = 0;
+        let looking = 0;
+        let awayStanding = 0;
+        let switches = 0;
+        const was = new Map<number, boolean>();
+        for (let t = 0; t < 600; t += 1 / 30) {
+          sim.step(1 / 30);
+          for (const p of sim.people) {
+            if (!p.walker.present) continue;
+            if (!p.seated && p.ignores) awayStanding++;
+            if (p.seated) {
+              seated++;
+              if (p.watching !== null) looking++;
+              if (was.has(p.id) && was.get(p.id) !== p.ignores) switches++;
+              was.set(p.id, p.ignores);
+            } else was.delete(p.id);
+          }
+        }
+        return { look: looking / seated, awayStanding, switches };
+      };
+      const off = measure(always as typeof PACE_DEMO);
+      const on = measure(PACE_DEMO);
+      expect(off.look).toBeGreaterThan(0.85);
+      expect(off.switches).toBe(0);
+      expect(on.look).toBeGreaterThan(0.15);
+      expect(on.look).toBeLessThan(0.55);
+      expect(on.switches).toBeGreaterThan(20);
+      expect(on.awayStanding).toBe(0);
+    }, 60_000);
+
+    // 同日作者「先看再不看、如此交替，有点太死板」：有猫来到 near 以内，正在不看的人立刻转去看它
+    it('有猫来到 1.5 m 内：正在不看的人转去看它；没给 near 时不转', () => {
+      const run = (near?: number) => {
+        const pace = { ...PACE_DEMO, attend: { look: { min: 1, max: 1 }, away: { min: 1000, max: 1000 }, ...(near === undefined ? {} : { near }) } };
+        const sim = new CohabitSim({ trigger: 'posture', grid: COHABIT.SEATS.GRID, unit: 'square', cover: 'room', space: 'empty', seed: 3, opening: false, auto: false, social: true, catFloor: true, cat: { ...COHABIT.CAT_MT, ...COHABIT.CAT_LEVELS.mid }, pace });
+        const seat = sim.seats[0];
+        const v = sim.addPerson(seat.x, seat.y)!;
+        expect(v.seated).toBe(true);
+        for (let t = 0; t < 3; t += 1 / 30) sim.step(1 / 30);
+        expect(v.ignores).toBe(true); // 看了 1 s，进了不看的一段
+        const cat = sim.addCat({ x: seat.x + seat.face[0] * 1.0, y: seat.y + seat.face[1] * 1.0 })!;
+        cat.mode = 'held'; // 钉在原地：只看人的反应
+        sim.step(1 / 30);
+        return v;
+      };
+      const on = run(COHABIT.BAND.far);
+      expect(on.ignores).toBe(false);
+      expect(on.watching).not.toBeNull();
+      const off = run();
+      expect(off.ignores).toBe(true);
+      expect(off.watching).toBeNull();
+    });
+
+    // 同日「第三个做法试验性质地去做」：坐着的人在看猫 / 和同伴说话 / 看手机之间切换（PACE_ACTIVITIES_TRIAL），只卡机制
+    it('试验：三种活动——坐着的人总在做其中一种，只有看猫算注视，独自来的人不会「和同伴说话」，站着的人没有活动', () => {
+      const sim = new CohabitSim({ trigger: 'posture', grid: COHABIT.SEATS.GRID, unit: 'square', cover: 'room', space: 'live', seed: 11, opening: false, auto: true, faces: true, social: true, catFloor: true, cat: { ...COHABIT.CAT_MT, ...COHABIT.CAT_LEVELS.mid }, guide: COHABIT.GUIDE, pace: PACE_ACTIVITIES_TRIAL });
+      const half = sim.layout.fieldM / 2;
+      partySizes(6).forEach((sz, i, a) => {
+        const t = (i / a.length) * 2 * Math.PI + 0.3;
+        sim.addParty(Math.cos(t) * half * 0.6, Math.sin(t) * half * 0.6, sz);
+      });
+      scatterCats(sim, 4, 11);
+      const size = new Map<number, number>();
+      for (const p of sim.people) size.set(p.party, (size.get(p.party) ?? 0) + 1);
+      const seen = new Set<string>();
+      let bad = 0;
+      for (let t = 0; t < 600; t += 1 / 30) {
+        sim.step(1 / 30);
+        for (const p of sim.people) {
+          if (!p.walker.present) continue;
+          if (!p.seated) {
+            if (p.activity !== null || p.ignores) bad++;
+            continue;
+          }
+          if (p.activity === null) bad++;
+          else {
+            seen.add(p.activity);
+            if (p.ignores !== (p.activity !== 'cat')) bad++;
+            if (p.activity === 'talk' && size.get(p.party) === 1) bad++;
+            if (p.activity !== 'cat' && p.watching !== null) bad++;
+          }
+        }
+      }
+      expect(bad).toBe(0);
+      expect([...seen].sort()).toEqual(['cat', 'phone', 'talk']);
+    }, 60_000);
+  });
+
+  describe('猫的休息 / 醒着两层节奏（试验，2026-11-27 作者「猫自己的节奏不会那么快吧」）', () => {
+    const REST = { restMin: 660, restMax: 1980, awakeMin: 780, awakeMax: 2340 };
+    const run = (rest: boolean) => {
+      const sim = new CohabitSim({ trigger: 'posture', grid: COHABIT.SEATS.GRID, unit: 'square', cover: 'room', space: 'live', seed: 11, opening: false, auto: true, faces: true, social: true, catFloor: true, cat: { ...COHABIT.CAT_MT, ...COHABIT.CAT_LEVELS.mid, ...(rest ? REST : {}) }, guide: COHABIT.GUIDE, pace: PACE_DEMO });
+      const half = sim.layout.fieldM / 2;
+      partySizes(6).forEach((sz, i, a) => {
+        const t = (i / a.length) * 2 * Math.PI + 0.3;
+        sim.addParty(Math.cos(t) * half * 0.6, Math.sin(t) * half * 0.6, sz);
+      });
+      scatterCats(sim, 8, 11);
+      let restSteps = 0;
+      let all = 0;
+      let movedResting = 0;
+      let notLying = 0;
+      const at = new Map<number, { x: number; y: number }>();
+      for (let t = 0; t < 600; t += 1 / 30) {
+        sim.step(1 / 30);
+        for (const c of sim.cats) {
+          all++;
+          if (!c.resting) {
+            at.delete(c.id);
+            continue;
+          }
+          restSteps++;
+          if (c.state !== 'lie') notLying++;
+          const was = at.get(c.id);
+          if (was && Math.hypot(c.walker.x - was.x, c.walker.y - was.y) > 1e-9) movedResting++;
+          at.set(c.id, { x: c.walker.x, y: c.walker.y });
+        }
+      }
+      return { share: restSteps / all, movedResting, notLying };
+    };
+    it('默认不启用：没有猫进入休息', () => {
+      expect(COHABIT.CAT.restMax).toBe(0);
+      expect(COHABIT.CAT_MT).not.toHaveProperty('restMax');
+      expect(run(false).share).toBe(0);
+    }, 60_000);
+    it('启用后：休息的猫卧着、位置不动，休息占的时间在两成到七成之间', () => {
+      const r = run(true);
+      expect(r.share).toBeGreaterThan(0.2);
+      expect(r.share).toBeLessThan(0.7);
+      expect(r.movedResting).toBe(0);
+      expect(r.notLying).toBe(0);
+    }, 60_000);
   });
 
   describe('错身（squeeze，2026-10-28 作者确认「两侧单元都收在天花板上时，人可以侧身错过」）', () => {
@@ -1560,6 +1707,63 @@ describe('cohabit · 方形单元（unit: square，Lab 2-15，作者 2026-10-25�
       const seat = { x: chair.cx + 0.1, y: chair.cy, face: chair.face, furn: all.length - 1 }; // 座位点在椅心往靠背那边 0.1 m
       expect(tableFor(l, all, [], seat, new Map())).toBe(tu.i);
       expect(tableFor(l, all, [], seat, owner)).toBe(-1);
+    });
+
+    it('共用单元（2026-11-28）：猫停在已落成某位坐着的人桌子的那台上，逐对记、满 2 s 才记一次；两个人共用一张桌子各记一次；不进四类事件', () => {
+      const sim = quiet();
+      const sofa = sim.seats.filter((s) => sim.furn!.rects[s.furn].kind === 'sofa');
+      const [s1, s2] = sofa.filter((s) => s.table === sofa[0].table && s.furn === sofa[0].furn);
+      expect(s1 && s2).toBeTruthy();
+      const u = s1.table;
+      const sit = (q: Seat, party?: number) => {
+        const g = sim.graph.nodes[q.node];
+        const v = sim.addPerson(g.x, g.y, party)!;
+        sim.hold('person', v.id, q.x, q.y);
+        sim.release('person', v.id);
+        return v;
+      };
+      const a = sit(s1);
+      const b = sit(s2, a.party);
+      expect(a.seated && b.seated).toBe(true);
+      const dt = 1 / 30;
+      for (let t = 0; t < 3; t += dt) sim.step(dt);
+      expect(sim.act.degree[u]).toBe(1);
+      expect(sim.summary().coUseCount).toBe(0);
+      const cat = sim.addCat(sim.layout.units[u])!;
+      // 另算一遍：逐对连续满 MIN_S.warmth 才记一次、之后按秒累计
+      const hold = new Map<number, number>();
+      let count = 0;
+      let seconds = 0;
+      let shared = 0;
+      for (let t = 0; t < 60; t += dt) {
+        sim.step(dt);
+        for (const p of [a, b]) {
+          if (sim.sharing(p, cat)) {
+            shared += dt;
+            const h = (hold.get(p.id) ?? 0) + dt;
+            if (h >= COHABIT.MIN_S.warmth && h - dt < COHABIT.MIN_S.warmth) count++;
+            if (h >= COHABIT.MIN_S.warmth) seconds += dt;
+            hold.set(p.id, h);
+          } else hold.set(p.id, 0);
+        }
+        // 不满 2 s 不记
+        if (t < COHABIT.MIN_S.warmth - 2 * dt) expect(sim.coUse.count).toBe(0);
+      }
+      const s = sim.summary();
+      expect(shared).toBeGreaterThan(2 * COHABIT.MIN_S.warmth);
+      expect(s.coUseCount).toBe(count);
+      expect(s.coUseCount).toBeGreaterThanOrEqual(2); // 两个人各记一次
+      expect(s.coUseCount % 2).toBe(0);
+      expect(s.coUseSeconds).toBeCloseTo(seconds, 6);
+      expect(s.coUseSeconds).toBeGreaterThan(0);
+      expect(Object.keys(s.ledger.counts).sort()).toEqual(['gaze', 'pass', 'touch', 'warmth']);
+      // 人起身：这台不再是谁的桌子，猫还在上面也不算
+      sim.hold('person', a.id, a.walker.x, a.walker.y + 1);
+      sim.hold('person', b.id, b.walker.x, b.walker.y + 1);
+      sim.step(dt);
+      expect(sim.sharing(a, cat) || sim.sharing(b, cat)).toBe(false);
+      sim.resetLedger();
+      expect(sim.coUse).toEqual({ count: 0, seconds: 0 });
     });
 
     it('家具挪了桌子跟着重算：把餐椅拖离任何一台的合格位置，它就没有桌子', () => {

@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import type { SlotLang } from '../slots';
 import { CompareChart, SkinSolidBench } from './space-dynamic';
 import { FrameStrip } from './FrameStrip';
+import { RuleFigure } from './RuleFigure';
 
 export { CaseHero } from './space-dynamic';
 
@@ -41,5 +42,7 @@ export const components = (lang: SlotLang) => ({
   // 分镜条（2026-10-28）：从 /lab 台架截下来的帧排成一行，看大图走页内看图器。
   // 原先正文里的 Lab 2-1 / 2-4 / 2-7 三台活件改成分镜（成形过程一帧一帧看得更清楚，页面也少三个台架）。
   FrameStrip: (p: ComponentProps<typeof FrameStrip>) => <FrameStrip {...p} lang={lang} />,
+  // 规则图（2026-11-29）：「方法」节里什么规则让单元动作，页面里现画的三张（行走 · 站着 · 坐着）
+  RuleFigure: (p: ComponentProps<typeof RuleFigure>) => <RuleFigure {...p} lang={lang} />,
 
 });
