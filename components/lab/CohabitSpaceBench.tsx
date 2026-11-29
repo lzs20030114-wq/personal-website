@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBenchLang, useLabText } from './LabLanguage';
 import { LabControlLabel } from './LabControlLabel';
 import { attachLabCamera } from './labCameraInput';
-import { LabReadout, LabViewDock, useLabReadoutSlot } from './LabCtl';
+import { LabPause, LabReadout, LabViewDock, useLabReadoutSlot } from './LabCtl';
 import { RuleReadout } from './RuleReadout';
 import { planFromHash } from './planHash';
 import { useBenchLoop } from './useBenchLoop';
@@ -1477,17 +1477,7 @@ export function CohabitSpaceBench({
           </div>
           <div className="lab-ctl__row">
             <div className="grp">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={running}
-                  onChange={(e) => {
-                    runningRef.current = e.target.checked;
-                    setRunning(e.target.checked);
-                  }}
-                />
-                {t.run}
-              </label>
+              <LabPause lang={lang} paused={!running} onChange={(p) => { runningRef.current = !p; setRunning(!p); }} />
               <button type="button" onClick={() => { apiRef.current?.restart(); runningRef.current = true; setRunning(true); }}>
                 {t.reset}
               </button>
