@@ -86,6 +86,7 @@
 - `node scripts/moments/web.mjs [线稿目录]`：把三行每格的线稿原图（不带记号）存成 `public/work/letting-agent/rules/NN-k.webp`，记号与平面图各出一段 SVG，写进 `src/lib/site/rule-figures.data.json`。线稿目录里的文件按 `NN-k.png / .json` 命名（`项目二_决定性瞬间/panels`）。
 - 页面上的字（题头、每格的阶段与一句说明、图例、图注，中英两份）在 `src/lib/site/rule-figures.ts`；组件 `components/site/case/RuleFigure.tsx`，样式在 `case-dark.css` 的 `.cs-rule`。一张图 = 纸面底的一整张：题头（人的状态 · 情形 · 理解 · 30 分钟落几次）→ 几格（线稿 + 叠在上面的矢量记号，下面是平面图和说明）→ 只列这张图用到的记号的图例。
 - 图上只有记号和数，没有句子，所以英文页不出现中文图。守门 `src/lib/site/rule-figures.test.ts`。
+- 两种底色（11-30 作者「试试深色底」）：`tone="night"`（现行）画在页面的夜色上，`tone="paper"` 是纸面底、黑线，与图版一样。两种只差 `.cs-rule` 上那组 `--rf-*` 变量；深色底下线稿用 CSS 反相后以 screen 叠上去，不另存一份图。定哪一种待作者看过再说。
 - 版头那张关系图没有放。没放的五行（01 单元的动作 · 02 猫的落脚处 · 04 台角 · 06 桌子 · 07 头顶）与整张图版留给实验页的附件和 PDF。
 - 「30 分钟」的次数按 2026-11-28 的规则重跑了（`rows/letting-agent.json` 的 `count` 已改），`图版.png` 还是 11-26 出的，行标题里的次数是旧的。
 - 重出线稿要 `capture.mjs` + `line.py`（这台 Windows 机器上没有 playwright 与 `raster.so`，线稿用的是 11-26 出的那批）。

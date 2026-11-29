@@ -664,7 +664,7 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 
 /* 规则图（RuleFigure，2026-11-29）：页面里现画的一张图，纸面底、黑白细线，画法与决定性瞬间图版同一份。
    颜色都走 --rf-*：线稿是白底的图，用 multiply 叠在纸面上，纸的颜色可以不是纯白。 */
-.cs-rule { margin: 8px 0; display: flex; flex-direction: column; gap: 14px; --rf-ink: #181818; --rf-mid: #929292; --rf-pale: #c9c9c9; --rf-tone: #e2e2de; --rf-down: #e9e9e4; --rf-dim: #b4b4b4; --rf-paper: #f6f6f1; }
+.cs-rule { margin: 8px 0; display: flex; flex-direction: column; gap: 14px; --rf-ink: #181818; --rf-mid: #929292; --rf-pale: #c9c9c9; --rf-tone: #e2e2de; --rf-down: #e9e9e4; --rf-dim: #b4b4b4; --rf-paper: #f6f6f1; --rf-text: #2b2b2b; --rf-soft: #8a8a86; }
 .cs-rule__sheet { background: var(--rf-paper); color: var(--rf-ink); padding: 18px 24px 14px; font-family: 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; letter-spacing: 0; text-transform: none; }
 .cs-rule .mono { font-family: var(--cs-mono); font-style: normal; }
 .cs-rule__head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; padding-bottom: 11px; border-bottom: 1.5px solid var(--rf-ink); }
@@ -672,8 +672,8 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 .cs-rule__icon { display: inline-flex; align-self: center; }
 .cs-rule__icon svg { display: block; }
 .cs-rule__title { font-size: 16px; line-height: 1.35; font-weight: 600; }
-.cs-rule__meta { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 12px; line-height: 1.5; color: #333; }
-.cs-rule__meta i { font: 500 10px var(--cs-mono); letter-spacing: 0.12em; text-transform: uppercase; color: #8a8a86; margin-right: 8px; font-style: normal; }
+.cs-rule__meta { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 12px; line-height: 1.5; color: var(--rf-text); }
+.cs-rule__meta i { font: 500 10px var(--cs-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--rf-soft); margin-right: 8px; font-style: normal; }
 .cs-rule__row { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); column-gap: 26px; margin-top: 12px; }
 .cs-rule__cell { position: relative; min-width: 0; }
 .cs-rule__cell:not(:last-child)::after { content: ''; position: absolute; right: -17px; top: 30%; width: 9px; height: 9px; border-top: 1.3px solid var(--rf-mid); border-right: 1.3px solid var(--rf-mid); transform: rotate(45deg); }
@@ -685,13 +685,19 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 /* 四格一行时每格窄：说明排到平面图下面 */
 .cs-rule--stack .cs-rule__under { grid-template-columns: minmax(0, 1fr); row-gap: 8px; }
 .cs-rule--stack .cs-rule__plan { width: var(--plan); }
-.cs-rule__cap { display: flex; flex-direction: column; gap: 4px; padding-top: 2px; font-size: 12.5px; line-height: 1.5; color: #2b2b2b; }
+.cs-rule__cap { display: flex; flex-direction: column; gap: 4px; padding-top: 2px; font-size: 12.5px; line-height: 1.5; color: var(--rf-text); }
 .cs-rule__cap b { font: 600 11px / 1.3 var(--cs-mono); letter-spacing: 0.1em; color: var(--rf-ink); }
-.cs-rule__cap b i { font-style: normal; font-weight: 400; color: #8a8a86; margin-right: 8px; }
+.cs-rule__cap b i { font-style: normal; font-weight: 400; color: var(--rf-soft); margin-right: 8px; }
 .cs-rule__legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--rf-pale); }
 .cs-rule__legend > span { display: inline-flex; align-items: center; gap: 6px; }
 .cs-rule__legend svg { display: block; flex: none; }
-.cs-rule__legend em { font-style: normal; font-size: 11px; line-height: 1.3; color: #444; white-space: nowrap; }
+.cs-rule__legend em { font-style: normal; font-size: 11px; line-height: 1.3; color: var(--rf-text); white-space: nowrap; }
+/* 深色底（tone="night"，2026-11-30 作者「试试深色底」）：同一张图换一套颜色，画在页面自己的夜色上。
+   线稿是白底黑线的图：反相后用 screen 叠上去，黑底透出页面，线是亮的，灰的底成了浮起一点的面。 */
+.cs-rule--night { --rf-ink: var(--cs-ink); --rf-mid: oklch(0.68 0.025 180); --rf-pale: oklch(0.4 0.025 215); --rf-tone: oklch(0.37 0.035 205); --rf-down: oklch(0.29 0.028 215); --rf-dim: oklch(0.52 0.025 200); --rf-paper: var(--cs-paper); --rf-text: var(--cs-body); --rf-soft: var(--cs-dim); }
+.cs-rule--night .cs-rule__sheet { box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.1); }
+.cs-rule--night .cs-rule__head { border-bottom-width: 1px; border-bottom-color: oklch(1 0 0 / 0.45); }
+.cs-rule--night .cs-rule__shot img { filter: invert(1) brightness(1.4); mix-blend-mode: screen; }
 .cs-rule figcaption { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: baseline; margin: 0; letter-spacing: 0; text-transform: none; font-weight: 400; }
 @media (max-width: 900px) {
   .cs-rule__sheet { padding: 14px 14px 12px; }

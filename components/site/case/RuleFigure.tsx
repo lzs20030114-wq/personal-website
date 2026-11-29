@@ -31,7 +31,8 @@ const LEGEND_ICON: Record<LegendKey, React.ReactNode> = {
   dist: <path d="M4 11H22M4 7V15M22 7V15" />,
 };
 
-export function RuleFigure({ id, set, lang = 'en' }: { id: string; set: string; lang?: SlotLang }) {
+/** tone：'night' = 画在页面的夜色上（现行）；'paper' = 纸面底、黑线，与图版一样 */
+export function RuleFigure({ id, set, lang = 'en', tone = 'night' }: { id: string; set: string; lang?: SlotLang; tone?: 'night' | 'paper' }) {
   const f = RULE_FIGURES[set];
   const d = f ? RULE_DATA.rows[f.row] : undefined;
   // 数据不在时画一个占位框而不是让整页构建失败；rule-figures.test.ts 会卡住「正文引用的都存在」
@@ -45,7 +46,7 @@ export function RuleFigure({ id, set, lang = 'en' }: { id: string; set: string; 
     );
   const style = { '--n': d.cols, '--plan': `${d.planW}px` } as CSSProperties;
   return (
-    <figure className={`cs-rule${d.cols > 3 ? ' cs-rule--stack' : ''}`} style={style}>
+    <figure className={`cs-rule cs-rule--${tone}${d.cols > 3 ? ' cs-rule--stack' : ''}`} style={style}>
       <div className="cs-rule__sheet">
         <div className="cs-rule__head">
           <span className="cs-rule__state">
