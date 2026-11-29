@@ -94,11 +94,11 @@ The simulation operates at the scale of minutes, and its modeled variables are r
 
 The spatial layer lowers units for a purpose. In the human–cat case the purpose is to bring people and cats together, and which units descend follows the person's state. Walking triggers nothing and leaves no trace. Standing still for three seconds while looking at a cat lays one step toward that cat. Sitting down leads the nearest cat along the units present, one step at a time, to the unit 1.0–1.5 m in front of the seat, and another unit, the one directly in front of the seat, comes down at the same moment as that person's table. A cat reads nothing but unit states. After three seconds on a unit with another offered beside it, it moves or stays by its own odds. When a person approaches a unit that has descended, only the strips facing them retract, like a door opening, and the rest stay down (Figs. 02–04). [→ Log 2026-10-07](/archive#log-2026-10-07-3966303388841958)
 
-<FrameStrip id="FIG.02" set="rule-walk" />
+<RuleFigure id="FIG.02" set="walk" />
 
-<FrameStrip id="FIG.03" set="rule-stand" />
+<RuleFigure id="FIG.03" set="stand" />
 
-<FrameStrip id="FIG.04" set="rule-sit" />
+<RuleFigure id="FIG.04" set="sit" />
 
 The space changes only the cost of each position and gives no orders to anyone, and this position is written as five rules. The spatial layer outputs nothing but the state of each unit, never the position or goal of any individual. An individual reads only two numbers from the space, whether it can pass here and whether it can stay here. Where to go remains the individual's own decision, made by its own behavioral rules. Whether the space has met its purpose is judged by outcome alone, counted in the four interaction events. At every moment every individual has at least one passable route from where it stands to an exit, and a unit that would cut that route does not descend. The earlier utility framework, in which each component computed its own utility and objectives could conflict, was not implemented and is listed under Open questions.
 
