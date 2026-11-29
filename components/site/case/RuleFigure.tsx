@@ -31,7 +31,7 @@ const LEGEND_ICON: Record<LegendKey, React.ReactNode> = {
   dist: <path d="M4 11H22M4 7V15M22 7V15" />,
 };
 
-/** tone：'night' = 画在页面的夜色上（现行）；'paper' = 纸面底、黑线，与图版一样 */
+/** tone：'night' = 画在页面的夜色上（作者 2026-11-30 定）；'paper' = 纸面底、黑线，与图版一样，留着备用 */
 export function RuleFigure({ id, set, lang = 'en', tone = 'night' }: { id: string; set: string; lang?: SlotLang; tone?: 'night' | 'paper' }) {
   const f = RULE_FIGURES[set];
   const d = f ? RULE_DATA.rows[f.row] : undefined;
