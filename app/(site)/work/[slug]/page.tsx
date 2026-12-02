@@ -209,16 +209,17 @@ SLOT_COPY['project-iii'] = {
   en: {
     video: 'No video for this project yet',
     heroLabel: 'hero figure',
-    heroDesc: '634 survey responses arranged by bedtime',
-    heroVerb: 'one square per response · filled = lists difficulty getting up as a main problem after sleep · 150 of 634',
-    heroCap: '634 survey responses arranged by bedtime. The later the bedtime, the larger the share who cannot get up.',
+    heroDesc: 'the wake-up sequence, minute by minute',
+    heroVerb: 'filled = what the bed does · outlined = joins only if the person is still asleep at the set time · dashed = the light as scheduled',
+    heroCap:
+      'The wake-up sequence. Light and weak vibration start on time. Sound and one movement of the bed follow body movement. The moments of movement and snooze are illustrative.',
   },
   zh: {
     video: '这个项目暂时没有视频',
     heroLabel: '主图',
-    heroDesc: '634 份答卷按上床时间排开',
-    heroVerb: '一格一份答卷 · 涂实 = 把起床困难列为睡后主要问题 · 634 人里 150 人',
-    heroCap: '634 份答卷按上床时间排开。上床越晚的一档，起不来的人占比越高。',
+    heroDesc: '早上的唤醒过程，按分钟排开',
+    heroVerb: '涂实 = 床在做的 · 空心 = 到点仍未醒才加入 · 虚线 = 灯按定时该到的亮度',
+    heroCap: '早上的唤醒过程。光和弱振动定时启动，有体动再加声音和一次床体动作。体动和按推迟的时刻是示意。',
   },
 };
 /** 将来新发布的项目在补进 SLOT_COPY 前先落到中性兜底，不再借别的项目的题注。 */

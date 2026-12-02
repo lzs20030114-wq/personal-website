@@ -721,7 +721,7 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 @media (max-width: 760px) {
   /* 窄屏：图里的字缩到读不出，藏起来，换成图下一行只写时间轴两端 */
   .cs-stage__figure { padding: 22px 14px 66px; }
-  .cs-sl-field text { display: none; }
+  .cs-stage__figure .cs-sl-field text { display: none; }
   .cs-sl-field__ends { display: flex; }
 }
 .cs-sl-field__off { fill: none; stroke: oklch(0.95 0.032 120 / 0.3); stroke-width: 1; }
@@ -731,18 +731,47 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 
 .cs-sl { margin: 8px 0; display: flex; flex-direction: column; gap: 14px; }
 .cs-sl .cs-panel__row .cs-id { color: var(--cs-bl); }
-.cs-sl-bars { display: flex; flex-direction: column; }
-.cs-sl-bar { display: grid; grid-template-columns: minmax(0, 17em) minmax(60px, 1fr) 4.2em; align-items: center; gap: 4px 16px; padding: 9px 0; border-top: 1px solid oklch(0.95 0.032 120 / 0.1); font: 400 13.5px / 1.4 'Archivo Variable', Archivo, 'PingFang SC', sans-serif; color: var(--cs-body); }
-.cs-sl-bar__track { height: 7px; background: oklch(0.95 0.032 120 / 0.08); }
-.cs-sl-bar__track i { display: block; height: 100%; background: oklch(0.95 0.032 120 / 0.45); }
-.cs-sl-bar__v { text-align: right; font: 400 12px var(--cs-mono); font-variant-numeric: tabular-nums; color: var(--cs-mute); }
-.cs-sl-bar.is-marked { color: var(--cs-ink); }
-.cs-sl-bar.is-marked .cs-sl-bar__track i { background: var(--cs-bl); }
-.cs-sl-bar.is-marked .cs-sl-bar__v { color: var(--cs-bl); }
-@media (max-width: 560px) {
-  .cs-sl-bar { grid-template-columns: minmax(0, 1fr) 4.2em; }
-  .cs-sl-bar__k { grid-column: 1 / -1; }
-}
+.cs-sl-field--inline { flex: none; height: auto; }
+.cs-sl-note { font: 400 11px var(--cs-mono); }
+.cs-sl-scroll { overflow-x: auto; }
+.cs-sl-scroll > svg { display: block; width: 100%; min-width: 620px; height: auto; }
+
+/* 主图：早上的唤醒过程 */
+.cs-sl-wake__guide { stroke: oklch(0.95 0.032 120 / 0.22); stroke-width: 1; stroke-dasharray: 2 4; }
+.cs-sl-wake__base { stroke: oklch(0.95 0.032 120 / 0.16); stroke-width: 1; }
+.cs-sl-wake__axis { stroke: oklch(0.95 0.032 120 / 0.45); stroke-width: 1; }
+.cs-sl-wake__light { fill: var(--cs-bl); }
+.cs-sl-wake__plan { fill: none; stroke: var(--cs-bl); stroke-width: 1.2; stroke-dasharray: 3 4; }
+.cs-sl-wake__pt { fill: var(--cs-ink); }
+.cs-sl-wake__on { fill: var(--cs-ink); }
+.cs-sl-wake__if { fill: none; stroke: var(--cs-ink); stroke-width: 1.2; }
+.cs-sl-wake__event { font: 500 11.5px var(--cs-mono); fill: var(--cs-ink); }
+.cs-sl-wake__row { font: 500 12px var(--cs-mono); fill: var(--cs-ink); }
+.cs-sl-wake__num { font: 400 10.5px var(--cs-mono); fill: var(--cs-mute); }
+.cs-sl-wake__phase { font: 400 11px var(--cs-mono); fill: var(--cs-mute); }
+
+/* 一天里哪一件在工作 */
+.cs-sl-day__group { font: 500 10px var(--cs-mono); fill: var(--cs-mute); }
+.cs-sl-day__rule { stroke: oklch(0.95 0.032 120 / 0.4); stroke-width: 1; }
+.cs-sl-day__col { font: 400 10px var(--cs-mono); fill: var(--cs-ink); }
+.cs-sl-day__row { font: 400 11.5px var(--cs-mono); fill: var(--cs-ink); }
+.cs-sl-day__line { stroke: oklch(0.95 0.032 120 / 0.1); stroke-width: 1; }
+.cs-sl-day__off { fill: oklch(0.95 0.032 120 / 0.3); }
+.cs-sl-day__on { fill: var(--cs-ink); }
+.cs-sl-day__if { fill: none; stroke: var(--cs-ink); stroke-width: 1.2; }
+
+/* 三个参照人体 */
+.cs-sl-body__name { font: 400 10px var(--cs-mono); fill: var(--cs-ink); }
+.cs-sl-body__num { font: 400 9.5px var(--cs-mono); fill: var(--cs-dim); }
+.cs-sl-body__lead { stroke: oklch(0.95 0.032 120 / 0.2); stroke-width: 1; }
+.cs-sl-body__fan { fill: none; stroke: oklch(0.95 0.032 120 / 0.28); stroke-width: 1; }
+.cs-sl-body__len { stroke: oklch(0.95 0.032 120 / 0.5); stroke-width: 1; }
+.cs-sl-body__dot { fill: var(--cs-ink); }
+.cs-sl-body__dot.is-hip { fill: var(--cs-bl); }
+.cs-sl-body__hip { stroke: var(--cs-bl); stroke-width: 1; }
+.cs-sl-body__bed { fill: none; stroke: oklch(0.95 0.032 120 / 0.5); stroke-width: 1; }
+.cs-sl-body__spread { font: 400 10px var(--cs-mono); fill: var(--cs-dim); }
+.cs-sl-body__spread.is-noted { font-weight: 600; fill: var(--cs-ink); }
 
 .cs-sl-gap { display: block; width: 100%; height: auto; overflow: visible; }
 .cs-sl-gap__axis, .cs-sl-gap__tick { stroke: oklch(0.95 0.032 120 / 0.35); stroke-width: 1; }

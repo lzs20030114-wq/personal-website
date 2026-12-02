@@ -62,8 +62,9 @@ export const PROJECT_GROUPS: readonly ProjectGroup[] = [
   },
   {
     key: 'project-iii',
-    // 独立开题讨论；此前智能床实习继续归 other work，不追溯改属。
-    label: { en: 'Project III · Sleep Research (in development)', zh: '项目三 · 睡眠研究（开题中）' },
+    // 个人项目这条线（8 月起的选题讨论、11 月起的床的概念设计）；此前智能床实习继续归 other work，不追溯改属。
+    // 2026-12-02：项目已不在开题阶段，括号里的状态改掉；项目没有名字，仍用桶名「睡眠研究」。
+    label: { en: 'Project III · Sleep Research (concept design)', zh: '项目三 · 睡眠研究（概念设计）' },
     short: { en: 'Project III', zh: '项目三' },
     buckets: ['Sleep research'],
     accent: 'var(--slate)',

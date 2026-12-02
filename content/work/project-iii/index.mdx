@@ -4,101 +4,135 @@ slug: project-iii
 date: 2026-08
 selected: true
 order: 3
-summary: 'A research question narrowed from a 2030 sleep foresight study: how people see, and refuse, what a bed or a room does for them. Topic not yet fixed.'
+summary: 'A bed that gets people who find it hard to get up out of bed. Light, vibration, sound and one bed movement run in sequence. Concept design in progress.'
 role:
   - Research
+  - Concept design
+  - Hardware scope and timing
   - Survey analysis
-  - Writing
 tools:
   - Python
-period: 2026.05 – ongoing
+  - Blender
+period: 2026.08 – ongoing
 progress:
-  - Topic in development
+  - Concept design in progress
 # 中文侧元数据（案例页有中英切换，published 条目必填）；中文正文见同目录 index.zh.mdx
 zh:
   title: Project III
-  summary: 从一项 2030 智慧睡眠研究里收窄出的研究问题，关于人怎样看到并拒绝床和房间替自己做的事。尚未定题。
+  summary: 一张只做一件事的床，帮起床困难的人起床。光、振动、声音和一次床体动作按先后配合，由床自己执行。概念设计进行中。
   role:
     - 研究
+    - 概念设计
+    - 硬件范围与时序
     - 问卷分析
-    - 写作
   tools:
     - Python
-  period: 2026.05 至今
+    - Blender
+  period: 2026.08 至今
   progress:
-    - 开题中
+    - 概念设计进行中
 status: published
 ---
 
-{/* 2026-12-02: drafted by the site from 项目三_展示逻辑.md at the author's request; facts and figures come only from
-    the 2607 repository (documents and the two survey exports) and the site log. Awaiting the author's read-through.
-    The topic is not fixed, so the title stays Project III.
+{/* 2026-12-02, second version. The first version was written from material up to 4 October only and described a topic
+    still being narrowed; it is withdrawn. Project III is now a concept design for a bed that gets people who find it
+    hard to get up out of bed. This version follows the author's own statement of purpose (2607 repository,
+    1 December 2026); numbers and rules come from the hardware scope v1.2, the timing table v0.2, the fold-position
+    table, the research report on hardware coordination and the two survey exports.
+    Drafted by the site at the author's request, awaiting the author's read-through. The project has no name yet.
     Written independently of the Chinese side, but the number of h2 sections and the slot ids must match index.zh.mdx
     (content.test.ts checks both). */}
 
 <Lead>
 
-A foresight study on smart sleep in 2030 asked what beds and bedrooms could do for people. The survey and the scenario research kept returning to a different matter: when a bed or a room acts for someone, can that person see what it is doing, and can they refuse it. Project III narrows its topic from there. Two candidate questions remain, and the topic is not yet fixed.
+A bed that does one thing: it gets people who find it hard to get up out of bed. Over thirty minutes in the morning the light comes up first and weak vibration follows. When the person stirs, sound and one movement of the bed are added, and at the set time a fallback tone and strong vibration join if the person is still asleep. The bed runs the whole sequence itself, and no phone is needed at night or in the morning.
 
 </Lead>
 
-This page records how the topic was narrowed from a team study: the figures it rests on, the scenario that was examined, and where the work stands now. The study design and the user research have not started.
+This is a concept design and its output is a set of boards. There is no working prototype and no experiment with people. This page records how far the scheme has been fixed. The forms of the backrest and the headboard light are still being modelled.
 
-## The study and the author's part
+## Who it is for
 
-The 2030 Smart Sleep Foresight Study, run by Tsinghua University Future Lab with the mattress maker DeRucci, looks at sleep environments five to ten years ahead, across homes, hotels, travel and offices. The author worked on population needs: wrote the report section on future sleep populations, wrote the survey design rules for the team and revised the items on feature needs, then built population profiles from the returned responses. [→ Log 2026-06-05](/archive#log-2026-06-05-1) [→ Log 2026-06-15](/archive#log-2026-06-15-3)
+The survey comes from a sleep study run jointly by Tsinghua University's Future Lab and DeRucci, a Chinese mattress brand. The research group designed and distributed it together, and its two versions, A and B, brought back 634 responses. The author worked on the part of that study about the needs of different groups, and computed the numbers below from the two response files. [→ log 2026-07-21](/archive#log-2026-07-21-182294923021093)
 
-The survey was designed and fielded by the whole team. Its two versions, A and B, returned 634 responses, and the figures below were computed by the author from the two exports. The other report chapters, the other population profiles and the expert interviews are the work of other team members and are not used on this page.
+Of the 634 respondents, 150 list difficulty getting up as a main problem after sleep. In this group 84.7% wake but do not want to get up, and 46.0% set several alarms. On workdays 70.0% of them sleep less than seven hours, the same share as in the whole sample. The difference is in when they go to bed: 60.7% go to bed after midnight, against 41.0% of the whole sample.
 
-From August 2026 the author has been developing part of this into an independent project, without assuming that the outcome is a bed. [→ Log 2026-08-14](/archive#log-2026-08-14-2) [→ Log 2026-09-27](/archive#log-2026-09-27-3)
+<GroupField id="FIG.02" />
 
-## One reading from the survey
+The design is for the young people in this group who rent and live alone. Someone who lives alone has nobody to wake them and nobody to object when they stay in bed. The survey numbers describe all 150 people in the group. Living alone is a condition set by the project.
 
-In version B, 324 people answered which factors matter most for using a smart sleep system over the long term. Of seven options, the two chosen most often were that the system says clearly which data it collects (82.4%) and that monitoring can be switched on and off freely (73.1%). Both rank above accurate and reliable health-risk alerts (67.0%).
+## A change of focus
 
-<KeepBars id="FIG.02" />
+The first idea was to pick the moment of waking by sleep stage: leave a window before the set time and wake the person when sleep is light. [→ log 2026-11-20](/archive#log-2026-11-20-1202607002)
 
-The item measures an attitude. Nobody observed whether respondents would look for that information or use the switch.
+In November the author first tried this rule on public whole-night sleep recordings, the 39 nights of the 20 people under 40 in Sleep-EDF, with the alarm time worked backwards from the time each person woke naturally. In a 30-minute window, two consecutive minutes of light sleep could be found 93% of the time. The cost is lost sleep. Waking at the first light sleep anywhere in the window loses 21.7 minutes on average. Using the first 15 minutes for light only and allowing a wake-up in the last 15 loses 9.6 minutes.
 
-## One group: asleep on time, unable to get up
+A literature search followed. The controlled trial closest to the idea is Campanella et al. (2024): 29 people slept four nights each, a sensor under the mattress switched a light on when it detected light sleep 15 to 30 minutes before rising, and the control was an alarm at the set time. Reaction-test performance and sleepiness ratings after waking did not differ significantly between the two conditions, and the sensor's sensitivity for light sleep was 0.57. The better-supported measure is a different one. Light that brightens gradually over the 30 minutes before rising lowers subjective sleepiness after waking (Van de Werken et al., 2010; Gabel et al., 2013; both studies were funded by a lamp manufacturer). Van de Werken's 16 participants were young late chronotypes who reported needing more than 60 minutes to feel fully awake on workdays. In the last 30 minutes before their alarm, deep sleep made up 1.5% of the time, and none of them woke from deep sleep.
 
-Of the 634 respondents, 150 list difficulty getting up as a main problem after sleep. In this group 70.0% sleep under seven hours on workdays, the same as the 70.0% in the whole sample. The two differ in timing. In the group, 60.7% go to bed after midnight, against 41.0% overall, and 70.7% report a gap of more than one hour between workday and rest-day sleep, against 43.5% overall. The figure at the top of the page arranges the 634 responses by bedtime, and the later the bedtime, the larger the share who cannot get up. [→ Log 2026-07-21](/archive#log-2026-07-21-182294923021093)
+The focus of the design therefore moved from when to wake the person to how, and in what order. Sleep staging keeps one use: when the bed judges that the person is in deep sleep and not responding, it does not escalate. [→ log 2026-11-23](/archive#log-2026-11-23-1232607003)
 
-The group knows the cause. Asked what the difficulty is related to, 70.0% chose going to bed too late and 66.7% chose not enough time asleep.
+## Thirty minutes in the morning
 
-Version B asked respondents to rate 64 future functions on a five-point scale. The 87 people in this group rated nearly every function higher than the other 237, by 0.22 points on average. The two largest differences both concern control: being able to choose whether dream records are used in the sleep analysis (0.49 higher), and having the system give its reason before changing a setting and let the person accept, modify or undo the change (0.48 higher). On suggestions for getting ready for bed the two groups barely differ (0.02).
+The figure at the top of the page shows this sequence. The window is 30 minutes by default and is started on time by a controller inside the bed.
 
-<GapStrip id="FIG.03" />
+The headboard light rises from zero: about 1 lux after 5 minutes, about 13 lux after 15, about 78 lux after 24, and 250–300 lux at 30 minutes, while its colour temperature goes from about 1100 K to about 2750 K. A haptic layer under the mattress gives weak vibration at intervals.
 
-The differences are plain subtractions of group means. No significance test was run.
+When body movement or a rise in heart rate appears inside the window, a melodic tone starts, the bed makes one movement and returns to flat, and the light goes to its peak. If the person is still asleep at the set time, a fallback tone and strong vibration join.
 
-## One scenario: the hotel
+Pressing snooze starts a snooze period. The sound stops, the light stays on and the bed stays flat. The margin is set in advance, at none, 10, 20 or 30 minutes. When the margin runs out the bed starts once more, and after that it cannot be postponed again. The sequence ends when the person leaves the bed.
 
-In a hotel the equipment is chosen by the hotel and the guest stays one or two nights. In August and September the author did desk research on sleep products in hotels, kept only the cases that could be confirmed on an official site or booking page, and ended with four. [→ Log 2026-08-21](/archive#log-2026-08-21-1) [→ Log 2026-09-08](/archive#log-2026-09-08-1806004570041269)
+In the figure, the moment of body movement, the moment snooze is pressed and the spacing of the weak vibration are illustrative, and the margin is drawn as 10 minutes. The shape of the bed's morning movement is not decided. It happens once, and its purpose is to shift the person's centre of gravity or posture. It need not raise them to sitting.
 
-| Case | Equipment in the room | What the guest receives |
-|---|---|---|
-| nine hours Shinagawa Station, capsule hotel, 70 pods | Infrared camera, microphone and body-movement sensor in the pod | A sleep report after checkout |
-| Hotel Chinzanso Tokyo × S'UIMIN | Head-worn EEG device | A doctor's reading on the day of checkout, a report three weeks later |
-| Rembrandt Style Hon-Atsugi × Paramount Bed, 19 rooms | A bed that detects sleep onset | The bed lowers itself flat after sleep onset; a sleep score on the room tablet |
-| Park Hyatt New York and Chicago × Bryte | Smart bed | Automatic pressure adjustment during the night and a sleep report; the effects are claimed only by the company |
+## The rest of the day
 
-The first two only measure, and the guest gets the result after leaving. The other two adjust the bed while the guest is asleep. The research recorded what the equipment measures and what the guest receives. It did not record how a guest in the room knows that the equipment is measuring, or whether it can be turned off. Only public material was used. No guests were interviewed and no stay was made.
+For the rest of the day the bed does very little.
 
-## Two candidate questions
+<DayGrid id="FIG.03" />
 
-### Waking in a shared home
+Before sleep the person sits up in bed. The backrest stays where they set it, and the headboard light ends up behind the backrest, where it works as indirect light. When the person presses the wind-down control, or at a time agreed in advance, the light dims and the backrest returns to flat. Once the person is asleep every actuator is still, silent and dark, and only the sensor strip is working. If the person gets up in the night, an amber light under the bed, pointing at the floor, comes on, and goes off when they return. [→ log 2026-12-01](/archive#log-2026-12-01-1212607006)
 
-The first candidate asks how a person who lives with others can postpone or refuse a wake-up started by the system. The group with difficulty getting up cares most about being told before a change and being able to undo it, while the wake-up studies found in the search leave the timing to an algorithm or the experimenter. One example is Abe et al. (2025), where a device judges the sleep stage during a daytime nap and wakes the sleeper automatically. No paper was found on how users set, postpone or veto a wake-up.
+The bed has no temperature layer, no air cells and no movement during sleep, and it does not control the room's ceiling light, curtains or air conditioner. Comfort through the night is left to the mattress materials and the user's own air conditioner. [→ log 2026-11-27](/archive#log-2026-11-27-1272607004)
 
-### Monitoring in temporary lodging
+## Controls and rules
 
-The second candidate asks how a guest in a room that senses the body knows whether the sensors are working. A scenario survey published in 2025, with 489 respondents, found that willingness to use smart-home sensors and trust in them can come apart. The systematic review by Saqib et al. (2025) counts short-term rental guests among the people in smart homes who are affected by data collection and may have no part in configuring the devices. No empirical study was found that compares ways of informing guests and of switching monitoring off for sleep sensing in hotel rooms.
+Everything the person does at night and in the morning is done on a set of physical controls beside the bed. They carry five functions: snooze, undo an automatic action, call the bed during the night, start winding down, and raise or lower the backrest by hand. They have to work for someone lying down with eyes closed and one hand free, be found by position and touch, and answer by touch or sound, never by light. The sequence runs locally and continues when the network is down. The app is used only to set the rules beforehand and to explain the night the next morning. It is not in the control path at night or in the morning.
 
-Neither question has been settled with the supervisor. The literature was searched in three rounds and most entries were checked only at the abstract, so studies that were not found may still exist, and a targeted search for prior work has to come before the topic is fixed. [→ Log 2026-10-06](/archive#log-2026-10-06-3716936255093825)
+Automatic actions are set in advance and can be undone in one step, and the bed gives way when the user has just operated something by hand. The basis for this is in the survey. Version B asked respondents to rate 64 future functions out of 5. The two items that the 87 people with difficulty getting up rated furthest above the other 237 are both about control. One of them is that the system gives its reason before changing a setting and lets the person accept, modify or undo the change, rated 0.48 higher.
+
+<GapStrip id="FIG.04" />
+
+This group rates almost every item higher, by 0.22 on average, and that amount has to be subtracted when reading the differences. Each difference is one group mean minus the other, with no significance test.
+
+The bed has no off key. A wake-up ends only when the person leaves the bed.
+
+## The person and the bed
+
+One backrest, with no length adjustment, has to fit people from 1499 to 1837 mm tall. The two ends are the 5th percentile for women and the 95th percentile for men in the Chinese standard GB/T 10000-2023. The project built three reference bodies, lying on their backs with their hip joints aligned along the bed. The fold lines of the backrest and the leg section are set from the hip joint.
+
+<BodyRule id="FIG.05" />
+
+With hips aligned, the shoulder joints of the shortest and tallest bodies are 133 mm apart, the cervicale points 140 mm and the knee joints 58 mm. The fold lines have to be placed within these differences. The figure shows positions on a rigid model, with no mattress compression. The hip-joint height is taken as 0.51 of stature, which is an estimate, because the standard does not give this dimension. [→ log 2026-11-30](/archive#log-2026-11-30-1302607005)
+
+## Evidence levels and limits
+
+Every hardware action carries an evidence level. Where there is no evidence the action is written down as a design assumption, and the boards make no claim about its effect.
+
+| Level | Hardware action |
+|---|---|
+| Controlled evidence | Headboard light brightening over 30 minutes and staying on after waking (the outcome is subjective sleepiness) · low light before sleep · fallback tone (what was tested is whether it wakes people) |
+| Adjacent evidence | Weak vibration (one study of naps) · strong vibration (tested on adults with hearing loss) · melodic tone (one study, ten people per group) · under-bed night light (tested on older adults) · sensor strip and haptic layer placed under the mattress |
+| Design assumption | The bed's morning movement · the headboard light becoming indirect light behind the backrest when the person sits up · the backrest going from sitting to flat before sleep · slow flattening after sleep onset · the physical controls |
+
+The way this table sorts the actions is not final.
+
+Whether the bed's morning movement helps cannot be tested within this project, and it is listed in the validation plan. Real-time detection of sleep state is used as a technical assumption for five to ten years from now. Among the nine products and platforms that were checked, each bed uses one or two kinds of actuator, and none was found that arranges light, bed movement, sound and haptics into one wake-up sequence. That statement holds only for what was checked, and product functions are recorded as the manufacturers describe them.
+
+Four things are still being worked on: how many sections the backrest has and where its fold lines go, the shape of the morning movement, the form of the headboard light's emitting surface, and the form and position of the controls.
 
 ## References
 
-- Abe, T., et al. (2025). Effects of optimal timed automatic awakening from a short daytime nap on cognitive performance, alertness, and fatigue. *Scientific Reports*, 15, 37228.
-- "I would still use it but I wouldn't trust it": Evaluating mechanisms for transparency and control for smart-home sensors. (2025). *Proceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous Technologies*, 9(2), Article 54. https://doi.org/10.1145/3729480
-- Saqib, E., He, S., Choy, J., Abu-Salma, R., Such, J., Bernd, J., & Javed, M. (2025). Bystander privacy in smart homes: A systematic review of concerns and solutions. *ACM Transactions on Computer-Human Interaction*, 32, 1–43.
+- Campanella, C., Byun, K., Senerat, A., Li, L., Zhang, R., Aristizabal, S., Porter, P., & Bauer, B. (2024). The efficacy of a multimodal bedroom-based 'smart' alarm system on mitigating the effects of sleep inertia. *Clocks & Sleep*, 6(1), 183–199.
+- Gabel, V., Maire, M., Reichert, C. F., Chellappa, S. L., Schmidt, C., Hommes, V., Viola, A. U., & Cajochen, C. (2013). Effects of artificial dawn and morning blue light on daytime cognitive performance, well-being, cortisol and melatonin levels. *Chronobiology International*, 30(8), 988–997.
+- Kemp, B., Zwinderman, A. H., Tuk, B., Kamphuisen, H. A. C., & Oberyé, J. J. L. (2000). Analysis of a sleep-dependent neuronal feedback loop: The slow-wave microcontinuity of the EEG. *IEEE Transactions on Biomedical Engineering*, 47(9), 1185–1194. (Sleep-EDF Expanded dataset, PhysioNet.)
+- Standardization Administration of China. (2023). *GB/T 10000-2023: Human dimensions of Chinese adults*.
+- Van de Werken, M., Giménez, M. C., de Vries, B., Beersma, D. G. M., van Someren, E. J. W., & Gordijn, M. C. M. (2010). Effects of artificial dawn on sleep inertia, skin temperature, and the awakening cortisol response. *Journal of Sleep Research*, 19(3), 425–435.

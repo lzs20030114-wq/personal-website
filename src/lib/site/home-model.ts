@@ -53,13 +53,13 @@ const HOME_PROJECTS = [
     slug: 'project-iii',
     kicker: 'Project III',
     tone: TONE_S,
-    // 案例页主图（634 份答卷按上床时间排开），由 scripts/sleep-survey/cover.mjs 从案例页截出
+    // 案例页主图（早上的唤醒过程），由 scripts/sleep-survey/cover.mjs 从案例页截出
     img: '/home/cover-project-iii.webp',
-    stamp: 'survey data',
+    stamp: 'timing diagram',
     title: null,
-    // 2026-12-02 发稿：题目未定，只写来历、依据和现在的两个候选问题
+    // 2026-12-02 第二版：项目是一张帮起床困难的人起床的床（概念设计），没有名字
     intro:
-      'A research question narrowed from a 2030 sleep foresight study. In its survey, what respondents most wanted for long-term use was to be told which data is collected and to be able to switch monitoring off. Two candidate questions remain.',
+      'A bed for people who find it hard to get up. Light comes first, then weak vibration, then sound and one movement of the bed, all run by the bed with no phone. A concept design. Each action is labelled with the evidence behind it.',
   },
 ] as const;
 

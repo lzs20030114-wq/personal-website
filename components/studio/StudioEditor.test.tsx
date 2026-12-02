@@ -119,8 +119,12 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+const LATEST = '2027-12-31';
+
 describe('Studio 新建日志的既有链接保护', () => {
-  it.each(['2026-07-10', '2026-12-01'])('新增 %s 的条目后，发布排序保留全部旧锚点', (date) => {
+  // 第二个日期要晚于池里最新的一条（「新条目排到最前」那句断言靠它）。池里 2026-12-02 起有了 12-01 的条目，
+  // 原来的 '2026-12-01' 不再是最晚的，换成一个远在以后的日期。
+  it.each(['2026-07-10', LATEST])('新增 %s 的条目后，发布排序保留全部旧锚点', (date) => {
     vi.setSystemTime(new Date(2026, 8, 29, 12));
     click(render().find((node) => node.type === 'button' && String(node.props.children).includes('新建条目'))!);
     const form = selectedForm();
@@ -138,7 +142,7 @@ describe('Studio 新建日志的既有链接保护', () => {
     for (const { entry, anchor } of withAnchors(initialEntries)) expect(after.get(anchor)).toEqual(entry);
     const sameDay = published.filter((entry) => entry.date === date);
     expect(sameDay[sameDay.length - 1]).toEqual(added);
-    if (date === '2026-12-01') expect(published[0]).toEqual(added);
+    if (date === LATEST) expect(published[0]).toEqual(added);
   });
 });
 
