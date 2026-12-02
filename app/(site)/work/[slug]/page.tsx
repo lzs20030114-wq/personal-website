@@ -209,17 +209,16 @@ SLOT_COPY['project-iii'] = {
   en: {
     video: 'No video for this project yet',
     heroLabel: 'hero figure',
-    heroDesc: 'the wake-up sequence, minute by minute',
-    heroVerb: 'filled = what the bed does · outlined = joins only if the person is still asleep at the set time · dashed = the light as scheduled',
-    heroCap:
-      'The wake-up sequence. Light and weak vibration start on time. Sound and one movement of the bed follow body movement. The moments of movement and snooze are illustrative.',
+    heroDesc: 'the bed and the person at the moment of waking',
+    heroVerb: 'side view · colour = what is working · schematic, the forms are still being modelled',
+    heroCap: 'The bed at the moment of waking: the headboard light on the face, vibration under the mattress, sound, and one movement of the bed.',
   },
   zh: {
     video: '这个项目暂时没有视频',
     heroLabel: '主图',
-    heroDesc: '早上的唤醒过程，按分钟排开',
-    heroVerb: '涂实 = 床在做的 · 空心 = 到点仍未醒才加入 · 虚线 = 灯按定时该到的亮度',
-    heroCap: '早上的唤醒过程。光和弱振动定时启动，有体动再加声音和一次床体动作。体动和按推迟的时刻是示意。',
+    heroDesc: '早上那一刻的床和人',
+    heroVerb: '侧面 · 涂色 = 正在工作的 · 示意，形还在建模',
+    heroCap: '早上那一刻的床：床头灯照着脸，床垫下面振动，声音响起，床体动一次。',
   },
 };
 /** 将来新发布的项目在补进 SLOT_COPY 前先落到中性兜底，不再借别的项目的题注。 */

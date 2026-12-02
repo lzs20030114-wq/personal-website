@@ -53,9 +53,9 @@ const HOME_PROJECTS = [
     slug: 'project-iii',
     kicker: 'Project III',
     tone: TONE_S,
-    // 案例页主图（早上的唤醒过程），由 scripts/sleep-survey/cover.mjs 从案例页截出
+    // 案例页主图（早上那一刻的床和人），由 scripts/sleep-survey/cover.mjs 从案例页截出
     img: '/home/cover-project-iii.webp',
-    stamp: 'timing diagram',
+    stamp: 'side view',
     title: null,
     // 2026-12-02 第二版：项目是一张帮起床困难的人起床的床（概念设计），没有名字
     intro:

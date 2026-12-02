@@ -724,19 +724,14 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
   .cs-stage__figure .cs-sl-field text { display: none; }
   .cs-sl-field__ends { display: flex; }
 }
-.cs-sl-field__off { fill: none; stroke: oklch(0.95 0.032 120 / 0.3); stroke-width: 1; }
-.cs-sl-field__on { fill: var(--cs-bl); stroke: var(--cs-bl); stroke-width: 1; }
-.cs-sl-field__band { font: 500 12px var(--cs-mono); fill: var(--cs-ink); }
-.cs-sl-field__num { font: 400 11px var(--cs-mono); fill: var(--cs-mute); }
 
 .cs-sl { margin: 8px 0; display: flex; flex-direction: column; gap: 14px; }
 .cs-sl .cs-panel__row .cs-id { color: var(--cs-bl); }
-.cs-sl-field--inline { flex: none; height: auto; }
 .cs-sl-note { font: 400 11px var(--cs-mono); }
 .cs-sl-scroll { overflow-x: auto; }
 .cs-sl-scroll > svg { display: block; width: 100%; min-width: 620px; height: auto; }
 
-/* 主图：早上的唤醒过程 */
+/* 早上三十分钟的先后 */
 .cs-sl-wake__guide { stroke: oklch(0.95 0.032 120 / 0.22); stroke-width: 1; stroke-dasharray: 2 4; }
 .cs-sl-wake__base { stroke: oklch(0.95 0.032 120 / 0.16); stroke-width: 1; }
 .cs-sl-wake__axis { stroke: oklch(0.95 0.032 120 / 0.45); stroke-width: 1; }
@@ -750,15 +745,61 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 .cs-sl-wake__num { font: 400 10.5px var(--cs-mono); fill: var(--cs-mute); }
 .cs-sl-wake__phase { font: 400 11px var(--cs-mono); fill: var(--cs-mute); }
 
-/* 一天里哪一件在工作 */
-.cs-sl-day__group { font: 500 10px var(--cs-mono); fill: var(--cs-mute); }
-.cs-sl-day__rule { stroke: oklch(0.95 0.032 120 / 0.4); stroke-width: 1; }
-.cs-sl-day__col { font: 400 10px var(--cs-mono); fill: var(--cs-ink); }
-.cs-sl-day__row { font: 400 11.5px var(--cs-mono); fill: var(--cs-ink); }
-.cs-sl-day__line { stroke: oklch(0.95 0.032 120 / 0.1); stroke-width: 1; }
-.cs-sl-day__off { fill: oklch(0.95 0.032 120 / 0.3); }
-.cs-sl-day__on { fill: var(--cs-ink); }
-.cs-sl-day__if { fill: none; stroke: var(--cs-ink); stroke-width: 1.2; }
+/* 床的侧面（BedArt）：细线是床，粗线是人，项目色是正在工作的那几样 */
+.cs-sl-bed__line { fill: none; stroke: oklch(0.95 0.032 120 / 0.42); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.cs-sl-bed__mat { fill: none; stroke: oklch(0.95 0.032 120 / 0.2); stroke-linejoin: round; }
+.cs-sl-bed__mat.is-on { stroke: color-mix(in oklch, var(--cs-bl) 55%, transparent); }
+.cs-sl-bed__body circle { fill: var(--cs-ink); }
+.cs-sl-bed__body line, .cs-sl-bed__body polyline { fill: none; stroke: var(--cs-ink); stroke-linecap: round; stroke-linejoin: round; }
+.cs-sl-bed__part { fill: none; stroke: oklch(0.95 0.032 120 / 0.6); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.cs-sl-bed__on { fill: var(--cs-bl); }
+.cs-sl-bed__glow { fill: var(--cs-bl); opacity: 0.3; }
+.cs-sl-bed__glow.is-dim { opacity: 0.14; }
+.cs-sl-bed__wave { fill: none; stroke: var(--cs-bl); stroke-width: 1.4px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.cs-sl-bed__wave.is-strong { stroke-width: 2.6px; }
+.cs-sl-bed__lead { stroke: oklch(0.95 0.032 120 / 0.35); stroke-width: 1; }
+.cs-sl-bed__tag { font: 500 12px var(--cs-mono); fill: var(--cs-ink); }
+
+/* 一晚到早上 */
+.cs-sl-night__row { font: 500 10px var(--cs-mono); fill: var(--cs-mute); }
+.cs-sl-night__title { font: 500 12px var(--cs-mono); fill: var(--cs-ink); }
+.cs-sl-night__no { fill: var(--cs-bl); }
+.cs-sl-night__note { font: 400 10.5px var(--cs-mono); fill: var(--cs-mute); }
+
+/* 九件硬件 */
+.cs-sl-parts__dot { fill: var(--cs-bg, #04141c); stroke: var(--cs-bl); stroke-width: 1.2; }
+.cs-sl-parts__n { font: 500 10px var(--cs-mono); fill: var(--cs-ink); }
+.cs-body ol.cs-sl-partlist { list-style: none; counter-reset: part; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 28px; max-width: none; }
+.cs-body .cs-sl-partlist li { counter-increment: part; display: grid; grid-template-columns: 1.6em 1fr; gap: 0 6px; margin: 0; padding: 9px 0; border-top: 1px solid oklch(0.95 0.032 120 / 0.1); font-size: 13.5px; line-height: 1.5; }
+.cs-body .cs-sl-partlist li::before { content: counter(part); grid-row: 1 / 3; font: 500 11px / 1.9 var(--cs-mono); color: var(--cs-bl); }
+.cs-body .cs-sl-partlist li::marker { content: none; }
+.cs-sl-partlist b { font-weight: 600; color: var(--cs-ink); }
+.cs-sl-partlist span { color: var(--cs-mute); }
+
+/* 床头灯两用：两个侧面并排，窄屏上下排 */
+.cs-sl-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 28px; }
+.cs-sl-pair svg { display: block; width: 100%; height: auto; }
+.cs-body .cs-sl-pair p { margin: 6px 0 0; max-width: none; font: 400 12px / 1.5 var(--cs-mono); color: var(--cs-mute); }
+
+/* App 两屏线框 */
+.cs-sl-app { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px 36px; }
+.cs-sl-phone { flex: 0 1 290px; display: flex; flex-direction: column; gap: 0; padding: 18px 16px 16px; border: 1px solid oklch(0.95 0.032 120 / 0.4); border-radius: 22px; font: 400 12.5px / 1.45 'Archivo Variable', Archivo, 'PingFang SC', sans-serif; color: var(--cs-body); }
+.cs-sl-phone i, .cs-sl-phone em, .cs-sl-phone u { font-style: normal; text-decoration: none; }
+.cs-sl-phone__head { margin-bottom: 10px; font-size: 19px; font-weight: 600; color: var(--cs-ink); }
+.cs-sl-phone__field { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid oklch(0.95 0.032 120 / 0.12); }
+.cs-sl-phone__field > i { color: var(--cs-mute); }
+.cs-sl-phone__field > em { color: var(--cs-ink); font-variant-numeric: tabular-nums; text-align: right; }
+.cs-sl-phone__seg { display: inline-flex; border: 1px solid oklch(0.95 0.032 120 / 0.4); }
+.cs-sl-phone__seg u { padding: 2px 9px; font: 400 11px var(--cs-mono); color: var(--cs-mute); }
+.cs-sl-phone__seg u + u { border-left: 1px solid oklch(0.95 0.032 120 / 0.25); }
+.cs-sl-phone__seg u.is-on { background: var(--cs-bl); color: #04141c; }
+.cs-sl-phone__sub { margin: 14px 0 4px; font: 500 10px var(--cs-mono); letter-spacing: 0.04em; color: var(--cs-dim); }
+.cs-sl-phone__line { display: grid; grid-template-columns: 5.4em 1fr; gap: 0 10px; padding: 6px 0; border-top: 1px solid oklch(0.95 0.032 120 / 0.08); }
+.cs-sl-phone__line > i { font: 400 11px / 1.7 var(--cs-mono); color: var(--cs-bl); }
+.cs-sl-phone__line > em { color: var(--cs-ink); }
+.cs-sl-phone__line small { display: block; font-size: 11.5px; color: var(--cs-mute); }
+.cs-sl-phone__foot { margin-top: 12px; font: 400 10.5px var(--cs-mono); color: var(--cs-dim); }
+.cs-sl-phone__sum { margin-top: 8px; border-top-color: oklch(0.95 0.032 120 / 0.4); }
 
 /* 三个参照人体 */
 .cs-sl-body__name { font: 400 10px var(--cs-mono); fill: var(--cs-ink); }

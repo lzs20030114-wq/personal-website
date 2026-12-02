@@ -1,31 +1,320 @@
+import type { ReactNode } from 'react';
 import {
+  APP_COPY,
+  BED,
   BED_COPY,
-  BED_LABEL,
   BODY_BED,
   BODY_POINTS,
   BODY_STATURES,
-  DAY_COLS,
-  DAY_GROUPS,
-  DAY_ROWS,
+  DRAW_COPY,
   GAP_NOTED,
+  NIGHT,
+  NIGHT_ROWS,
+  PARTS,
   SLEEP,
   SLEEP_COPY,
   WAKE,
   WAKE_COPY,
   bodySpread,
   gapOf,
+  type BedState,
   type Lang,
 } from '../../../src/lib/site/case-sleep';
 
 /**
- * 项目三案例页的图（2026-12-02）。都是服务端组件，平面、单色加一处项目色（石板蓝 --cs-bl），
+ * 项目三案例页的图（2026-12-02 第三版）。都是服务端组件，平面、单色加一处项目色（石板蓝 --cs-bl），
  * 图上只留名字和数（CLAUDE.md「出图原则」）。数与字都在 case-sleep.ts，这里只画。
  *
- * WakeSequence 主图：早上的唤醒过程 · GroupField 对象是谁（634 份答卷）· DayGrid 一天里哪一件在工作 ·
- * GapStrip 控制类功能的差值 · BodyRule 三个参照人体。
+ * BedHero 主图：早上那一刻的床和人 · NightStrip 一晚到早上十格 · WakeSteps 早上三十分钟的先后 ·
+ * BedParts 九件硬件的位置 · BodyRule 三个参照人体 · LampTwoUse 床头灯一件两用 · AppScreens App 两屏线框 ·
+ * GapStrip 控制类功能的评分差值（收在「设计依据」里）。
+ * 床的侧面都由 BedArt 一个函数画：位置关系的示意，形还在作者的模型里。
  */
 
-/* ── 主图：早上的唤醒过程。横轴是分钟，「到点」为 0；窗口内按比例画，四行 = 四种手段 ── */
+function Panel({ id, title, sub, children }: { id: string; title: string; sub: string; children: ReactNode }) {
+  return (
+    <figure className="cs-sl">
+      <span className="cs-panel__row">
+        <span className="cs-id">
+          {id} · {title}
+        </span>
+        <span className="cs-dim">{sub}</span>
+      </span>
+      {children}
+    </figure>
+  );
+}
+
+/* ── 床的侧面。坐标是毫米、y 从地面往上，外面套一层平移加翻转 ── */
+const MID = BED.top - BED.thick / 2;
+const OFF = BED.thick / 2 + 85;
+const rad = (d: number) => (d * Math.PI) / 180;
+const pt = (p: number[]) => `${p[0].toFixed(0)},${p[1].toFixed(0)}`;
+const [SHOULDER, KNEE, ANKLE] = ['shoulder', 'knee', 'ankle'].map((k) => BODY_POINTS.find((p) => p.key === k)!.at[1]);
+
+function BedArt({ state, ox, oy, s }: { state: BedState; ox: number; oy: number; s: number }) {
+  const on = (m: BedState['on'][number]) => state.on.includes(m);
+  const b = rad(state.back);
+  const k = rad(state.knee);
+  const F = [BED.fold, MID];
+  const u = [-Math.cos(b), Math.sin(b)];
+  const n = [Math.sin(b), Math.cos(b)];
+  const H = [F[0] + u[0] * BED.fold, F[1] + u[1] * BED.fold];
+  const K = [F[0] + (KNEE - BED.fold) * Math.cos(k), MID + (KNEE - BED.fold) * Math.sin(k)];
+  const E = [BED.length, MID];
+  const hip = [F[0] + 60 * Math.sin(b), MID + OFF];
+  const sh = [F[0] + u[0] * (BED.fold - SHOULDER) + n[0] * OFF, F[1] + u[1] * (BED.fold - SHOULDER) + n[1] * OFF];
+  const hd = [F[0] + u[0] * 705 + n[0] * (OFF + 10), F[1] + u[1] * 705 + n[1] * (OFF + 10)];
+  const kn = [K[0] - Math.sin(k) * OFF, K[1] + Math.cos(k) * OFF];
+  const an = [ANKLE, MID + OFF];
+  const lampOn = on('lamp') || on('lampBack') || on('lampDim');
+  const strong = on('hapticStrong');
+  const zig: string[] = [];
+  for (let x = 380, i = 0; x <= 1240; x += 86, i++) zig.push(`${x},${175 + (i % 2 ? 1 : -1) * (strong ? 50 : 26)}`);
+  const arc = (r: number) => {
+    const a0 = rad(30);
+    const a1 = rad(92);
+    return `M${(hd[0] + r * Math.cos(a0)).toFixed(0)},${(hd[1] + r * Math.sin(a0)).toFixed(0)} A${r},${r} 0 0 1 ${(hd[0] + r * Math.cos(a1)).toFixed(0)},${(hd[1] + r * Math.sin(a1)).toFixed(0)}`;
+  };
+  return (
+    <g transform={`translate(${ox} ${oy}) scale(${s} ${-s})`}>
+      <line className="cs-sl-bed__line" x1={-350} x2={2650} y1={0} y2={0} />
+      <rect className="cs-sl-bed__line" x={80} y={0} width={80} height={130} />
+      <rect className="cs-sl-bed__line" x={1840} y={0} width={80} height={130} />
+      <rect className="cs-sl-bed__line" x={0} y={130} width={BED.length} height={100} />
+      <rect className="cs-sl-bed__line" x={-100} y={0} width={100} height={BED.headboardTop} />
+      {on('lamp') ? <polygon className="cs-sl-bed__glow" points="28,1010 28,610 330,560 330,700" /> : null}
+      {on('lampBack') || on('lampDim') ? (
+        <polygon className={on('lampDim') ? 'cs-sl-bed__glow is-dim' : 'cs-sl-bed__glow'} points="28,1010 28,700 210,1260 40,1330" />
+      ) : null}
+      {on('floor') ? <polygon className="cs-sl-bed__glow" points="450,125 1550,125 1750,0 250,0" /> : null}
+      <polyline
+        className={on('move') ? 'cs-sl-bed__mat is-on' : 'cs-sl-bed__mat'}
+        points={[H, F, K, E].map(pt).join(' ')}
+        style={{ strokeWidth: BED.thick }}
+      />
+      {on('haptic') || strong ? <polyline className={strong ? 'cs-sl-bed__wave is-strong' : 'cs-sl-bed__wave'} points={zig.join(' ')} /> : null}
+      {on('sensor') ? <rect className="cs-sl-bed__on" x={450} y={200} width={110} height={34} /> : null}
+      <rect className={lampOn ? 'cs-sl-bed__on' : 'cs-sl-bed__part'} x={0} y={BED.lamp[0]} width={30} height={BED.lamp[1] - BED.lamp[0]} />
+      {state.pose === 'stand' ? (
+        <g className="cs-sl-bed__body">
+          <circle cx={2330} cy={1570} r={95} />
+          <line x1={2330} x2={2330} y1={1400} y2={830} style={{ strokeWidth: 150 }} />
+          <line x1={2330} x2={2330} y1={830} y2={62} style={{ strokeWidth: 118 }} />
+        </g>
+      ) : (
+        <g className="cs-sl-bed__body">
+          <circle cx={hd[0]} cy={hd[1]} r={95} />
+          <polyline points={[hip, sh].map(pt).join(' ')} style={{ strokeWidth: 150 }} />
+          <polyline points={[hip, kn, an].map(pt).join(' ')} style={{ strokeWidth: 110 }} />
+        </g>
+      )}
+      {on('speaker') ? [175, 245, 315].map((r) => <path className="cs-sl-bed__wave" key={r} d={arc(r)} />) : null}
+      {on('move') ? (
+        <g className="cs-sl-bed__on">
+          <rect x={1868} y={560} width={24} height={200} />
+          <polygon points="1880,820 1830,740 1930,740" />
+          <polygon points="1880,500 1830,580 1930,580" />
+        </g>
+      ) : null}
+      {on('controls') ? <circle className="cs-sl-bed__on" cx={1010} cy={420} r={40} /> : null}
+      {on('phone') ? <rect className="cs-sl-bed__on" x={2170} y={930} width={84} height={150} rx={14} /> : null}
+    </g>
+  );
+}
+
+/* ── 主图：早上那一刻的床和人 ── */
+const HERO: BedState = { back: 0, knee: 0, pose: 'lie', on: ['lamp', 'haptic', 'speaker', 'move'] };
+const HS = 0.3;
+const HOX = 160;
+const HOY = 430;
+const hx = (x: number) => HOX + x * HS;
+const hy = (y: number) => HOY - y * HS;
+
+export function BedHero({ lang = 'en' }: { lang?: Lang }) {
+  const t = DRAW_COPY.hero[lang];
+  // 标注：字的位置（屏幕坐标）与引线落点（毫米）
+  const tags: { x: number; y: number; to: [number, number] }[] = [
+    { x: hx(14), y: 70, to: [14, 1030] },
+    { x: hx(480), y: 70, to: [480, 860] },
+    { x: hx(1880), y: 150, to: [1880, 830] },
+    { x: hx(810), y: HOY + 40, to: [810, 150] },
+  ];
+  return (
+    <div className="cs-sl-fieldwrap">
+      <svg className="cs-sl-field cs-sl-bed" viewBox="0 0 1000 490" role="img" aria-label={t.aria}>
+        <BedArt state={HERO} ox={HOX} oy={HOY} s={HS} />
+        {tags.map((g, i) => (
+          <g key={i}>
+            <line className="cs-sl-bed__lead" x1={g.x} x2={hx(g.to[0])} y1={g.y + (g.y > HOY ? -14 : 8)} y2={hy(g.to[1])} />
+            <text className="cs-sl-bed__tag" x={g.x} y={g.y} textAnchor="middle">
+              {t.labels[i]}
+            </text>
+          </g>
+        ))}
+      </svg>
+      <span className="cs-sl-field__ends" aria-hidden="true">
+        <span>{t.ends[0]}</span>
+        <span>{t.ends[1]}</span>
+      </span>
+    </div>
+  );
+}
+
+/* ── 一晚到早上：两排各五格，同一张床的侧面 ── */
+const NS = 0.0605;
+const NCW = 188;
+const NGAP = 15;
+const NROW = 176;
+
+export function NightStrip({ id, lang = 'en' }: { id: string; lang?: Lang }) {
+  const t = DRAW_COPY.night[lang];
+  return (
+    <Panel id={id} title={t.title} sub={t.sub}>
+      <div className="cs-sl-scroll">
+        <svg className="cs-sl-night" viewBox={`0 0 1000 ${NROW * 2 + 8}`} role="img" aria-label={t.aria}>
+          {NIGHT_ROWS.map((r, j) => (
+            <text className="cs-sl-night__row" key={j} x={0} y={j * NROW + 12}>
+              {r[lang]}
+            </text>
+          ))}
+          {NIGHT.map((f, i) => {
+            const col = i % 5;
+            const x0 = col * (NCW + NGAP);
+            const y0 = f.row * NROW + 22;
+            const floor = y0 + 124;
+            return (
+              <g key={f.key}>
+                <text className="cs-sl-night__title" x={x0} y={y0 + 12}>
+                  <tspan className="cs-sl-night__no">{String(i + 1).padStart(2, '0')}</tspan> {f.title[lang]}
+                </text>
+                <BedArt state={f.state} ox={x0 + 350 * NS} oy={floor} s={NS} />
+                <text className="cs-sl-night__note" x={x0} y={floor + 16}>
+                  {f.note[lang]}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+    </Panel>
+  );
+}
+
+/* ── 九件硬件的位置 ── */
+const PS = 0.25;
+const POX = 130;
+const POY = 318;
+const FLAT: BedState = { back: 0, knee: 0, pose: 'lie', on: [] };
+
+export function BedParts({ id, lang = 'en' }: { id: string; lang?: Lang }) {
+  const t = DRAW_COPY.parts[lang];
+  return (
+    <Panel id={id} title={t.title} sub={t.sub}>
+      <div className="cs-sl-scroll">
+        <svg className="cs-sl-parts" viewBox="0 0 800 340" role="img" aria-label={t.aria}>
+          <BedArt state={FLAT} ox={POX} oy={POY} s={PS} />
+          {PARTS.map((p, i) => (
+            <g key={i}>
+              <circle className="cs-sl-parts__dot" cx={POX + p.at[0] * PS} cy={POY - p.at[1] * PS} r={9} />
+              <text className="cs-sl-parts__n" x={POX + p.at[0] * PS} y={POY - p.at[1] * PS + 3.5} textAnchor="middle">
+                {i + 1}
+              </text>
+            </g>
+          ))}
+        </svg>
+      </div>
+      <ol className="cs-sl-partlist">
+        {PARTS.map((p, i) => (
+          <li key={i}>
+            <b>{p.name[lang]}</b>
+            <span>{p.does[lang]}</span>
+          </li>
+        ))}
+      </ol>
+    </Panel>
+  );
+}
+
+/* ── 床头灯一件两用：平躺与靠坐两个侧面 ── */
+const LAMP_STATES: BedState[] = [
+  { back: 0, knee: 0, pose: 'lie', on: ['lamp'] },
+  { back: 45, knee: 14, pose: 'sit', on: ['lampBack'] },
+];
+
+export function LampTwoUse({ id, lang = 'en' }: { id: string; lang?: Lang }) {
+  const t = DRAW_COPY.lamp[lang];
+  return (
+    <Panel id={id} title={t.title} sub={t.sub}>
+      <div className="cs-sl-pair" role="img" aria-label={t.aria}>
+        {LAMP_STATES.map((st, i) => (
+          <div key={i}>
+            <svg viewBox="0 0 480 250" aria-hidden="true">
+              <BedArt state={st} ox={66} oy={232} s={0.15} />
+            </svg>
+            <p>{t.captions[i]}</p>
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+/* ── App 两屏：今晚的计划，昨晚的回放（线框） ── */
+export function AppScreens({ id, lang = 'en' }: { id: string; lang?: Lang }) {
+  const t = APP_COPY[lang];
+  return (
+    <Panel id={id} title={t.title} sub={t.sub}>
+      <div className="cs-sl-app" role="img" aria-label={t.aria}>
+        <div className="cs-sl-phone">
+          <b className="cs-sl-phone__head">{t.plan.head}</b>
+          {t.plan.fields.map(([k, v]) => (
+            <span className="cs-sl-phone__field" key={k}>
+              <i>{k}</i>
+              <em>{v}</em>
+            </span>
+          ))}
+          <span className="cs-sl-phone__field">
+            <i>{t.plan.margin}</i>
+            <span className="cs-sl-phone__seg">
+              {t.plan.marginOpts.map((o, i) => (
+                <u className={i === t.plan.marginOn ? 'is-on' : undefined} key={o}>
+                  {o}
+                </u>
+              ))}
+            </span>
+          </span>
+          <i className="cs-sl-phone__sub">{t.plan.listHead}</i>
+          {t.plan.list.map(([k, v]) => (
+            <span className="cs-sl-phone__line" key={k}>
+              <i>{k}</i>
+              <em>{v}</em>
+            </span>
+          ))}
+          <i className="cs-sl-phone__foot">{t.plan.foot}</i>
+        </div>
+        <div className="cs-sl-phone">
+          <b className="cs-sl-phone__head">{t.replay.head}</b>
+          {t.replay.list.map(([k, what, did]) => (
+            <span className="cs-sl-phone__line" key={k}>
+              <i>{k}</i>
+              <em>
+                {what}
+                <small>{did}</small>
+              </em>
+            </span>
+          ))}
+          <span className="cs-sl-phone__field cs-sl-phone__sum">
+            <i>{t.replay.foot[0]}</i>
+            <em>{t.replay.foot[1]}</em>
+          </span>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+/* ── 早上三十分钟的先后。横轴是分钟，「到点」为 0；四行 = 四种手段 ── */
 const WX0 = 128;
 const WX1 = 968;
 const WT0 = -WAKE.window;
@@ -51,7 +340,7 @@ const luxAt = (min: number) => {
 };
 const fx = (n: number) => n.toFixed(1);
 
-export function WakeSequence({ lang = 'en' }: { lang?: Lang }) {
+export function WakeSteps({ id, lang = 'en' }: { id: string; lang?: Lang }) {
   const t = WAKE_COPY[lang];
   const { stirAt, snoozeAt, margin, leaveAt } = WAKE;
   const ramp: string[] = [];
@@ -71,8 +360,9 @@ export function WakeSequence({ lang = 'en' }: { lang?: Lang }) {
   const rowMid = [(L_TOP + L_BASE) / 2 + 20, ...ROW_Y.map((y) => y - BLOCK / 2)];
   const span = (a: number, b: number) => ({ x: tx(a), width: tx(b) - tx(a) });
   return (
-    <div className="cs-sl-fieldwrap">
-      <svg className="cs-sl-field cs-sl-wake" viewBox="0 0 1000 384" role="img" aria-label={t.aria}>
+    <Panel id={id} title={t.title} sub={t.sub}>
+      <div className="cs-sl-scroll">
+      <svg className="cs-sl-wake" viewBox="0 0 1000 384" role="img" aria-label={t.aria}>
         {events.map((e, i) => (
           <g key={e}>
             <line className="cs-sl-wake__guide" x1={tx(e)} x2={tx(e)} y1={i % 2 ? 36 : 20} y2={AXIS_Y} />
@@ -139,155 +429,8 @@ export function WakeSequence({ lang = 'en' }: { lang?: Lang }) {
           </g>
         ))}
       </svg>
-      {/* 窄屏：图里的字缩到读不出，换成图下一行，只写时间轴的两端 */}
-      <span className="cs-sl-field__ends" aria-hidden="true">
-        <span>{t.ends[0]}</span>
-        <span>{t.ends[1]}</span>
-      </span>
-    </div>
-  );
-}
-
-/* ── 对象是谁：634 份答卷按上床时间排开，一格一人，涂实 = 起床困难 ── */
-const ROWS = 18;
-const PITCH = 17;
-const SQ = 13;
-const GROUP_GAP = 30;
-const PAD_X = 86;
-const FIELD_H = ROWS * PITCH;
-
-const labelAt = (cols: number) => {
-  const w = cols * PITCH - (PITCH - SQ);
-  return cols <= 2 ? { x: w, textAnchor: 'end' as const } : { x: w / 2, textAnchor: 'middle' as const };
-};
-
-function SurveyField({ lang = 'en' }: { lang?: Lang }) {
-  const t = SLEEP_COPY.field[lang];
-  let x = PAD_X;
-  const groups = SLEEP.bedtime.map((b) => {
-    const cols = Math.ceil(b.all / ROWS);
-    const g = { ...b, cols, x };
-    x += cols * PITCH + GROUP_GAP;
-    return g;
-  });
-  // 左边留给第一档靠右对齐的字，右边不用留那么多
-  const width = x - GROUP_GAP + 24;
-  return (
-    <svg className="cs-sl-field cs-sl-field--inline" viewBox={`0 0 ${width} ${FIELD_H + 58}`} role="img" aria-label={t.aria}>
-      {groups.map((g) => (
-        <g key={g.key} transform={`translate(${g.x} 0)`}>
-          {Array.from({ length: g.all }, (_, i) => {
-            const col = i % g.cols;
-            const row = Math.floor(i / g.cols);
-            return (
-              <rect
-                key={i}
-                className={i < g.wake ? 'cs-sl-field__on' : 'cs-sl-field__off'}
-                x={col * PITCH}
-                y={FIELD_H - (row + 1) * PITCH + (PITCH - SQ)}
-                width={SQ}
-                height={SQ}
-              />
-            );
-          })}
-          {/* 只有一两列宽的一档（21:00 前只有 4 人）：字靠右对齐到这一档的右缘，不压到下一档的字 */}
-          <text className="cs-sl-field__band" {...labelAt(g.cols)} y={FIELD_H + 24}>
-            {BED_LABEL[g.key][lang]}
-          </text>
-          <text className="cs-sl-field__num" {...labelAt(g.cols)} y={FIELD_H + 44}>
-            {g.wake} {t.of} {g.all}
-          </text>
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-export function GroupField({ id, lang = 'en' }: { id: string; lang?: Lang }) {
-  const t = SLEEP_COPY.field[lang];
-  return (
-    <figure className="cs-sl">
-      <span className="cs-panel__row">
-        <span className="cs-id">
-          {id} · {t.title}
-        </span>
-        <span className="cs-dim">{t.sub}</span>
-      </span>
-      <div className="cs-sl-scroll">
-        <SurveyField lang={lang} />
       </div>
-    </figure>
-  );
-}
-
-/* ── 一天里哪一件在工作：七件硬件 × 十一个时段 ── */
-const DG_X0 = 128;
-const DG_W = 800;
-const DG_COL = (DG_W - DG_X0 - 6) / DAY_COLS.length;
-const DG_Y0 = 64;
-const DG_ROW = 30;
-const DG_SQ = 12;
-
-export function DayGrid({ id, lang = 'en' }: { id: string; lang?: Lang }) {
-  const t = BED_COPY.day[lang];
-  const cx = (i: number) => DG_X0 + (i + 0.5) * DG_COL;
-  const groups = [1, 2, 3].map((g) => {
-    const idx = DAY_COLS.map((c, i) => (c.group === g ? i : -1)).filter((i) => i >= 0);
-    return { g, a: idx[0], b: idx[idx.length - 1] };
-  });
-  return (
-    <figure className="cs-sl">
-      <span className="cs-panel__row">
-        <span className="cs-id">
-          {id} · {t.title}
-        </span>
-        <span className="cs-dim">{t.sub}</span>
-      </span>
-      <div className="cs-sl-scroll">
-        <svg className="cs-sl-day" viewBox={`0 0 ${DG_W} ${DG_Y0 + DAY_ROWS.length * DG_ROW + 4}`} role="img" aria-label={t.aria}>
-          {groups.map(({ g, a, b }) => (
-            <g key={g}>
-              <text className="cs-sl-day__group" x={cx(a) - DG_COL / 2 + 6} y={12}>
-                {DAY_GROUPS[g][lang]}
-              </text>
-              <line className="cs-sl-day__rule" x1={cx(a) - DG_COL / 2 + 6} x2={cx(b) + DG_COL / 2 - 6} y1={19} y2={19} />
-            </g>
-          ))}
-          {DAY_COLS.map((c, i) =>
-            c[lang].map((line, k) => (
-              <text className="cs-sl-day__col" key={`${c.key}${k}`} x={cx(i)} y={36 + k * 12} textAnchor="middle">
-                {line}
-              </text>
-            )),
-          )}
-          {DAY_ROWS.map((r, j) => {
-            const y = DG_Y0 + (j + 0.5) * DG_ROW;
-            return (
-              <g key={r.key}>
-                <line className="cs-sl-day__line" x1={0} x2={DG_W} y1={y - DG_ROW / 2} y2={y - DG_ROW / 2} />
-                <text className="cs-sl-day__row" x={0} y={y + 4}>
-                  {r.label[lang]}
-                </text>
-                {r.cells.map((v, i) =>
-                  v === 0 ? (
-                    <circle className="cs-sl-day__off" key={i} cx={cx(i)} cy={y} r={1.2} />
-                  ) : (
-                    <rect
-                      className={v === 1 ? 'cs-sl-day__on' : 'cs-sl-day__if'}
-                      key={i}
-                      x={cx(i) - DG_SQ / 2}
-                      y={y - DG_SQ / 2}
-                      width={DG_SQ}
-                      height={DG_SQ}
-                    />
-                  ),
-                )}
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-    </figure>
+    </Panel>
   );
 }
 
