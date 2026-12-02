@@ -116,7 +116,7 @@ export const WAKE_COPY = {
     aria:
       'Timeline of the wake-up sequence: the headboard light ramps up over 30 minutes with weak vibration; on body movement a melody and one movement of the bed join; at the set time a fallback tone and strong vibration join if the person is still asleep; after the snooze margin runs out everything starts once more; leaving the bed ends it.',
     title: 'Thirty minutes in the morning',
-    sub: 'filled = what the bed does · outlined = only if still asleep at the set time · dashed = the light as scheduled',
+    sub: 'filled = what the bed does · outlined = only if still asleep at the set time',
     rows: ['headboard light', 'haptic layer', 'speaker', 'bed movement'],
     events: ['window opens', 'body movement', 'set time', 'snooze pressed', 'margin used up', 'out of bed'],
     phases: ['weak stimulus', 'active wake', 'snooze', 'again'],
@@ -128,7 +128,7 @@ export const WAKE_COPY = {
     aria:
       '唤醒过程的时间线：床头灯在 30 分钟里渐亮，弱振动间歇给出；出现体动后旋律音和一次床体动作加入；到点仍未醒时保底音和强振动加入；赖床的余地用完再启动一次；离床结束。',
     title: '早上的三十分钟',
-    sub: '涂实 = 床在做的 · 空心 = 到点仍未醒才加入 · 虚线 = 灯按定时该到的亮度',
+    sub: '涂实 = 床在做的 · 空心 = 到点仍未醒才加入',
     rows: ['床头灯', '触觉层', '扬声器', '床体动作'],
     events: ['窗口开始', '体动', '到点', '按推迟', '余地用完', '离床'],
     phases: ['弱刺激', '主动唤醒', '赖床', '再启动'],
@@ -218,7 +218,7 @@ export const NIGHT: { key: string; row: 0 | 1; state: BedState; title: Bi; note:
   { key: 'leave', row: 1, state: { back: 0, knee: 0, pose: 'stand', on: [] }, title: { en: 'Out of bed', zh: '离床' }, note: { en: 'the wake-up ends', zh: '唤醒结束' } },
 ];
 export const NIGHT_ROWS: Bi[] = [
-  { en: 'the evening and the night', zh: '前一晚' },
+  { en: 'the day and the night before', zh: '前一天，白天到夜里' },
   { en: 'the morning', zh: '第二天早上' },
 ];
 
@@ -229,7 +229,7 @@ export const PARTS: { at: [number, number]; name: Bi; does: Bi }[] = [
   { at: [15, 900], name: { en: 'Headboard light', zh: '床头灯' }, does: { en: 'one lamp for waking and for the evening', zh: '唤醒和睡前共用一件' } },
   { at: [1250, 70], name: { en: 'Under-bed night light', zh: '床下起夜光' }, does: { en: 'amber, pointing at the floor', zh: '琥珀色，朝地' } },
   { at: [760, 215], name: { en: 'Haptic layer', zh: '触觉层' }, does: { en: 'under the mattress, weak and strong vibration', zh: '在床垫下面，弱振动和强振动' } },
-  { at: [130, 760], name: { en: 'Speaker', zh: '扬声器' }, does: { en: 'melodic tone and fallback tone', zh: '旋律音和保底音' } },
+  { at: [130, 760], name: { en: 'Speaker', zh: '扬声器' }, does: { en: 'moves with the backrest, faces the head', zh: '跟着背板，朝向头部' } },
   { at: [500, 215], name: { en: 'Sensor strip', zh: '传感条' }, does: { en: 'under the mattress, below the chest', zh: '在床垫下面，对着胸背下方' } },
   { at: [1010, 420], name: { en: 'Bedside controls', zh: '床边的实体操作件' }, does: { en: 'fixed within reach', zh: '固定在伸手够得到的位置' } },
   { at: [1300, 150], name: { en: 'Controller and power', zh: '控制器与电源' }, does: { en: 'under the bed, works offline', zh: '在床下，断网照常' } },
@@ -299,12 +299,12 @@ export const APP_COPY = {
         ['00:12', 'Asleep', 'light off'],
         ['03:20', 'Out of bed for 2 min', 'under-bed light on'],
         ['07:00', 'Window opened', 'light rising, weak vibration'],
-        ['07:22', 'Body movement', 'melodic tone, one bed movement'],
-        ['07:25', 'You pressed snooze', 'sound stopped'],
-        ['07:35', 'Margin used up', 'started once more'],
-        ['07:37', 'Out of bed', 'ended'],
+        ['07:26', 'Body movement', 'melodic tone, one bed movement'],
+        ['07:33', 'You pressed snooze', 'sound stopped'],
+        ['07:40', 'Margin used up', 'started once more'],
+        ['07:43', 'Out of bed', 'ended'],
       ],
-      foot: ['Time to get up', '15 min'],
+      foot: ['Time to get up', '17 min'],
     },
   },
   zh: {
@@ -336,12 +336,12 @@ export const APP_COPY = {
         ['00:12', '判定入睡', '灯熄灭'],
         ['03:20', '离床 2 分钟', '床下的光亮起'],
         ['07:00', '到窗口起点', '灯开始亮，弱振动'],
-        ['07:22', '有体动', '旋律音，床体动一次'],
-        ['07:25', '你按了推迟', '声音停'],
-        ['07:35', '余地用完', '再叫一次'],
-        ['07:37', '离床', '结束'],
+        ['07:26', '有体动', '旋律音，床体动一次'],
+        ['07:33', '你按了推迟', '声音停'],
+        ['07:40', '余地用完', '再叫一次'],
+        ['07:43', '离床', '结束'],
       ],
-      foot: ['起床用时', '15 分钟'],
+      foot: ['起床用时', '17 分钟'],
     },
   },
 } as const;

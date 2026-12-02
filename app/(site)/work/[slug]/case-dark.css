@@ -736,7 +736,6 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 .cs-sl-wake__base { stroke: oklch(0.95 0.032 120 / 0.16); stroke-width: 1; }
 .cs-sl-wake__axis { stroke: oklch(0.95 0.032 120 / 0.45); stroke-width: 1; }
 .cs-sl-wake__light { fill: var(--cs-bl); }
-.cs-sl-wake__plan { fill: none; stroke: var(--cs-bl); stroke-width: 1.2; stroke-dasharray: 3 4; }
 .cs-sl-wake__pt { fill: var(--cs-ink); }
 .cs-sl-wake__on { fill: var(--cs-ink); }
 .cs-sl-wake__if { fill: none; stroke: var(--cs-ink); stroke-width: 1.2; }

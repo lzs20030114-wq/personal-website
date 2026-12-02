@@ -111,6 +111,12 @@ describe('项目三床的方案（case-sleep）', () => {
     // 举例：最晚 07:30、窗口 30 分钟、余地 10 分钟 ⇒ 07:00 开始、最晚 07:40 再叫
     expect(JSON.stringify(APP_COPY.zh.plan)).toContain('07:00');
     expect(JSON.stringify(APP_COPY.zh.plan)).toContain('07:40');
+    // 回放和唤醒先后那张图是同一个早上：到点 07:30，体动、推迟、再叫、离床的钟点由 WAKE 的举例推出
+    const clock = (m: number) => `07:${String(30 + m).padStart(2, '0')}`;
+    expect(APP_COPY.zh.replay.list.slice(-4).map((r) => r[0])).toEqual(
+      [WAKE.stirAt, WAKE.snoozeAt, WAKE.margin, WAKE.leaveAt].map(clock),
+    );
+    expect(APP_COPY.zh.replay.foot[1]).toContain(String(WAKE.leaveAt - WAKE.stirAt));
   });
 
   it('参照人体：髋关节对齐，正文引用的三个差值与表一致', () => {

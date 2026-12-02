@@ -344,10 +344,9 @@ export function WakeSteps({ id, lang = 'en' }: { id: string; lang?: Lang }) {
   const t = WAKE_COPY[lang];
   const { stirAt, snoozeAt, margin, leaveAt } = WAKE;
   const ramp: string[] = [];
-  for (let m = 0; m <= WAKE.window + stirAt + 1e-9; m += 0.5) ramp.push(`${fx(tx(m + WT0))},${fx(ly(luxAt(m)))}`);
-  const area = `M${fx(tx(WT0))},${L_BASE} L${ramp.join(' L')} L${fx(tx(stirAt + 1))},${L_TOP} L${fx(tx(leaveAt))},${L_TOP} L${fx(tx(leaveAt))},${L_BASE} Z`;
-  const planned: string[] = [];
-  for (let m = WAKE.window + stirAt; m <= WAKE.window + 1e-9; m += 0.5) planned.push(`${fx(tx(m + WT0))},${fx(ly(luxAt(m)))}`);
+  // 灯只按时间走：体动以后它照原来的曲线继续升到峰值（v1.2「床头灯继续升到峰值」），不因为体动跳亮
+  for (let m = 0; m <= WAKE.window + 1e-9; m += 0.5) ramp.push(`${fx(tx(m + WT0))},${fx(ly(luxAt(m)))}`);
+  const area = `M${fx(tx(WT0))},${L_BASE} L${ramp.join(' L')} L${fx(tx(leaveAt))},${L_TOP} L${fx(tx(leaveAt))},${L_BASE} Z`;
   const pulses: number[] = [];
   for (let p = WT0 + WAKE.pulseEvery / 2; p < stirAt; p += WAKE.pulseEvery) pulses.push(p);
   const events = [WT0, stirAt, 0, snoozeAt, margin, leaveAt];
@@ -376,10 +375,8 @@ export function WakeSteps({ id, lang = 'en' }: { id: string; lang?: Lang }) {
             {r}
           </text>
         ))}
-        {/* 床头灯：涂实 = 这一例里实际的亮度；虚线 = 没有体动时照定时曲线亮到点 */}
         <line className="cs-sl-wake__base" x1={WX0} x2={WX1} y1={L_BASE} y2={L_BASE} />
         <path className="cs-sl-wake__light" d={area} />
-        <polyline className="cs-sl-wake__plan" points={planned.join(' ')} />
         {WAKE.ramp.slice(1, -1).map((p) => (
           <g key={p.min}>
             <circle className="cs-sl-wake__pt" cx={tx(p.min + WT0)} cy={ly(p.lux)} r={3} />
