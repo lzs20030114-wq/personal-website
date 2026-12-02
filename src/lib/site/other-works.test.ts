@@ -161,7 +161,7 @@ describe('Work 页分组（buildWorkGroups）', () => {
     expect(groups.map((g) => g.n)).toEqual(groups.map((_, i) => String(i + 1).padStart(2, '0')));
   });
 
-  it('每张卡都有悬停介绍、都有封面（项目三除外），封面文件都在 public 里（MAPPING §76）', () => {
+  it('每张卡都有悬停介绍、都有封面，封面文件都在 public 里（MAPPING §76）', () => {
     const tiles = buildWorkGroups(cards(), getOtherWorks(), getLogEntries()).flatMap((g) => g.tiles);
     tiles.forEach((t) => {
       expect(t.thesis, t.title).toBeTruthy();
@@ -169,8 +169,7 @@ describe('Work 页分组（buildWorkGroups）', () => {
       // 介绍不拿占位串、不和标题下那一行重复
       expect(t.thesis, t.title).not.toMatch(/author to write|待盘点|placeholder/i);
       expect(t.thesis, t.title).not.toBe(t.role);
-      if (t.caseSlug === 'project-iii') expect(t.img).toBeNull();
-      else expect(existsSync(join(process.cwd(), 'public', t.img!)), `${t.title} → ${t.img}`).toBe(true);
+      expect(existsSync(join(process.cwd(), 'public', t.img!)), `${t.title} → ${t.img}`).toBe(true);
     });
   });
 

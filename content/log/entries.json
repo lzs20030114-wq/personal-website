@@ -1559,6 +1559,22 @@
     ]
   },
   {
+    "id": "log-2026-09-08-1806004570041269",
+    "date": "2026-09-08",
+    "lead": {
+      "en": "Wrote up the hotel and business-travel sleep research as a scenario study, keeping four cases that could be confirmed.",
+      "zh": "把酒店差旅睡眠的调研写成场景研究文稿，留下四个查得到的案例。"
+    },
+    "body": {
+      "en": "- The study first sets out three reasons sleep gets worse on business trips: lighter sleep on the first night in an unfamiliar place, jet lag, and a room the guest cannot control.\n- Only four cases confirmed on an official site or booking page were kept. Two hotels only measure sleep and send a report after checkout; two use beds that adjust themselves.\n- All four deal with a single night. None handles what carries over from one trip to the next, and the effects of the Bryte bed are claimed only by the company.\n- Everything comes from public material. No travellers were interviewed and no stay was made.",
+      "zh": "- 文稿先列差旅睡眠变差的三条原因：陌生环境的第一晚睡得浅、时差、客房环境住客控制不了。\n- 竞品只保留官网或预订页上能确认的四家。两家只做睡眠检测，退房后给报告；两家用会自动调节的床。\n- 四家都只处理住店当晚，没有一家处理跨行程的连续问题。Bryte 智能床的效果只有企业自己的说法。\n- 调研全部来自公开资料，没有访谈差旅者，也没有实地入住。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep", "zh": "睡眠" }, "variant": "outline" },
+      { "label": { "en": "Research", "zh": "调研" }, "variant": "neutral" }
+    ]
+  },
+  {
     "id": "log-2026-09-05-1",
     "date": "2026-09-05",
     "lead": {
@@ -2380,6 +2396,22 @@
     "tags": [
       { "label": { "en": "Sleep", "zh": "睡眠" }, "variant": "outline" },
       { "label": { "en": "Research", "zh": "调研" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-08-11-1121155762795746",
+    "date": "2026-08-11",
+    "lead": {
+      "en": "Wrote three scenario journeys set in 2032 for the team working session on 11 August.",
+      "zh": "为 8 月 11 日的工作会写了三条 2032 年的场景旅程。"
+    },
+    "body": {
+      "en": "- The three are a young person living alone who cannot get up (at home), a freight truck driver sleeping overnight in the cab, and rest pods at airports paired with nap pods in offices.\n- Each is written shot by shot: first the present state from the 2026 survey, then the 2032 picture. Every imagined element is marked as extrapolation, and unverified effects are marked as well.\n- The getting-up journey rests on the most evidence (634 combined responses, a subgroup of 150, a review of 12 sources), so it was the main script.",
+      "zh": "- 三条分别是独居青年的起床困难（居家）、货运卡车司机在驾驶室过夜、机场休息舱与办公午休舱。\n- 每条按分镜写，先列 2026 年问卷里的现状，再写 2032 年的设想。设想的内容逐条标明是外推，效果没有验证的也标出。\n- 起床那一条的证据最多（两卷合并 634 份、子群 150 人、12 个来源的文献综述），所以作为主稿。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep", "zh": "睡眠" }, "variant": "outline" },
+      { "label": { "en": "Concept", "zh": "概念" }, "variant": "neutral" }
     ]
   },
   {
@@ -3307,6 +3339,22 @@
           [{ "en": "Captions", "zh": "图注" }, "5.2:1"]
         ]
       }
+    ]
+  },
+  {
+    "id": "log-2026-07-21-182294923021093",
+    "date": "2026-07-21",
+    "lead": {
+      "en": "Built a profile of people who sleep late and cannot get up, from the 634 returned survey responses.",
+      "zh": "从回收的 634 份答卷里做出「晚睡欠债型起床困难者」画像。"
+    },
+    "body": {
+      "en": "- The group is defined as respondents who ticked difficulty getting up among their main problems after sleep: 150 people across the two survey versions, 23.7% of the sample.\n- They sleep as long as everyone else (70.0% under seven hours on workdays in both). The difference is timing: 60.7% go to bed after midnight, against 41.0% overall.\n- In the ratings of future functions, the items where this group stands furthest above the rest are being told the reason before a setting changes, with the option to undo it, and being able to keep dream records out of the analysis. On bedtime preparation suggestions the two groups barely differ.\n- A literature review of 12 sources went with it. The planned cross-check could not run because the search quota ran out, so figures in the review are labelled in three levels by how reliable the source is.",
+      "zh": "- 口径是在「睡后主要问题」里勾选起床困难的人，两卷合计 150 人，占样本的 23.7%。\n- 这一组睡得和全体一样长（工作日睡不足 7 小时的都是 70.0%），差别在作息时间，0 点以后上床的占 60.7%，全体是 41.0%。\n- 在未来功能的评分里，这一组比其余人高出最多的两项是调整设置前说明原因并且可以撤销、梦境记录可以不参与分析。睡前准备建议这一项两组几乎没有差别。\n- 同时做了一轮 12 个来源的文献综述。原定的交叉核验因为检索额度用完没有执行，综述里的数字按来源可靠程度分三级标注。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep", "zh": "睡眠" }, "variant": "outline" },
+      { "label": { "en": "Personas", "zh": "画像" }, "variant": "neutral" }
     ]
   },
   {

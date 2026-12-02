@@ -42,11 +42,12 @@ describe('主页数据派生（home-model）', () => {
     const cs = cards();
     expect(cs.map((c) => c.slug)).toEqual(['reincarnation-machine', 'letting-agent', 'project-iii']);
     cs.forEach((c) => expect(slugs).toContain(c.slug));
-    // 未发稿的项目不上主图、不拿「待盘点」占位当简介
-    const wip = cs.find((c) => c.slug === 'project-iii')!;
-    expect(wip.wip).toBe(true);
-    expect(wip.img).toBeNull();
-    expect(wip.thesis).not.toMatch(/待盘点/);
+    // 项目三 2026-12-02 发稿（题目未定）：三张卡都有主图，简介不拿「待盘点」占位
+    cs.forEach((c) => {
+      expect(c.wip).toBe(false);
+      expect(c.img).toBeTruthy();
+      expect(c.thesis).not.toMatch(/待盘点/);
+    });
   });
 
   it('Lab 分组 = lab-index 全部台架，一台不丢，项目三为空组', () => {
@@ -135,15 +136,15 @@ describe('主页数据派生（home-model）', () => {
     });
   });
 
-  it('项目三明确筹备状态，About 去已有正文的首页幕，智能床保持独立研究入口', () => {
+  it('项目三在首屏方块场里指向自己的案例页', () => {
     const entries = getLogEntries();
     const f = buildHomeField(cards(), works(), entries);
     const preparation = f.pool.find((item) => item.href === '/work/project-iii')!;
     expect(preparation.kind).toBe('project');
     expect(preparation.project).toBe('project-iii');
     expect(preparation.title).toBe('Project III');
-    expect(preparation.cap).toBe('In preparation');
-    expect(preparation.cta).toBe('View progress ↗');
+    expect(preparation.cap).not.toBe('In preparation');
+    expect(preparation.cta).toBe('Case study ↗');
     expect([preparation.title, preparation.cap, preparation.cta].join(' ')).not.toMatch(/待盘点|placeholder|thesis|author to write/);
     const about = f.pool.find((item) => item.kind === 'about')!;
     expect(about.title).toBe('About Zishuo Li');

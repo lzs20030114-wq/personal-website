@@ -17,7 +17,7 @@ import { MAIN_PROJECTS, getAllWork, getRoutableWork } from './content';
 function slotIds(body: string): string[] {
   return [
     ...body.matchAll(
-      /<(?:FigSlot|InteractiveSlot|VideoSlot|LifeCycle|PersonaBench|ClosureCards|AgeingCurve|SystemLogic|CompareChart|FrameStrip|RuleFigure|RingFamily)\b[^>]*?\bid="([^"]+)"/g,
+      /<(?:FigSlot|InteractiveSlot|VideoSlot|LifeCycle|PersonaBench|ClosureCards|AgeingCurve|SystemLogic|CompareChart|FrameStrip|RuleFigure|RingFamily|KeepBars|GapStrip)\b[^>]*?\bid="([^"]+)"/g,
     ),
   ].map((m) => m[1]);
 }

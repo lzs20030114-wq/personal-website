@@ -501,6 +501,9 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
   .cs-hero__screen { height: auto; min-height: 0; }
   .cs-fig { flex: none; }
   .cs-stage { flex: none; aspect-ratio: 700 / 620; min-height: 0; }
+  /* 主图是一张横幅平面图的项目（项目三）：框跟着图的比例走，图注行留在框里 */
+  .cs-stage:has(.cs-stage__figure) { aspect-ratio: 16 / 11; }
+  .cs-stage:has(.cs-stage__figure) .cs-stage__verb { display: block; }
   .cs-stage__top, .cs-stage__bot { left: 22px; right: 22px; }
   /* 窄屏：台架自己的 HUD 已经占了角落——框的编号与动词行让位，只留「活件」点与按钮 */
   .cs-stage__top .cs-id, .cs-stage__verb { display: none; }
@@ -709,3 +712,51 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
   .cs-rule__row { grid-template-columns: minmax(0, 1fr); }
   .cs-rule__cell::after { display: none; }
 }
+
+/* ═══ 项目三的图（SleepFigures，2026-12-02）═══ 平面、单色，只有要读者盯住的那一样用项目色（石板蓝）。 */
+.cs-stage__figure { position: absolute; inset: 0; z-index: 0; display: flex; align-items: center; justify-content: center; padding: 50px 40px 58px; box-sizing: border-box; }
+.cs-sl-fieldwrap { width: 100%; height: 100%; max-width: 1180px; display: flex; flex-direction: column; }
+.cs-sl-field { display: block; width: 100%; flex: 1 1 0; min-height: 0; }
+.cs-sl-field__ends { display: none; justify-content: space-between; padding: 6px 4% 0; font: 400 10.5px var(--cs-mono); color: var(--cs-mute); }
+@media (max-width: 760px) {
+  /* 窄屏：图里的字缩到读不出，藏起来，换成图下一行只写时间轴两端 */
+  .cs-stage__figure { padding: 22px 14px 66px; }
+  .cs-sl-field text { display: none; }
+  .cs-sl-field__ends { display: flex; }
+}
+.cs-sl-field__off { fill: none; stroke: oklch(0.95 0.032 120 / 0.3); stroke-width: 1; }
+.cs-sl-field__on { fill: var(--cs-bl); stroke: var(--cs-bl); stroke-width: 1; }
+.cs-sl-field__band { font: 500 12px var(--cs-mono); fill: var(--cs-ink); }
+.cs-sl-field__num { font: 400 11px var(--cs-mono); fill: var(--cs-mute); }
+
+.cs-sl { margin: 8px 0; display: flex; flex-direction: column; gap: 14px; }
+.cs-sl .cs-panel__row .cs-id { color: var(--cs-bl); }
+.cs-sl-bars { display: flex; flex-direction: column; }
+.cs-sl-bar { display: grid; grid-template-columns: minmax(0, 17em) minmax(60px, 1fr) 4.2em; align-items: center; gap: 4px 16px; padding: 9px 0; border-top: 1px solid oklch(0.95 0.032 120 / 0.1); font: 400 13.5px / 1.4 'Archivo Variable', Archivo, 'PingFang SC', sans-serif; color: var(--cs-body); }
+.cs-sl-bar__track { height: 7px; background: oklch(0.95 0.032 120 / 0.08); }
+.cs-sl-bar__track i { display: block; height: 100%; background: oklch(0.95 0.032 120 / 0.45); }
+.cs-sl-bar__v { text-align: right; font: 400 12px var(--cs-mono); font-variant-numeric: tabular-nums; color: var(--cs-mute); }
+.cs-sl-bar.is-marked { color: var(--cs-ink); }
+.cs-sl-bar.is-marked .cs-sl-bar__track i { background: var(--cs-bl); }
+.cs-sl-bar.is-marked .cs-sl-bar__v { color: var(--cs-bl); }
+@media (max-width: 560px) {
+  .cs-sl-bar { grid-template-columns: minmax(0, 1fr) 4.2em; }
+  .cs-sl-bar__k { grid-column: 1 / -1; }
+}
+
+.cs-sl-gap { display: block; width: 100%; height: auto; overflow: visible; }
+.cs-sl-gap__axis, .cs-sl-gap__tick { stroke: oklch(0.95 0.032 120 / 0.35); stroke-width: 1; }
+.cs-sl-gap__base { stroke: oklch(0.95 0.032 120 / 0.35); stroke-width: 1; stroke-dasharray: 3 3; }
+.cs-sl-gap__num { font: 400 9px var(--cs-mono); fill: var(--cs-dim); }
+.cs-sl-gap__dot { fill: none; stroke: oklch(0.95 0.032 120 / 0.5); stroke-width: 1; }
+.cs-sl-gap__dot.is-noted { fill: var(--cs-ink); stroke: var(--cs-ink); }
+.cs-sl-gap__dot.is-marked { fill: var(--cs-bl); stroke: var(--cs-bl); }
+.cs-sl-gap__letter { font: 500 9px var(--cs-mono); fill: var(--cs-ink); }
+.cs-body table.cs-sl-key { display: table; width: 100%; }
+.cs-body .cs-sl-key th { text-align: right; padding-right: 0; padding-left: 16px; }
+.cs-body .cs-sl-key thead td { padding: 0; border-bottom-color: oklch(0.95 0.032 120 / 0.2); }
+.cs-body .cs-sl-key td { padding-right: 0; font-size: 13.5px; }
+.cs-body .cs-sl-key td:first-child { width: 1.6em; font: 500 11px / 1.9 var(--cs-mono); color: var(--cs-dim); }
+.cs-body .cs-sl-key td:nth-child(n + 3) { width: 4.4em; padding-left: 16px; text-align: right; white-space: nowrap; font: 400 12px / 1.9 var(--cs-mono); color: var(--cs-mute); }
+.cs-body .cs-sl-key tr.is-marked td:first-child, .cs-body .cs-sl-key tr.is-marked td:last-child { color: var(--cs-bl); }
+.cs-body .cs-sl-key tr.is-marked td:nth-child(2) { color: var(--cs-ink); }

@@ -1,13 +1,104 @@
 ---
 title: 'Project III'
 slug: project-iii
-date: 2026-07
+date: 2026-08
 selected: true
 order: 3
-summary: '待盘点 — placeholder for the third main project.'
+summary: 'A research question narrowed from a 2030 sleep foresight study: how people see, and refuse, what a bed or a room does for them. Topic not yet fixed.'
 role:
-  - 待盘点
-status: draft
+  - Research
+  - Survey analysis
+  - Writing
+tools:
+  - Python
+period: 2026.05 – ongoing
+progress:
+  - Topic in development
+# 中文侧元数据（案例页有中英切换，published 条目必填）；中文正文见同目录 index.zh.mdx
+zh:
+  title: Project III
+  summary: 从一项 2030 智慧睡眠研究里收窄出的研究问题，关于人怎样看到并拒绝床和房间替自己做的事。尚未定题。
+  role:
+    - 研究
+    - 问卷分析
+    - 写作
+  tools:
+    - Python
+  period: 2026.05 至今
+  progress:
+    - 开题中
+status: published
 ---
 
-<IntentNote>占位：第三个主项目，盘点后替换。</IntentNote>
+{/* 2026-12-02: drafted by the site from 项目三_展示逻辑.md at the author's request; facts and figures come only from
+    the 2607 repository (documents and the two survey exports) and the site log. Awaiting the author's read-through.
+    The topic is not fixed, so the title stays Project III.
+    Written independently of the Chinese side, but the number of h2 sections and the slot ids must match index.zh.mdx
+    (content.test.ts checks both). */}
+
+<Lead>
+
+A foresight study on smart sleep in 2030 asked what beds and bedrooms could do for people. The survey and the scenario research kept returning to a different matter: when a bed or a room acts for someone, can that person see what it is doing, and can they refuse it. Project III narrows its topic from there. Two candidate questions remain, and the topic is not yet fixed.
+
+</Lead>
+
+This page records how the topic was narrowed from a team study: the figures it rests on, the scenario that was examined, and where the work stands now. The study design and the user research have not started.
+
+## The study and the author's part
+
+The 2030 Smart Sleep Foresight Study, run by Tsinghua University Future Lab with the mattress maker DeRucci, looks at sleep environments five to ten years ahead, across homes, hotels, travel and offices. The author worked on population needs: wrote the report section on future sleep populations, wrote the survey design rules for the team and revised the items on feature needs, then built population profiles from the returned responses. [→ Log 2026-06-05](/archive#log-2026-06-05-1) [→ Log 2026-06-15](/archive#log-2026-06-15-3)
+
+The survey was designed and fielded by the whole team. Its two versions, A and B, returned 634 responses, and the figures below were computed by the author from the two exports. The other report chapters, the other population profiles and the expert interviews are the work of other team members and are not used on this page.
+
+From August 2026 the author has been developing part of this into an independent project, without assuming that the outcome is a bed. [→ Log 2026-08-14](/archive#log-2026-08-14-2) [→ Log 2026-09-27](/archive#log-2026-09-27-3)
+
+## One reading from the survey
+
+In version B, 324 people answered which factors matter most for using a smart sleep system over the long term. Of seven options, the two chosen most often were that the system says clearly which data it collects (82.4%) and that monitoring can be switched on and off freely (73.1%). Both rank above accurate and reliable health-risk alerts (67.0%).
+
+<KeepBars id="FIG.02" />
+
+The item measures an attitude. Nobody observed whether respondents would look for that information or use the switch.
+
+## One group: asleep on time, unable to get up
+
+Of the 634 respondents, 150 list difficulty getting up as a main problem after sleep. In this group 70.0% sleep under seven hours on workdays, the same as the 70.0% in the whole sample. The two differ in timing. In the group, 60.7% go to bed after midnight, against 41.0% overall, and 70.7% report a gap of more than one hour between workday and rest-day sleep, against 43.5% overall. The figure at the top of the page arranges the 634 responses by bedtime, and the later the bedtime, the larger the share who cannot get up. [→ Log 2026-07-21](/archive#log-2026-07-21-182294923021093)
+
+The group knows the cause. Asked what the difficulty is related to, 70.0% chose going to bed too late and 66.7% chose not enough time asleep.
+
+Version B asked respondents to rate 64 future functions on a five-point scale. The 87 people in this group rated nearly every function higher than the other 237, by 0.22 points on average. The two largest differences both concern control: being able to choose whether dream records are used in the sleep analysis (0.49 higher), and having the system give its reason before changing a setting and let the person accept, modify or undo the change (0.48 higher). On suggestions for getting ready for bed the two groups barely differ (0.02).
+
+<GapStrip id="FIG.03" />
+
+The differences are plain subtractions of group means. No significance test was run.
+
+## One scenario: the hotel
+
+In a hotel the equipment is chosen by the hotel and the guest stays one or two nights. In August and September the author did desk research on sleep products in hotels, kept only the cases that could be confirmed on an official site or booking page, and ended with four. [→ Log 2026-08-21](/archive#log-2026-08-21-1) [→ Log 2026-09-08](/archive#log-2026-09-08-1806004570041269)
+
+| Case | Equipment in the room | What the guest receives |
+|---|---|---|
+| nine hours Shinagawa Station, capsule hotel, 70 pods | Infrared camera, microphone and body-movement sensor in the pod | A sleep report after checkout |
+| Hotel Chinzanso Tokyo × S'UIMIN | Head-worn EEG device | A doctor's reading on the day of checkout, a report three weeks later |
+| Rembrandt Style Hon-Atsugi × Paramount Bed, 19 rooms | A bed that detects sleep onset | The bed lowers itself flat after sleep onset; a sleep score on the room tablet |
+| Park Hyatt New York and Chicago × Bryte | Smart bed | Automatic pressure adjustment during the night and a sleep report; the effects are claimed only by the company |
+
+The first two only measure, and the guest gets the result after leaving. The other two adjust the bed while the guest is asleep. The research recorded what the equipment measures and what the guest receives. It did not record how a guest in the room knows that the equipment is measuring, or whether it can be turned off. Only public material was used. No guests were interviewed and no stay was made.
+
+## Two candidate questions
+
+### Waking in a shared home
+
+The first candidate asks how a person who lives with others can postpone or refuse a wake-up started by the system. The group with difficulty getting up cares most about being told before a change and being able to undo it, while the wake-up studies found in the search leave the timing to an algorithm or the experimenter. One example is Abe et al. (2025), where a device judges the sleep stage during a daytime nap and wakes the sleeper automatically. No paper was found on how users set, postpone or veto a wake-up.
+
+### Monitoring in temporary lodging
+
+The second candidate asks how a guest in a room that senses the body knows whether the sensors are working. A scenario survey published in 2025, with 489 respondents, found that willingness to use smart-home sensors and trust in them can come apart. The systematic review by Saqib et al. (2025) counts short-term rental guests among the people in smart homes who are affected by data collection and may have no part in configuring the devices. No empirical study was found that compares ways of informing guests and of switching monitoring off for sleep sensing in hotel rooms.
+
+Neither question has been settled with the supervisor. The literature was searched in three rounds and most entries were checked only at the abstract, so studies that were not found may still exist, and a targeted search for prior work has to come before the topic is fixed. [→ Log 2026-10-06](/archive#log-2026-10-06-3716936255093825)
+
+## References
+
+- Abe, T., et al. (2025). Effects of optimal timed automatic awakening from a short daytime nap on cognitive performance, alertness, and fatigue. *Scientific Reports*, 15, 37228.
+- "I would still use it but I wouldn't trust it": Evaluating mechanisms for transparency and control for smart-home sensors. (2025). *Proceedings of the ACM on Interactive, Mobile, Wearable and Ubiquitous Technologies*, 9(2), Article 54. https://doi.org/10.1145/3729480
+- Saqib, E., He, S., Choy, J., Abu-Salma, R., Such, J., Bernd, J., & Javed, M. (2025). Bystander privacy in smart homes: A systematic review of concerns and solutions. *ACM Transactions on Computer-Human Interaction*, 32, 1–43.

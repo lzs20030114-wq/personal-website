@@ -83,7 +83,7 @@ function WorkCard({ t, c, cur, on, focusable, vars, onEnter }: CardProps) {
                   backgroundPosition: t.imgPos === 'top' ? 'center top' : undefined,
                 }}
               />
-              {t.caseSlug ? <span className="hs-card__stamp">bench still</span> : null}
+              {t.stamp ? <span className="hs-card__stamp">{t.stamp}</span> : null}
             </>
           ) : (
             <span className="hs-card__wip">

@@ -204,6 +204,23 @@ const SLOT_COPY: Record<string, { lab?: string; en: SlotCopy; zh: SlotCopy }> = 
     },
   },
 };
+// 项目三没有台架：主图是一张由问卷汇总数画的平面图（SurveyField），不带 lab、不标「实时」。
+SLOT_COPY['project-iii'] = {
+  en: {
+    video: 'No video for this project yet',
+    heroLabel: 'hero figure',
+    heroDesc: '634 survey responses arranged by bedtime',
+    heroVerb: 'one square per response · filled = lists difficulty getting up as a main problem after sleep · 150 of 634',
+    heroCap: '634 survey responses arranged by bedtime. The later the bedtime, the larger the share who cannot get up.',
+  },
+  zh: {
+    video: '这个项目暂时没有视频',
+    heroLabel: '主图',
+    heroDesc: '634 份答卷按上床时间排开',
+    heroVerb: '一格一份答卷 · 涂实 = 把起床困难列为睡后主要问题 · 634 人里 150 人',
+    heroCap: '634 份答卷按上床时间排开。上床越晚的一档，起不来的人占比越高。',
+  },
+};
 /** 将来新发布的项目在补进 SLOT_COPY 前先落到中性兜底，不再借别的项目的题注。 */
 const SLOT_COPY_FALLBACK: { lab?: string; en: SlotCopy; zh: SlotCopy } = {
   en: { video: 'Project video — to be supplied', heroLabel: 'hero image · to be supplied', heroDesc: 'Hero image' },
@@ -296,7 +313,9 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
     ? await import('../../../../components/site/case/machine-components')
     : slug === 'letting-agent'
       ? await import('../../../../components/site/case/space-components')
-      : null;
+      : slug === 'project-iii'
+        ? await import('../../../../components/site/case/sleep-components')
+        : null;
   const Hero = project?.CaseHero;
   const componentsFor = (lang: SlotLang) => ({ ...mdxComponents(lang), ...project?.components(lang) });
 
@@ -305,6 +324,8 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
   // 项目 01 = Lab 1-5 整机（与主页预览位同一件）· 项目 II = Lab 2-8 4×4 环阵列
   // （九台里只有它带真实尺度——房、人、十六片吊在天花下的平台）
   const liveHero = slug === 'reincarnation-machine' || slug === 'letting-agent';
+  // 主图是一张静态图的项目（项目三）：同一个框，不标「实时」、没有「在实验室中打开」
+  const figHero = !liveHero && Boolean(Hero);
   const sc = SLOT_COPY[slug] ?? SLOT_COPY_FALLBACK;
   const heroId = (l: SlotLang) => sc[l].heroId ?? (l === 'zh' ? '图 01' : 'Fig. 01');
   const year = entry.date.slice(0, 4);
@@ -387,6 +408,10 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
                         控制条不出：稿的主图框里没有控件、只有「去实验室操作」——点那里去 /lab 才有视角与部件开关。 */}
                     {Hero ? <Hero /> : null}
                   </div>
+                ) : figHero && Hero ? (
+                  <div className="cs-stage__figure">
+                    <Hero />
+                  </div>
                 ) : (
                   <div className="cs-stage__ph">
                     <Pick en={sc.en.heroLabel} zh={sc.zh.heroLabel} />
@@ -407,7 +432,7 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
                       <i />
                       <Pick en={BLOCK_UI.en.live} zh={BLOCK_UI.zh.live} />
                     </span>
-                  ) : (
+                  ) : figHero ? null : (
                     <Pick en={<StatusSign status="待拍摄" lang="en" />} zh={<StatusSign status="待拍摄" lang="zh" />} />
                   )}
                 </div>
@@ -420,6 +445,12 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
                       <Pick en={COPY.en.openLab} zh={COPY.zh.openLab} />
                     </Link>
                   </div>
+                ) : figHero && sc.en.heroVerb ? (
+                  <div className="cs-stage__bot">
+                    <span className="cs-stage__verb">
+                      <Pick en={sc.en.heroVerb} zh={sc.zh.heroVerb ?? ''} />
+                    </span>
+                  </div>
                 ) : null}
               </div>
               <figcaption className="cs-figcap">
@@ -428,8 +459,8 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
                 </span>
                 <span>
                   <Pick
-                    en={(liveHero && sc.en.heroCap) || sc.en.heroDesc}
-                    zh={(liveHero && sc.zh.heroCap) || sc.zh.heroDesc}
+                    en={((liveHero || figHero) && sc.en.heroCap) || sc.en.heroDesc}
+                    zh={((liveHero || figHero) && sc.zh.heroCap) || sc.zh.heroDesc}
                   />
                 </span>
               </figcaption>

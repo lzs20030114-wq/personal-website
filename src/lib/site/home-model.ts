@@ -22,6 +22,7 @@ export const TONE_S: Tone = { ink: 'oklch(0.45 0.06 235)', hi: 'oklch(0.74 0.06 
  * 主页展示的三个项目（稿内三卡；project-iv 不上首页——用户拍板 2026-10-01）。
  * img = Work 卡片封面：两台活台架的定帧（MAPPING §76；作者实拍后换回照片）。
  * intro = Work 卡片悬停时浮出的介绍，只在首页用；案例页与首屏方块场仍用内容池的 summary。
+ * stamp = 封面左下角的小签，写这张图是什么（台架定帧 / 问卷汇总画的图）。
  */
 const HOME_PROJECTS = [
   {
@@ -30,6 +31,7 @@ const HOME_PROJECTS = [
     tone: TONE_G,
     // Lab 1-5 整机：五环停在接近全开的位置，大触手卷起
     img: '/home/cover-reincarnation-machine.webp',
+    stamp: 'bench still',
     title: null,
     intro:
       'A desk-sized machine that is born, ages and dies in eight to nine minutes, then starts over in the same body with a different personality. Whoever got to know it in one life has to learn its responses again in the next.',
@@ -42,6 +44,7 @@ const HOME_PROJECTS = [
     tone: TONE_V,
     // Lab 2-15 人猫同台，仿真约 160 s：有人坐下、面前的单元落成桌子、猫在台上
     img: '/home/cover-letting-agent.webp',
+    stamp: 'bench still',
     title: null,
     intro:
       'Ceiling-hung fabric units in a simulated cat café drop down as platforms. When a visitor sits, units lower into a path for the nearest cat. In the round-unit run, six or more visitors stayed by cats longer than with fixed shelving.',
@@ -50,11 +53,13 @@ const HOME_PROJECTS = [
     slug: 'project-iii',
     kicker: 'Project III',
     tone: TONE_S,
-    img: null,
+    // 案例页主图（634 份答卷按上床时间排开），由 scripts/sleep-survey/cover.mjs 从案例页截出
+    img: '/home/cover-project-iii.webp',
+    stamp: 'survey data',
     title: null,
-    // 未发稿：只写站方框架字与日志里已公开的来历，不代写题目
+    // 2026-12-02 发稿：题目未定，只写来历、依据和现在的两个候选问题
     intro:
-      'The third main project grows out of the sleep research from the smart-bed internship. Its topic is still being narrowed, and the case study will be published here.',
+      'A research question narrowed from a 2030 sleep foresight study. In its survey, what respondents most wanted for long-term use was to be told which data is collected and to be able to switch monitoring off. Two candidate questions remain.',
   },
 ] as const;
 
@@ -77,6 +82,8 @@ export interface HomeCard {
   wip: boolean;
   slug: string;
   img: string | null;
+  /** 封面左下角的小签 */
+  stamp: string;
   /** 一句话（首屏方块场卡片的说明）：发了稿的取内容池 summary */
   thesis: string;
   /** Work 卡片悬停时的介绍（两三句） */
@@ -98,6 +105,7 @@ export function buildCards(works: HomeWorkInput[]): HomeCard[] {
       wip,
       slug: p.slug,
       img: wip ? null : p.img,
+      stamp: p.stamp,
       // 未发稿项目的 summary 是「待盘点」占位，不上主页；稿内占位串原样（作者来写）
       thesis: wip ? `[${p.kicker} thesis · author to write]` : w.summary,
       intro: p.intro,
@@ -129,6 +137,8 @@ export interface HomeWorkTile {
   imgPos: 'center' | 'top';
   wip: boolean;
   tone: Tone;
+  /** 封面左下角的小签（只有主项目卡有） */
+  stamp?: string;
   /** 主项目卡的 slug（案例页）；其他作品为 null */
   caseSlug: string | null;
   /** 点它走「卡片展开成详情页」转场的 slug（MAPPING §48）：主项目 = caseSlug；其他作品有详情页时 = 它的 slug */
@@ -185,6 +195,7 @@ export function buildWorkGroups(cards: HomeCard[], other: OtherWorks, entries: L
       imgPos: 'center',
       wip: c.wip,
       tone: c.tone,
+      stamp: c.stamp,
       caseSlug: c.slug,
       ptSlug: c.slug,
     })),
