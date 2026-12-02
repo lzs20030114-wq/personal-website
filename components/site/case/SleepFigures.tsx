@@ -117,6 +117,7 @@ function BedArt({ state, ox, oy, s }: { state: BedState; ox: number; oy: number;
           <polygon points="1880,500 1830,580 1930,580" />
         </g>
       ) : null}
+      {on('folds') ? [F, K].map((q, i) => <circle className="cs-sl-bed__on" key={i} cx={q[0]} cy={q[1]} r={38} />) : null}
       {on('controls') ? <circle className="cs-sl-bed__on" cx={1010} cy={420} r={40} /> : null}
       {on('phone') ? <rect className="cs-sl-bed__on" x={2170} y={930} width={84} height={150} rx={14} /> : null}
     </g>
@@ -216,8 +217,8 @@ export function BedParts({ id, lang = 'en' }: { id: string; lang?: Lang }) {
           <BedArt state={FLAT} ox={POX} oy={POY} s={PS} />
           {PARTS.map((p, i) => (
             <g key={i}>
-              <circle className="cs-sl-parts__dot" cx={POX + p.at[0] * PS} cy={POY - p.at[1] * PS} r={9} />
-              <text className="cs-sl-parts__n" x={POX + p.at[0] * PS} y={POY - p.at[1] * PS + 3.5} textAnchor="middle">
+              <circle className="cs-sl-parts__dot" cx={POX + p.at[0] * PS} cy={POY - p.at[1] * PS} r={11} />
+              <text className="cs-sl-parts__n" x={POX + p.at[0] * PS} y={POY - p.at[1] * PS + 4.2} textAnchor="middle">
                 {i + 1}
               </text>
             </g>
@@ -232,6 +233,31 @@ export function BedParts({ id, lang = 'en' }: { id: string; lang?: Lang }) {
           </li>
         ))}
       </ol>
+    </Panel>
+  );
+}
+
+/* ── 背板怎么动：平、半抬起、靠坐三个侧面，圆点是髋和膝两处折线 ── */
+const BACK_STATES: BedState[] = [
+  { back: 0, knee: 0, pose: 'lie', on: ['folds'] },
+  { back: 22, knee: 8, pose: 'sit', on: ['folds'] },
+  { back: 45, knee: 14, pose: 'sit', on: ['folds'] },
+];
+
+export function BackMove({ id, lang = 'en' }: { id: string; lang?: Lang }) {
+  const t = DRAW_COPY.back[lang];
+  return (
+    <Panel id={id} title={t.title} sub={t.sub}>
+      <div className="cs-sl-pair is-three" role="img" aria-label={t.aria}>
+        {BACK_STATES.map((st, i) => (
+          <div key={i}>
+            <svg viewBox="0 0 480 250" aria-hidden="true">
+              <BedArt state={st} ox={66} oy={232} s={0.15} />
+            </svg>
+            <p>{t.captions[i]}</p>
+          </div>
+        ))}
+      </div>
     </Panel>
   );
 }

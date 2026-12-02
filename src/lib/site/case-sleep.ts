@@ -19,6 +19,8 @@ type Data = {
   bedtime: { key: string; all: number; wake: number }[];
   compare: { key: string; all: number; wake: number }[];
   signs: { key: string; pct: number }[];
+  /** 起床困难组的构成：不到 30 岁、学生、夜里一个人睡的占比，独居的人数。问卷没有问是否租房。 */
+  who: { under30: number; student: number; sleepAlone: number; liveAlone: number };
   causes: { key: string; pct: number }[];
   gaps: Gap[];
   gapBase: { wake: number; rest: number };
@@ -201,7 +203,7 @@ export const BED = {
 } as const;
 
 /** 一格里床的状态：背板角度、腿部抬起、人在哪、哪几样在工作。 */
-export type BedMark = 'lamp' | 'lampBack' | 'lampDim' | 'floor' | 'haptic' | 'hapticStrong' | 'speaker' | 'move' | 'sensor' | 'controls' | 'phone';
+export type BedMark = 'lamp' | 'lampBack' | 'lampDim' | 'floor' | 'haptic' | 'hapticStrong' | 'speaker' | 'move' | 'sensor' | 'controls' | 'phone' | 'folds';
 export type BedState = { back: number; knee: number; pose: 'lie' | 'sit' | 'stand'; on: BedMark[] };
 
 /** 一晚到早上的十格（2607《时序总表》v0.2 的时段，白天与离床各占一格）。背板的角度是示意。 */
@@ -229,7 +231,7 @@ export const PARTS: { at: [number, number]; name: Bi; does: Bi }[] = [
   { at: [15, 900], name: { en: 'Headboard light', zh: '床头灯' }, does: { en: 'one lamp for waking and for the evening', zh: '唤醒和睡前共用一件' } },
   { at: [1250, 70], name: { en: 'Under-bed night light', zh: '床下起夜光' }, does: { en: 'amber, pointing at the floor', zh: '琥珀色，朝地' } },
   { at: [760, 215], name: { en: 'Haptic layer', zh: '触觉层' }, does: { en: 'under the mattress, weak and strong vibration', zh: '在床垫下面，弱振动和强振动' } },
-  { at: [130, 760], name: { en: 'Speaker', zh: '扬声器' }, does: { en: 'moves with the backrest, faces the head', zh: '跟着背板，朝向头部' } },
+  { at: [55, 480], name: { en: 'Speaker', zh: '扬声器' }, does: { en: 'moves with the backrest, faces the head', zh: '跟着背板，朝向头部' } },
   { at: [500, 215], name: { en: 'Sensor strip', zh: '传感条' }, does: { en: 'under the mattress, below the chest', zh: '在床垫下面，对着胸背下方' } },
   { at: [1010, 420], name: { en: 'Bedside controls', zh: '床边的实体操作件' }, does: { en: 'fixed within reach', zh: '固定在伸手够得到的位置' } },
   { at: [1300, 150], name: { en: 'Controller and power', zh: '控制器与电源' }, does: { en: 'under the bed, works offline', zh: '在床下，断网照常' } },
@@ -255,6 +257,20 @@ export const DRAW_COPY = {
   parts: {
     en: { title: 'Nine pieces of hardware', sub: 'side view · positions only, the forms are still being modelled', aria: 'Side view of the bed with nine numbered hardware parts' },
     zh: { title: '九件硬件', sub: '侧面 · 只表示位置，形还在建模', aria: '床的侧面，标出九件硬件的位置' },
+  },
+  back: {
+    en: {
+      title: 'How the backrest moves',
+      sub: 'side view · dots = the folds at hip and knee · schematic, the number of sections is not decided',
+      captions: ['Flat: asleep, and after each movement', 'It can stop at any angle in between', 'Sitting up: the back rises and the legs rise with it'],
+      aria: 'Three side views of the bed: flat, half raised and sitting up, with the folds at the hip and the knee marked',
+    },
+    zh: {
+      title: '背板怎么动',
+      sub: '侧面 · 圆点 = 髋和膝两处折线 · 示意，分几节还没有定',
+      captions: ['平：睡中，和每次动作做完以后', '中间可以停在任意角度', '靠坐：背抬起，腿跟着抬'],
+      aria: '床的三个侧面：平躺、半抬起、靠坐，标出髋和膝两处折线',
+    },
   },
   lamp: {
     en: { title: 'One lamp, two uses', sub: 'side view · schematic', captions: ['Lying flat: it faces the eyes and wakes the person', 'Sitting up: it is behind the backrest and gives indirect light'], aria: 'Two side views: lying flat the headboard light faces the eyes; sitting up it is hidden behind the backrest' },

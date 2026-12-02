@@ -730,6 +730,8 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 .cs-sl-note { font: 400 11px var(--cs-mono); }
 .cs-sl-scroll { overflow-x: auto; }
 .cs-sl-scroll > svg { display: block; width: 100%; min-width: 620px; height: auto; }
+/* 九件的位置图只是一张带编号的侧面，宽度封顶，不占满一屏 */
+.cs-sl-scroll > svg.cs-sl-parts { max-width: 640px; }
 
 /* 早上三十分钟的先后 */
 .cs-sl-wake__guide { stroke: oklch(0.95 0.032 120 / 0.22); stroke-width: 1; stroke-dasharray: 2 4; }
@@ -767,7 +769,7 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 
 /* 九件硬件 */
 .cs-sl-parts__dot { fill: var(--cs-bg, #04141c); stroke: var(--cs-bl); stroke-width: 1.2; }
-.cs-sl-parts__n { font: 500 10px var(--cs-mono); fill: var(--cs-ink); }
+.cs-sl-parts__n { font: 500 12px var(--cs-mono); fill: var(--cs-ink); }
 .cs-body ol.cs-sl-partlist { list-style: none; counter-reset: part; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 28px; max-width: none; }
 .cs-body .cs-sl-partlist li { counter-increment: part; display: grid; grid-template-columns: 1.6em 1fr; gap: 0 6px; margin: 0; padding: 9px 0; border-top: 1px solid oklch(0.95 0.032 120 / 0.1); font-size: 13.5px; line-height: 1.5; }
 .cs-body .cs-sl-partlist li::before { content: counter(part); grid-row: 1 / 3; font: 500 11px / 1.9 var(--cs-mono); color: var(--cs-bl); }
@@ -778,6 +780,7 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 /* 床头灯两用：两个侧面并排，窄屏上下排 */
 .cs-sl-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 28px; }
 .cs-sl-pair svg { display: block; width: 100%; height: auto; }
+.cs-sl-pair.is-three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .cs-body .cs-sl-pair p { margin: 6px 0 0; max-width: none; font: 400 12px / 1.5 var(--cs-mono); color: var(--cs-mute); }
 
 /* App 两屏线框 */

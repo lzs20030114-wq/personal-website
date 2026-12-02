@@ -40,6 +40,16 @@ describe('项目三问卷汇总（case-sleep）', () => {
     expect(+(SLEEP.gapBase.wake - SLEEP.gapBase.rest).toFixed(2)).toBe(0.22);
   });
 
+  it('起床困难组是些什么人：正文写的「七成不到 30 岁、近六成是学生、四分之三以上夜里一个人睡、独居 26 人」', () => {
+    const w = SLEEP.who;
+    expect(w.under30).toBeGreaterThanOrEqual(70);
+    expect(w.under30).toBeLessThan(75);
+    expect(w.student).toBeGreaterThan(55);
+    expect(w.student).toBeLessThan(60);
+    expect(w.sleepAlone).toBeGreaterThan(75);
+    expect(w.liveAlone).toBe(26);
+  });
+
   it('差值图：64 项按差值从大到小，项目色标出的正是差值最大的两项', () => {
     expect(SLEEP.gaps).toHaveLength(64);
     const ds = SLEEP.gaps.map((g) => g.delta);

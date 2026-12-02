@@ -18,6 +18,7 @@ SEP = '┋'
 C_BED, C_HOURS, C_GAP, C_AFTER, C_SIGNS, C_CAUSES = 19, 17, 18, 25, 49, 50
 C_F = range(66, 132)       # 题 60–71 全部量表项（含开放题两列，下面按能否转成数筛掉）
 C_KEEP = 143               # 题 75 长期使用最重要的因素（多选）
+C_AGE, C_JOB, C_HOME, C_NIGHT = 7, 12, 13, 14   # 题 1 年龄、题 6 职业或身份、题 7 居住结构、题 8 夜间睡眠状态
 
 BED_ORDER = ['21:00前', '21:00–22:30', '22:30–0:00', '0:00–1:30', '1:30以后']
 SHORT = {'不足5小时', '5-6小时', '6-7小时'}
@@ -85,6 +86,13 @@ def main():
             {'key': 'late', 'all': share(both, C_BED, LATE), 'wake': share(W, C_BED, LATE)},
             {'key': 'gap', 'all': share(both, C_GAP, GAP), 'wake': share(W, C_GAP, GAP)},
         ],
+        # 起床困难组是些什么人。问卷没有问是否租房；独居只给人数，比例小、不当作这组人的特征
+        'who': {
+            'under30': share(W, C_AGE, {'18岁以下', '18–24岁', '25–29岁'}),
+            'student': share(W, C_JOB, {'学生'}),
+            'sleepAlone': share(W, C_NIGHT, {'独自一人睡眠'}),
+            'liveAlone': sum(1 for r in W if str(r[C_HOME]) == '独居'),
+        },
         'signs': multi(W, C_SIGNS, SIGNS),
         'causes': multi(W, C_CAUSES, CAUSES),
         # 题 60–71 每一项：起床困难组均值、其余人均值、差值（B 卷），按差值从大到小

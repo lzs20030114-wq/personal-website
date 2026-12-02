@@ -52,6 +52,12 @@
       "wake": 70.7
     }
   ],
+  "who": {
+    "under30": 70.7,
+    "student": 58.7,
+    "sleepAlone": 76.7,
+    "liveAlone": 26
+  },
   "signs": [
     {
       "key": "醒了但不想起",

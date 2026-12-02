@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import type { SlotLang } from '../slots';
 import { Pick } from '../CaseLang';
-import { AppScreens, BedHero, BedParts, BodyRule, GapStrip, LampTwoUse, NightStrip, WakeSteps } from './SleepFigures';
+import { AppScreens, BackMove, BedHero, BedParts, BodyRule, GapStrip, LampTwoUse, NightStrip, WakeSteps } from './SleepFigures';
 
 /**
  * 项目三 MDX 注册（2026-12-02）。这个项目没有台架，主图是一张平面图：早上那一刻的床和人。
@@ -15,6 +15,7 @@ export const components = (lang: SlotLang) => ({
   NightStrip: (p: ComponentProps<typeof NightStrip>) => <NightStrip {...p} lang={lang} />,
   WakeSteps: (p: ComponentProps<typeof WakeSteps>) => <WakeSteps {...p} lang={lang} />,
   BedParts: (p: ComponentProps<typeof BedParts>) => <BedParts {...p} lang={lang} />,
+  BackMove: (p: ComponentProps<typeof BackMove>) => <BackMove {...p} lang={lang} />,
   BodyRule: (p: ComponentProps<typeof BodyRule>) => <BodyRule {...p} lang={lang} />,
   LampTwoUse: (p: ComponentProps<typeof LampTwoUse>) => <LampTwoUse {...p} lang={lang} />,
   AppScreens: (p: ComponentProps<typeof AppScreens>) => <AppScreens {...p} lang={lang} />,
