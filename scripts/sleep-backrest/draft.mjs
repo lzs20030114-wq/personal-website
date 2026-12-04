@@ -1,0 +1,597 @@
+// 项目三 · 背板分块与起身动作的方案稿（2026-12-04）。三张图 + 一张数表（打在控制台上）。
+//   plan   平面：床板怎么分块（中间一块尖朝髋的三角板、两侧各一块）、两条斜折线、插销与推杆；下面同比例是床垫底面的切缝
+//   tip    往哪边翻：三列 = 平 / 往一边翻 / 往另一边翻，上面小平面标出哪几块抬起，下面是垂直于背板、过肩的剖面
+//   getup  从窗口到起身：上排是到点前十分钟背板的三小步（让睡眠变浅，假设），下排是人醒后按键起身的四步（侧面剖面 + 过肩剖面）
+// 只用正投影、平涂、黑白加一种颜色（出图原则，CLAUDE.md，用户 2026-11-26）。颜色 = 项目三的石板蓝，只给斜折线与正在转的那几块。
+// 床与人体的数取 src/lib/site/case-sleep.ts（BED、BODY_POINTS，照 2607《折线位置表》），不另抄。
+// 分块的几何（斜线的端点 340、床宽 1200）、肩宽、转轴高度、角度、上身质心的位置是本稿的设定或估算，见 项目三_背板分块设计.md。
+// 人在剖面里按「跟着板转」画，是示意：真人躺在 220 mm 的床垫上会转得少一些。
+//
+// 用法：node scripts/sleep-backrest/draft.mjs [输出目录=项目三_背板分块]
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const OUT = process.argv[2] ?? join(root, '项目三_背板分块');
+mkdirSync(OUT, { recursive: true });
+
+const server = await createServer({ root, configFile: false, server: { middlewareMode: true, watch: null, hmr: false }, appType: 'custom', logLevel: 'error' });
+const { BED, BODY_POINTS, BODY_STATURES } = await server.ssrLoadModule('/src/lib/site/case-sleep.ts');
+await server.close();
+
+// ───────────────────────── 设定 ─────────────────────────
+const W = 1200; // 床宽（建议值）
+const HALF = W / 2;
+const HIP = BED.fold; // 935
+const KNEE = BED.knee; // 1334
+const LEN = BED.length; // 2000
+const T_MAT = BED.thick; // 220 床垫
+const C_LAYER = 50; // 上面连续的舒适层厚（40–60 取中）
+const A_HEAD = 340; // 斜线在床头端离中线多远
+const Z_TIP = T_MAT; // 翻身的转轴：在床垫顶面上，沿斜线
+const Z_HIP = T_MAT; // 背板的转轴：画图取床垫顶面（定下的是「顶面到髋关节之间」）
+const pt = (k) => BODY_POINTS.find((p) => p.key === k).at;
+const SH = pt('shoulder'); // [494, 428, 361]
+const SH_MID = SH[1];
+// 肩宽的一半（三角肌外缘），三个参照人体：估算，待用 GB/T 10000-2023 核对
+const SH_HALF = [190, 210, 240];
+const HAT = 0.155; // 上身（头颈、躯干、双臂）质心在髋关节以上约 0.155 × 身高（按 Dempster 段参数反推的估算）
+const BODY_Z = 110; // 仰卧时躯干中心离床垫顶面（估）
+
+// ───────────────────────── 几何 ─────────────────────────
+const deg = (d) => (d * Math.PI) / 180;
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a) => mul(a, 1 / Math.hypot(...a));
+/** 绕过 a、方向 u 的轴转 ang（右手） */
+function rot(p, a, u, ang) {
+  const v = sub(p, a);
+  const c = Math.cos(ang);
+  const s = Math.sin(ang);
+  const r = add(add(mul(v, c), mul(cross(u, v), s)), mul(u, dot(u, v) * (1 - c)));
+  return add(a, r);
+}
+// 床板平面坐标：X 横向（床宽 −600…600），Y 从床头 0 到床尾 2000，Z 向上、0 = 床板面
+const lineX = (y, side) => side * A_HEAD * (HIP - y) / HIP; // 斜线在 y 处离中线多远
+const PIECES = {
+  T: [[0, HIP], [-A_HEAD, 0], [A_HEAD, 0]],
+  Pp: [[0, HIP], [A_HEAD, 0], [HALF, 0], [HALF, HIP]], // +X 那侧的侧板
+  Pm: [[0, HIP], [-HALF, HIP], [-HALF, 0], [-A_HEAD, 0]],
+  seat: [[-HALF, HIP], [HALF, HIP], [HALF, KNEE], [-HALF, KNEE]],
+};
+const TIP_AXIS = (side) => ({ a: [0, HIP, Z_TIP], u: norm([side * A_HEAD, -HIP, 0]) });
+/** 往 side 那边翻（side 那侧的侧板不动，三角板和另一侧的侧板绕 side 那条斜线抬起）：选转向让三角板质心升高 */
+function tipSign(side) {
+  const { a, u } = TIP_AXIS(side);
+  const c = [0, HIP / 3, 0];
+  return rot(c, a, u, 0.1)[2] > 0 ? 1 : -1;
+}
+const moving = (piece, side) => piece === 'T' || (side > 0 ? piece === 'Pm' : piece === 'Pp');
+/** 床板坐标里的一点，按状态变到世界（仍以床板面为 Z=0，Y 不变方向） */
+function xf(p, piece, st) {
+  let q = p;
+  if (piece === 'seat' || piece === 'leg') {
+    if (st.knee) q = rot(q, [0, HIP, Z_HIP], [1, 0, 0], deg(st.knee)); // 绕 X 正向：Y>HIP 的点抬起
+    return q;
+  }
+  if (st.tip && moving(piece, st.side)) {
+    const { a, u } = TIP_AXIS(st.side);
+    q = rot(q, a, u, tipSign(st.side) * deg(st.tip));
+  }
+  if (st.back) q = rot(q, [0, HIP, Z_HIP], [1, 0, 0], -deg(st.back)); // Y<HIP 的点抬起
+  return q;
+}
+/** 只做翻身（背板自身坐标里），给过肩剖面用 */
+const xfTip = (p, piece, st) => xf(p, piece, { ...st, back: 0, knee: 0 });
+
+/** 多边形（3D）与平面 n·p = d 的交线段 */
+function cut(poly, n, d) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    const da = dot(n, a) - d;
+    const db = dot(n, b) - d;
+    if (Math.abs(da) < 1e-9) out.push(a);
+    if ((da < 0 && db > 0) || (da > 0 && db < 0)) out.push(add(a, mul(sub(b, a), da / (da - db))));
+  }
+  if (out.length < 2) return null;
+  // 去重并取最远的两点
+  let best = null;
+  let bd = -1;
+  for (const p of out) for (const q of out) { const dd = Math.hypot(...sub(p, q)); if (dd > bd) { bd = dd; best = [p, q]; } }
+  return best;
+}
+const lift = (poly, z) => poly.map(([x, y]) => [x, y, z]);
+
+// ───────────────────────── 数表 ─────────────────────────
+const rows = [];
+const log = (k, v) => rows.push([k, v]);
+const r0 = (v) => Math.round(v);
+// 1. 斜线在三个参照人体肩高处的位置
+SH.forEach((y, i) => log(`斜线在肩高处离中线（身高 ${BODY_STATURES[i]}，肩 y=${y}）`, `${r0(lineX(y, 1))} mm；估算肩半宽 ${SH_HALF[i]}，在肩里面 ${SH_HALF[i] - r0(lineX(y, 1))} mm`));
+// 旧方案（尖在床头、底边在髋、斜线从髋的两角出发）在肩高处的位置
+log('旧方案斜线在中间人体肩高处离中线', `${r0(HALF * SH_MID / HIP)} mm（床宽 ${W}）`);
+// 2. 翻 20°：身上几点抬多少（中间人体，人跟着板转）
+const TIP = 20;
+const st20 = { tip: TIP, side: 1 };
+const liftAt = (x, y) => {
+  // 点落在哪块板上
+  const onMoving = x < lineX(y, 1); // +X 那侧翻：斜线左侧（X 小于斜线）的都在转
+  if (!onMoving) return 0;
+  return xfTip([x, y, Z_TIP], 'T', st20)[2] - Z_TIP;
+};
+const shMid = SH_HALF[1];
+log(`翻 ${TIP}°：远侧肩（x=−${shMid}, y=${SH_MID}）抬起`, `${r0(liftAt(-shMid, SH_MID))} mm`);
+log(`翻 ${TIP}°：近侧肩（x=+${shMid}）`, `${r0(liftAt(shMid, SH_MID))} mm`);
+log(`翻 ${TIP}°：远侧腰（x=−140, y=700）`, `${r0(liftAt(-140, 700))} mm；近侧腰 ${r0(liftAt(140, 700))}`);
+log(`翻 ${TIP}°：远侧髋（x=−180, y=${HIP}）`, `${r0(liftAt(-180, HIP))} mm；近侧髋 ${r0(liftAt(180, HIP))}`);
+log('→ 肩带转角（过肩剖面里看）', `${(Math.atan(Math.tan(deg(TIP)) * Math.cos(Math.atan(A_HEAD / HIP))) * 180 / Math.PI).toFixed(1)}°`);
+log('→ 腰的转角（两侧抬起差 / 腰宽 280）', `${(Math.atan((liftAt(-140, 700) - liftAt(140, 700)) / 280) * 180 / Math.PI).toFixed(1)}°`);
+log('→ 骨盆转角（两侧抬起差 / 髋宽 360）', `${(Math.atan((liftAt(-180, HIP) - liftAt(180, HIP)) / 360) * 180 / Math.PI).toFixed(1)}°`);
+// 3. 床宽对比
+for (const w of [900, 1200, 1500]) {
+  const h = w / 2;
+  const far = xfTip([-h, 0, 0], 'Pm', st20)[2] - 0; // 远侧床头角，床板面
+  const hipEdge = xfTip([-h, HIP, 0], 'Pm', st20)[2];
+  const ramp = (() => { const a = xfTip([-h, 0, Z_TIP], 'Pm', st20); return a[2] - Z_TIP; })();
+  log(`床宽 ${w}：侧板在床头端宽`, `${h - A_HEAD} mm；远侧床头角床垫顶面抬 ${r0(ramp)} mm；远侧髋线外角错台 ${r0(xfTip([-h, HIP, Z_TIP], 'Pm', st20)[2] - Z_TIP)} mm；人（肩外缘 ${shMid}）到近侧床边 ${h - shMid} mm`);
+  void far; void hipEdge;
+}
+// 4. 退让与缝
+for (const H of [T_MAT, T_MAT + 100]) {
+  for (const b of [10, 30, 45]) {
+    const p = rot([0, HIP, 0], [0, HIP, H], [1, 0, 0], -deg(b));
+    log(`背 ${b}°，转轴高出床板面 ${H}：背板在髋处的边退向床头 / 抬高`, `${r0(HIP - p[1])} / ${r0(p[2])} mm`);
+  }
+}
+for (const H of [T_MAT, T_MAT + 100]) {
+  let worst = Infinity;
+  let at = 0;
+  for (let b = 0; b <= 60; b += 0.5) {
+    const y = rot([0, 0, 0], [0, HIP, H], [1, 0, 0], -deg(b))[1];
+    if (y < worst) { worst = y; at = b; }
+  }
+  log(`转轴高出床板面 ${H}：背板床头端的下角往床头板方向最多越过原位`, `${r0(-worst)} mm（背抬到约 ${at}° 时）`);
+}
+{
+  const p = xfTip([lineX(SH_MID, 1) - 0.01, SH_MID, 0], 'T', st20);
+  const q0 = [lineX(SH_MID, 1), SH_MID, 0];
+  const dx = Math.hypot(p[0] - q0[0], p[1] - q0[1]);
+  log(`翻 ${TIP}°：三角板在斜线处的板边离开侧板（水平）/ 抬高`, `${r0(dx)} / ${r0(p[2])} mm（床垫底面那道缝张开这么多）`);
+  log(`翻 ${TIP}°：连续层底面（顶面下 ${C_LAYER}）在折线处被拉开`, `${r0(C_LAYER * Math.sin(deg(TIP)))} mm`);
+}
+// 5. 推杆
+{
+  const c = [0, HIP / 3, 0];
+  const p = xfTip(c, 'T', st20);
+  log(`推杆在三角板形心（y=${r0(HIP / 3)}）：翻 ${TIP}° 要顶起`, `${r0(p[2])} mm，同时横移 ${r0(Math.abs(p[0]))} mm`);
+}
+// 6. 上身质心
+{
+  const hatR = HAT * BODY_STATURES[1];
+  const y = HIP - hatR;
+  const c = [0, y, Z_TIP + BODY_Z];
+  const b30 = rot(c, [0, HIP, Z_HIP], [1, 0, 0], -deg(30));
+  log(`上身质心（中间人体，髋以上约 ${r0(hatR)}）背抬 30°：往脚那头 / 抬高`, `${r0(b30[1] - y)} / ${r0(b30[2] - c[2])} mm`);
+  const t = xfTip(c, 'T', st20);
+  log(`上身质心 翻 ${TIP}°：往出口那边 / 抬高`, `${r0(t[0] - c[0])} / ${r0(t[2] - c[2])} mm`);
+  log('全身质心（上身约占 0.68 的体重）', `背 30°：往脚 ${r0(0.678 * (b30[1] - y))} mm；翻 ${TIP}°：往出口 ${r0(0.678 * (t[0] - c[0]))} mm`);
+}
+// 7. 让睡眠变浅的三小步
+log('窗口最后 10 分钟：背板三小步', '−9、−6、−3 分钟各抬 3.3°，每步约 1 秒，到点约 10°（Nozoe 2020 的条件是约 10°、约 3 秒，未核原文）');
+log('3.3° 一步，床头端抬起', `${r0(HIP * Math.sin(deg(10 / 3)))} mm，1 秒内`);
+
+console.log('\n项目三 · 背板分块 数表\n');
+for (const [k, v] of rows) console.log(`- ${k}：${v}`);
+
+// ───────────────────────── 画 ─────────────────────────
+const FONT = `font-family="'Noto Sans CJK SC','PingFang SC','Source Han Sans SC','WenQuanYi Zen Hei',sans-serif"`;
+const PAPER = '#fbfaf7';
+const INK = '#222';
+const MUTE = '#8a847a';
+const HAIR = '#cfc8ba';
+const SOFT = '#e4dfd5';
+const BODY = '#d6d0c4';
+const ACC = '#315b72'; // 项目三石板蓝（--slate = oklch(0.45 0.06 235)）
+const ACC_L = '#c9d8e2';
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const f1 = (v) => v.toFixed(1);
+const T = (x, y, s, o = {}) =>
+  `<text x="${f1(x)}" y="${f1(y)}" font-size="${o.size ?? 13}" fill="${o.fill ?? INK}" ${o.anchor ? `text-anchor="${o.anchor}"` : ''} ${o.bold ? 'font-weight="700"' : ''} ${o.halo ? `stroke="${PAPER}" stroke-width="4" stroke-linejoin="round" paint-order="stroke"` : ''} ${FONT}>${esc(s)}</text>`;
+const L = (x1, y1, x2, y2, o = {}) =>
+  `<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke="${o.stroke ?? INK}" stroke-width="${o.w ?? 1}" ${o.dash ? `stroke-dasharray="${o.dash}"` : ''} stroke-linecap="${o.cap ?? 'butt'}"/>`;
+const P = (pts, o = {}) =>
+  `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${f1(p[0])} ${f1(p[1])}`).join('')}${o.close ? 'Z' : ''}" fill="${o.fill ?? 'none'}" stroke="${o.stroke ?? INK}" stroke-width="${o.w ?? 1}" stroke-linejoin="round" stroke-linecap="${o.cap ?? 'round'}" ${o.dash ? `stroke-dasharray="${o.dash}"` : ''}/>`;
+const C = (x, y, r, o = {}) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${o.fill ?? 'none'}" stroke="${o.stroke ?? INK}" stroke-width="${o.w ?? 1}"/>`;
+function dimH(x1, x2, y, label, o = {}) {
+  const c = o.stroke ?? MUTE;
+  return L(x1, y, x2, y, { stroke: c, w: 0.8 }) + L(x1, y - 4, x1, y + 4, { stroke: c, w: 0.8 }) + L(x2, y - 4, x2, y + 4, { stroke: c, w: 0.8 }) +
+    T((x1 + x2) / 2, y + (o.below ? 15 : -6), label, { size: 11, fill: c, anchor: 'middle', halo: true });
+}
+function dimV(x, y1, y2, label, o = {}) {
+  const c = o.stroke ?? MUTE;
+  const side = o.side ?? -1;
+  return L(x, y1, x, y2, { stroke: c, w: 0.8 }) + L(x - 4, y1, x + 4, y1, { stroke: c, w: 0.8 }) + L(x - 4, y2, x + 4, y2, { stroke: c, w: 0.8 }) +
+    `<text transform="translate(${f1(x + side * 6)} ${f1((y1 + y2) / 2)}) rotate(-90)" font-size="11" fill="${c}" text-anchor="middle" ${FONT}>${esc(label)}</text>`;
+}
+const sheet = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${PAPER}"/>${body}</svg>`;
+// 符号：插销插上 = 实心点（锁住），拔出 = 空心点（这条线能转）；推杆 = 圈里一个十字；斜折线 = 颜色
+const pin = (x, y, locked, o = {}) => C(x, y, o.r ?? 4.2, { fill: locked ? (o.color ?? INK) : PAPER, stroke: o.color ?? INK, w: 1.3 });
+const lifterMark = (x, y, r = 6) => C(x, y, r, { stroke: INK, w: 1.1, fill: PAPER }) + L(x - r, y, x + r, y) + L(x, y - r, x, y + r);
+
+// ── 平面：屏幕右 = Y（床头在左），屏幕下 = +X
+function planView(ox, oy, s, o = {}) {
+  const X = (x, y) => [ox + y * s, oy + (x + HALF) * s];
+  const poly = (pts, opt) => P(pts.map(([x, y]) => X(x, y)), { close: true, ...opt });
+  let g = '';
+  const side = o.side ?? 0;
+  // 抬起的那几块涂浅色
+  if (side) {
+    for (const k of ['T', side > 0 ? 'Pm' : 'Pp']) g += poly(PIECES[k], { fill: ACC_L, stroke: 'none' });
+  }
+  if (o.body) g += bodyPlan(X, s);
+  g += poly([[-HALF, 0], [HALF, 0], [HALF, LEN], [-HALF, LEN]], { w: 1.3 });
+  g += P([X(-HALF, HIP), X(HALF, HIP)], { w: 1 });
+  g += P([X(-HALF, KNEE), X(HALF, KNEE)], { w: 1, dash: o.mattress ? '5 4' : null, stroke: o.mattress ? MUTE : INK });
+  for (const sd of [1, -1]) {
+    const piv = side === sd;
+    g += P([X(0, HIP), X(sd * A_HEAD, 0)], { w: piv ? 2.6 : 1.8, stroke: ACC });
+  }
+  if (o.locks) {
+    // 斜线上的插销（中点）、侧板对承托架的插销（侧板外缘中点）、推杆（三角板形心）
+    for (const sd of [1, -1]) {
+      const m = X(sd * A_HEAD / 2, HIP / 2);
+      const pivot = side === sd;
+      g += pin(m[0], m[1], !pivot, { color: pivot ? ACC : INK });
+      const e = X(sd * (HALF - 40), HIP / 2);
+      const stays = side === 0 || side === sd;
+      g += `<rect x="${f1(e[0] - 4)}" y="${f1(e[1] - 4)}" width="8" height="8" fill="${stays ? INK : PAPER}" stroke="${INK}" stroke-width="1.3"/>`;
+    }
+    const c = X(0, HIP / 3);
+    g += lifterMark(c[0], c[1], o.lifterR ?? 6);
+  }
+  return { g, X };
+}
+function bodyPlan(X, s) {
+  // 中间人体的平面轮廓（示意）：头一个椭圆，躯干与两腿一块，两臂贴在身侧
+  const top = pt('top')[1];
+  const ank = pt('ankle')[1];
+  const sole = pt('sole')[1];
+  const half = [
+    [0, 1085], [20, 1150], [30, KNEE], [25, 1600], [22, sole], [88, sole], [72, ank], [82, 1600], [115, KNEE], [150, 1150], [178, 985],
+    [180, 900], [160, 800], [140, 700], [165, 620], [200, 520], [208, 450], [185, 405], [55, 388], [50, 352],
+  ];
+  const full = [...half, ...half.slice(1).reverse().map(([x, yy]) => [-x, yy])];
+  let g = P(full.map(([x, yy]) => X(x, yy)), { close: true, fill: BODY, stroke: 'none' });
+  const hc = X(0, top + 115);
+  g += `<ellipse cx="${f1(hc[0])}" cy="${f1(hc[1])}" rx="${f1(115 * s)}" ry="${f1(80 * s)}" fill="${BODY}"/>`;
+  for (const sd of [1, -1]) g += P([X(sd * 236, 470), X(sd * 250, 760), X(sd * 246, 1010)], { stroke: BODY, w: 70 * s, cap: 'round' });
+  return g;
+}
+
+function sheetPlan() {
+  const s = 0.33;
+  const w = LEN * s;
+  const h = W * s;
+  const ox = 90;
+  const oy1 = 130;
+  const oy2 = oy1 + h + 110;
+  let g = '';
+  g += T(ox, 32, '床板分块', { size: 17, bold: true });
+  g += T(ox + 92, 32, `平面 · 床宽 ${W} · 人 = 中间参照人体（身高 ${BODY_STATURES[1]}），示意`, { size: 12, fill: MUTE });
+  const a = planView(ox, oy1, s, { body: true, locks: true });
+  g += a.g;
+  const X = a.X;
+  // 构件名
+  const lab = (x, y, t) => { const q = X(x, y); g += T(q[0], q[1] + 4, t, { size: 11, fill: MUTE, anchor: 'middle', halo: true }); };
+  lab(-175, 95, '三角板');
+  lab(-470, 470, '侧板');
+  lab(470, 470, '侧板');
+  lab(-450, (HIP + KNEE) / 2, '座板');
+  lab(-450, (KNEE + LEN) / 2, '腿板');
+  // 三个参照人体的肩高在斜线上的位置
+  SH.forEach((y, i) => {
+    const p = X(lineX(y, 1), y);
+    g += L(p[0], p[1] - 7, p[0], p[1] + 7, { stroke: ACC, w: 1.2 });
+    if (i !== 1) return;
+  });
+  // 尺寸
+  g += dimH(X(0, 0)[0], X(0, HIP)[0], oy1 - 14, `${HIP}`);
+  g += dimH(X(0, 0)[0], X(0, KNEE)[0], oy1 - 34, `${KNEE}`);
+  g += dimH(X(0, 0)[0], X(0, LEN)[0], oy1 - 54, `${LEN}`);
+  g += dimV(ox - 22, X(-HALF, 0)[1], X(HALF, 0)[1], `${W}`);
+  g += dimV(ox - 50, X(-A_HEAD, 0)[1], X(A_HEAD, 0)[1], `${2 * A_HEAD}`);
+  g += dimV(ox - 50, X(A_HEAD, 0)[1], X(HALF, 0)[1], `${HALF - A_HEAD}`);
+  // 右侧：三个肩高的放大说明（数字）
+  const k0 = X(lineX(SH[2], 1), SH[2]);
+  const k2 = X(lineX(SH[0], 1), SH[0]);
+  {
+    const q = X(HALF + 75, SH[1]);
+    g += T(q[0] - 20, q[1] + 4, `肩高处离中线 ${SH.map((y) => r0(lineX(y, 1))).join(' / ')}`, { size: 11, fill: ACC, halo: true });
+    g += L(q[0] - 24, q[1] - 2, k0[0] + 2, k0[1] + 8, { stroke: ACC, w: 0.7 });
+  }
+  void k0;
+  // 床垫底面
+  g += T(ox, oy2 - 22, '床垫底面', { size: 17, bold: true });
+  g += T(ox + 92, oy2 - 22, '同一比例 · 上面舒适层整块连续，下面支撑芯沿线切开、不去料', { size: 12, fill: MUTE });
+  const b = planView(ox, oy2, s, { mattress: true });
+  g += b.g;
+  const Y2 = b.X;
+  // 髋横线标成切缝；膝不切
+  g += P([Y2(-HALF, HIP), Y2(HALF, HIP)], { w: 1.8, stroke: INK });
+  // 图例
+  const ly = oy2 + h + 46;
+  let lx = ox;
+  const item = (draw, label, wdt) => { g += draw(lx, ly) + T(lx + 18, ly + 4, label, { size: 12 }); lx += wdt; };
+  item((x, y) => L(x - 6, y, x + 10, y, { stroke: ACC, w: 2.2 }), '斜折线 / 斜向切缝', 150);
+  item((x, y) => L(x - 6, y, x + 10, y, { stroke: INK, w: 1.8 }), '横向折线 / 切缝', 128);
+  item((x, y) => L(x - 6, y, x + 10, y, { stroke: MUTE, w: 1, dash: '5 4' }), '膝：拱起，不切', 128);
+  item((x, y) => pin(x + 2, y, true), '斜线上的插销', 112);
+  item((x, y) => `<rect x="${x - 2}" y="${y - 4}" width="8" height="8" fill="${INK}" stroke="${INK}" stroke-width="1.3"/>`, '侧板对托架的插销', 140);
+  item((x, y) => lifterMark(x + 2, y), '推杆', 70);
+  item((x, y) => L(x + 2, y - 7, x + 2, y + 7, { stroke: ACC, w: 1.2 }), '三个参照人体的肩高', 150);
+  const Wd = ox + w + 60;
+  const Hd = ly + 30;
+  return { W: Math.max(Wd, lx + 20), H: Hd, svg: '' , body: g };
+}
+
+// ── 过肩剖面（垂直于背板，从脚那头看）：屏幕右 = −X（从脚看过去 +X 在左），屏幕上 = Z
+const YS = SH_MID;
+function endSection(ox, oy, s, st, o = {}) {
+  const V = (p) => [ox - p[0] * s, oy - p[2] * s];
+  const n = [0, 1, 0];
+  let g = '';
+  const parts = ['Pm', 'T', 'Pp'];
+  const segs = {};
+  for (const k of parts) {
+    const deck = cut(lift(PIECES[k], 0).map((p) => xfTip(p, k, st)), n, YS);
+    const top = cut(lift(PIECES[k], T_MAT).map((p) => xfTip(p, k, st)), n, YS);
+    const mid = cut(lift(PIECES[k], T_MAT - C_LAYER).map((p) => xfTip(p, k, st)), n, YS);
+    segs[k] = { deck, top, mid, moving: st.tip && moving(k, st.side) };
+  }
+  // 托架
+  g += L(...V([-HALF - 20, 0, -60]), ...V([HALF + 20, 0, -60]), { stroke: MUTE, w: 1 });
+  // 推杆（在剖面后面，三角板形心处）
+  {
+    const c = xfTip([0, HIP / 3, 0], 'T', st);
+    const a = V([0, 0, -60]);
+    const b = V([c[0], 0, c[2] - 6]);
+    g += L(a[0], a[1], b[0], b[1], { stroke: MUTE, w: 3, cap: 'round' }) + C(b[0], b[1], 3.5, { fill: PAPER, stroke: MUTE, w: 1.2 });
+  }
+  // 床垫：支撑芯（每块一段四边形）+ 连续层
+  for (const k of parts) {
+    const { deck, top, mid, moving: mv } = segs[k];
+    if (!deck) continue;
+    const order = (sg) => (sg[0][0] < sg[1][0] ? sg : [sg[1], sg[0]]);
+    const d = order(deck);
+    const m = order(mid);
+    g += P([V(d[0]), V(d[1]), V(m[1]), V(m[0])], { close: true, fill: mv ? ACC_L : SOFT, stroke: INK, w: 0.9 });
+    void top;
+  }
+  // 连续层：按 X 排序把各块的 mid、top 串起来
+  const tops = [];
+  const mids = [];
+  for (const k of ['Pp', 'T', 'Pm']) {
+    const { top, mid } = segs[k];
+    const ord = (sg) => (sg[0][0] > sg[1][0] ? sg : [sg[1], sg[0]]); // X 从大到小 = 屏幕从左到右
+    tops.push(...ord(top));
+    mids.push(...ord(mid));
+  }
+  g += P([...tops.map(V), ...mids.reverse().map(V)], { close: true, fill: PAPER, stroke: INK, w: 0.9 });
+  // 床板（粗线）
+  for (const k of parts) {
+    const { deck, moving: mv } = segs[k];
+    g += P([V(deck[0]), V(deck[1])], { w: 3.2, stroke: mv ? ACC : INK, cap: 'butt' });
+  }
+  // 人（肩的横剖面，示意：跟着三角板转）
+  {
+    const c0 = [0, YS, T_MAT + 100];
+    const c = xfTip(c0, 'T', st);
+    const e = xfTip([1, YS, T_MAT + 100], 'T', st);
+    const ang = Math.atan2(e[2] - c[2], e[0] - c[0]);
+    const cc = V(c);
+    g += `<ellipse cx="${f1(cc[0])}" cy="${f1(cc[1])}" rx="${f1(shMid * s)}" ry="${f1(100 * s)}" transform="rotate(${f1(ang * 180 / Math.PI)} ${f1(cc[0])} ${f1(cc[1])})" fill="${BODY}" stroke="none"/>`;
+  }
+  // 两条斜线与剖面的交点：转轴在床垫顶面
+  for (const sd of [1, -1]) {
+    const x = lineX(YS, sd);
+    const k = sd > 0 ? 'Pp' : 'Pm';
+    const p = xfTip([x, YS, T_MAT], k, st);
+    const pivot = st.tip && st.side === sd;
+    const q = V(p);
+    g += pin(q[0], q[1], !pivot, { color: pivot ? ACC : INK, r: 4 });
+  }
+  // 侧板对托架的插销（画在托架上，不随板动）
+  for (const sd of [1, -1]) {
+    const q = V([sd * (HALF - 40), YS, -60]);
+    const stays = !st.tip || st.side === sd;
+    g += `<rect x="${f1(q[0] - 4)}" y="${f1(q[1] - 13)}" width="8" height="8" fill="${stays ? INK : PAPER}" stroke="${INK}" stroke-width="1.3"/>`;
+  }
+  if (o.exit && st.tip) {
+    const ex = V([st.side * (HALF + 60), 0, 0]);
+    const dir = st.side > 0 ? -1 : 1; // +X 在屏幕左
+    g += P([[ex[0], ex[1] + 18], [ex[0] + dir * 26, ex[1] + 18]], { w: 1.4 }) + P([[ex[0] + dir * 26, ex[1] + 18], [ex[0] + dir * 19, ex[1] + 14], [ex[0] + dir * 19, ex[1] + 22]], { close: true, fill: INK, w: 1 });
+    g += T(ex[0] + dir * 13, ex[1] + 36, '出口', { size: 11, anchor: 'middle' });
+  }
+  return { g, V };
+}
+
+function sheetTip() {
+  const cols = [
+    { st: { tip: 0, side: 0 }, name: '平' },
+    { st: { tip: 20, side: 1 }, name: '向一侧翻 20°' },
+    { st: { tip: 20, side: -1 }, name: '向另一侧翻 20°' },
+  ];
+  const sp = 0.115;
+  const se = 0.27;
+  const cw = 420;
+  const ox0 = 60;
+  let g = '';
+  g += T(ox0, 36, '往哪边翻', { size: 17, bold: true });
+  g += T(ox0 + 76, 36, '上：平面，涂色 = 抬起的几块 · 下：过肩的剖面，垂直于背板、从脚那头看', { size: 12, fill: MUTE });
+  cols.forEach((c, i) => {
+    const ox = ox0 + i * cw;
+    g += T(ox, 74, c.name, { size: 14, bold: true });
+    // 平面（只画背板那一段 + 一截座板）
+    const pv = planView(ox + 40, 112, sp, { side: c.st.side, locks: true, lifterR: 4 });
+    g += pv.g;
+    if (c.st.tip) {
+      // 平面上的出口：+X 在屏幕下方
+      const e = pv.X(c.st.side * (HALF + 30), HIP / 2);
+      const d = c.st.side > 0 ? 1 : -1;
+      g += P([[e[0], e[1] - d * 4], [e[0], e[1] + d * 16]], { w: 1.4 }) + P([[e[0], e[1] + d * 16], [e[0] - 4, e[1] + d * 9], [e[0] + 4, e[1] + d * 9]], { close: true, fill: INK, w: 1 });
+      g += T(e[0] + 10, e[1] + d * 12 + 4, '出口', { size: 11 });
+    }
+    const ex = endSection(ox + 190, 440, se, c.st, { exit: true });
+    g += ex.g;
+    if (c.st.tip) {
+      // 转角数字（剖面里看到的角）
+      const a = (Math.atan(Math.tan(deg(c.st.tip)) * Math.cos(Math.atan(A_HEAD / HIP))) * 180) / Math.PI;
+      const p = ex.V([c.st.side * -560, YS, 600]);
+      g += T(p[0], p[1], `${a.toFixed(0)}°`, { size: 13, fill: ACC, anchor: 'middle' });
+    }
+  });
+  // 图例
+  const ly = 512;
+  let lx = ox0;
+  const item = (draw, label, wdt) => { g += draw(lx, ly) + T(lx + 16, ly + 4, label, { size: 12 }); lx += wdt; };
+  item((x, y) => pin(x + 3, y, true), '插上（锁住）', 104);
+  item((x, y) => pin(x + 3, y, false, { color: ACC }), '拔出（绕这条斜线转，转轴在床垫顶面）', 270);
+  item((x, y) => `<rect x="${x - 1}" y="${y - 4}" width="8" height="8" fill="${INK}" stroke="${INK}" stroke-width="1.3"/><rect x="${x + 11}" y="${y - 4}" width="8" height="8" fill="${PAPER}" stroke="${INK}" stroke-width="1.3"/>`, '', 24);
+  item(() => '', '侧板对托架：插上 / 拔出', 196);
+  item((x, y) => L(x - 4, y, x + 10, y, { stroke: MUTE, w: 3, cap: 'round' }), '推杆（一根，两边共用）', 190);
+  item((x, y) => `<ellipse cx="${x + 4}" cy="${y}" rx="9" ry="5" fill="${BODY}"/>`, '肩（示意，按跟着板转画）', 200);
+  return { W: ox0 + 3 * cw, H: ly + 28, body: g };
+}
+
+// ── 侧面剖面（X=0，从出口那边看）：屏幕右 = Y，屏幕上 = Z
+function sideSection(ox, oy, s, st, o = {}) {
+  const V = (p) => [ox + p[1] * s, oy - p[2] * s];
+  const n = [1, 0, 0];
+  let g = '';
+  // 床头板与床脚（同站上的画法，简化）
+  g += P([V([0, -100, -230]), V([0, -100, BED.headboardTop - 230]), V([0, 0, BED.headboardTop - 230]), V([0, 0, -230])], { w: 0.9, stroke: MUTE, close: true });
+  g += L(...V([0, -160, -230]), ...V([0, LEN + 120, -230]), { stroke: MUTE, w: 0.9 });
+  g += P([V([0, 0, -100]), V([0, LEN, -100]), V([0, LEN, 0]), V([0, 0, 0])], { close: true, stroke: MUTE, w: 0.9 });
+  for (const y0 of [80, LEN - 160]) g += P([V([0, y0, -230]), V([0, y0, -100]), V([0, y0 + 80, -100]), V([0, y0 + 80, -230])], { close: true, stroke: MUTE, w: 0.9 });
+  // 背板各块、座板
+  const draw = (k, poly) => {
+    const deck = cut(lift(poly, 0).map((p) => xf(p, k, st)), n, 0);
+    const top = cut(lift(poly, T_MAT).map((p) => xf(p, k, st)), n, 0);
+    return { deck, top };
+  };
+  const back = draw('T', PIECES.T);
+  const seat = draw('seat', PIECES.seat);
+  // 腿段：膝点（座板的膝那头）到床尾
+  const kneeDeck = xf([0, KNEE, 0], 'seat', st);
+  const kneeTop = xf([0, KNEE, T_MAT], 'seat', st);
+  const foot = [0, LEN, 0];
+  const legDir = norm(sub(foot, kneeDeck));
+  const legN = norm(cross([1, 0, 0], legDir)); // 腿段的法向（朝上）
+  const footTop = add(foot, mul(legN[2] > 0 ? legN : mul(legN, -1), T_MAT));
+  const quad = (d, t, fill) => {
+    const ord = (sg) => (sg[0][1] < sg[1][1] ? sg : [sg[1], sg[0]]);
+    const a = ord(d);
+    const b = ord(t);
+    return P([V(a[0]), V(a[1]), V(b[1]), V(b[0])], { close: true, fill, stroke: INK, w: 0.9 });
+  };
+  const mv = st.tip ? ACC_L : SOFT;
+  g += quad(back.deck, back.top, mv);
+  g += quad(seat.deck, seat.top, SOFT);
+  g += P([V(kneeDeck), V(foot), V(footTop), V(kneeTop)], { close: true, fill: SOFT, stroke: INK, w: 0.9 });
+  // 床板粗线
+  g += P([V(back.deck[0]), V(back.deck[1])], { w: 2.6, stroke: st.tip ? ACC : INK, cap: 'butt' });
+  g += P([V(seat.deck[0]), V(seat.deck[1])], { w: 2.6, cap: 'butt' });
+  g += P([V(kneeDeck), V(foot)], { w: 2.6, cap: 'butt' });
+  // 人（同站上 BedArt 的画法：头一个圆，躯干、腿两条粗线，示意）
+  if (o.body !== false) {
+    const OFF = 85;
+    const at = (y, piece) => xf([0, y, T_MAT + OFF], piece, st);
+    const hip = at(HIP, 'T');
+    const sh = at(SH_MID, 'T');
+    const hd = xf([0, HIP - 705, T_MAT + OFF + 10], 'T', st);
+    const kn = xf([0, KNEE, T_MAT + OFF], 'seat', st);
+    const an = add(footTop, mul(sub(kneeTop, footTop), (LEN - pt('ankle')[1]) / (LEN - KNEE)));
+    const anB = add(an, mul(legN[2] > 0 ? legN : mul(legN, -1), OFF));
+    g += P([V(hip), V(sh)], { stroke: BODY, w: 150 * s, cap: 'round' });
+    g += P([V(hip), V(kn), V(anB)], { stroke: BODY, w: 110 * s, cap: 'round' });
+    g += C(...V(hd), 95 * s, { fill: BODY, stroke: 'none' });
+  }
+  // 髋、膝两处转轴
+  g += C(...V(xf([0, HIP, Z_HIP], 'T', { ...st, back: 0 })), 2.6, { fill: INK, stroke: 'none' });
+  return { g, V };
+}
+
+function sheetGetup() {
+  let g = '';
+  const ox0 = 60;
+  // 上排：到点前十分钟，背板三小步
+  g += T(ox0, 36, '到点前十分钟', { size: 17, bold: true });
+  g += T(ox0 + 128, 36, '让睡眠变浅（假设）：每一步短促，约 1 秒；不来回晃', { size: 12, fill: MUTE });
+  const steps = [
+    { t: -9, back: 10 / 3 },
+    { t: -6, back: 20 / 3 },
+    { t: -3, back: 10 },
+  ];
+  const s1 = 0.1;
+  const axisY = 170;
+  const tx = (m) => ox0 + 60 + (m + 10) * 96;
+  g += L(tx(-10), axisY, tx(0) + 30, axisY, { stroke: MUTE, w: 0.9 });
+  for (let m = -10; m <= 0; m++) g += L(tx(m), axisY, tx(m), axisY + (m % 3 === 0 || m === -10 ? 6 : 3), { stroke: MUTE, w: 0.9 });
+  for (const m of [-10, -9, -6, -3, 0]) g += T(tx(m), axisY + 20, m === 0 ? '到点' : `${m} 分`, { size: 11, fill: MUTE, anchor: 'middle' });
+  for (const sp of steps) {
+    const sv = sideSection(tx(sp.t) + 14, axisY - 30, s1, { back: sp.back, knee: 0, tip: 0, side: 0 });
+    g += sv.g;
+    g += L(tx(sp.t), axisY - 6, tx(sp.t), axisY, { stroke: ACC, w: 1.6 });
+    g += T(tx(sp.t) + 60, axisY - 100, `${sp.back.toFixed(sp.back % 1 ? 1 : 0)}°`, { size: 12, fill: ACC, anchor: 'middle' });
+  }
+  // 下排：起身
+  const oy = 270;
+  g += T(ox0, oy, '起身', { size: 17, bold: true });
+  g += T(ox0 + 48, oy, '人醒后按床边的键才开始 · 上：侧面剖面（沿中线） · 下：过肩剖面（垂直于背板，从脚那头看）', { size: 12, fill: MUTE });
+  const cols = [
+    { st: { back: 10, knee: 0, tip: 0, side: 0 }, name: '0', note: '背 10°（到点时已在）' },
+    { st: { back: 10, knee: 10, tip: 0, side: 0 }, name: '1', note: '腿 10°' },
+    { st: { back: 30, knee: 10, tip: 0, side: 0 }, name: '2', note: '背 30°' },
+    { st: { back: 30, knee: 10, tip: 20, side: 1 }, name: '3', note: '往出口那边翻 20°' },
+  ];
+  const cw = 330;
+  cols.forEach((c, i) => {
+    const ox = ox0 + i * cw;
+    g += T(ox, oy + 40, c.name, { size: 22, bold: true, fill: INK });
+    g += T(ox + 22, oy + 38, c.note, { size: 13 });
+    const sv = sideSection(ox + 30, oy + 200, 0.135, c.st);
+    g += sv.g;
+    const ev = endSection(ox + 150, oy + 410, 0.2, c.st, { exit: true });
+    g += ev.g;
+    if (i < cols.length - 1) g += P([[ox + cw - 22, oy + 130], [ox + cw - 8, oy + 130]], { w: 1.2 }) + P([[ox + cw - 8, oy + 130], [ox + cw - 14, oy + 126], [ox + cw - 14, oy + 134]], { close: true, fill: INK });
+  });
+  g += T(ox0, oy + 480, '之后人自己做：两腿从出口那边放下床，用靠出口那侧的手肘和手把身体撑起来坐到床边。离床后背板慢慢放平。', { size: 12, fill: MUTE });
+  return { W: ox0 + 4 * cw, H: oy + 500, body: g };
+}
+
+const sheets = [['backrest-plan', sheetPlan()], ['backrest-tip', sheetTip()], ['backrest-getup', sheetGetup()]];
+const files = sheets.map(([name, p]) => [name, { W: Math.ceil(p.W), H: Math.ceil(p.H), svg: sheet(Math.ceil(p.W), Math.ceil(p.H), p.body) }]);
+for (const [name, p] of files) writeFileSync(join(OUT, `${name}.svg`), p.svg);
+try {
+  const require = createRequire(import.meta.url);
+  const { chromium } = require('playwright');
+  const b = await chromium.launch();
+  for (const [name, p] of files) {
+    const pg = await b.newPage({ viewport: { width: p.W, height: p.H }, deviceScaleFactor: 2 });
+    await pg.setContent(`<html><body style="margin:0">${p.svg}</body></html>`);
+    await pg.screenshot({ path: join(OUT, `${name}.png`), clip: { x: 0, y: 0, width: p.W, height: p.H } });
+    await pg.close();
+  }
+  await b.close();
+} catch (e) {
+  console.log('（没有 playwright，只出 SVG）', e.message);
+}
+console.log('\n出图 →', OUT);
