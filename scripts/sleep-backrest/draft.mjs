@@ -1,10 +1,11 @@
-// 项目三 · 背板分块与起身动作的方案稿（2026-12-04）。六张图 + 一张数表（打在控制台上）。
+// 项目三 · 背板分块与起身动作的方案稿（2026-12-04）。六张图 + 一张数表（打在控制台上），另加研究报告的五张说明图。
 //   plan   平面：床板怎么分块（中间一块尖朝髋的三角板、两侧各一块）、两条斜折线、插销与推杆；下面同比例是床垫底面的切缝
 //   tip    往哪边翻：三列 = 平 / 往一边翻 / 往另一边翻，上面小平面标出哪几块抬起，下面是垂直于背板、过肩的剖面
 //   getup  从窗口到起身：上排是到点前十分钟背板的三小步（让睡眠变浅，假设），下排是人醒后按键起身的四步（侧面剖面 + 过肩剖面）
 //   shear  髋线上的错台：第一版与「斜线从骨盆外缘出发」对比（平面 + 沿髋线的剖面）
 //   axo    同一个对比的轴测说明图（12-05 作者要的立体图，只给作者看，不上站）
 //   edge   远侧床边的侧立面：硬板为什么不能让错台一点点归零（12-05 作者问座板和腿横向切开行不行）
+// 另有五张 fold-*：reports/刚性折纸与板材变形研究.md 的说明图（折痕交点的规矩 · 厚床垫的折 · 横向分段对斜线 · 多出的 76 mm · 七条路）
 // 只用正投影、平涂、黑白加一种颜色（出图原则，CLAUDE.md，用户 2026-11-26）。颜色 = 项目三的石板蓝，只给斜折线与正在转的那几块。
 // 床与人体的数取 src/lib/site/case-sleep.ts（BED、BODY_POINTS，照 2607《折线位置表》），不另抄。
 // 分块的几何（斜线的端点 340、床宽 1200）、肩宽、转轴高度、角度、上身质心的位置是本稿的设定或估算，见 项目三_背板分块设计.md。
@@ -1008,6 +1009,510 @@ function sheetEdge() {
   return { W: ox0 + 3 * pw, H: oy + 155, body: g };
 }
 
+// ───────────────────────── 研究报告的说明图（12-05 作者：报告读不懂，画成图） ─────────────────────────
+// 文件名 fold-*，对应 reports/刚性折纸与板材变形研究.md。图上只留步名、构件名和数，解释放在报告与对话里。
+const MARK_OK = (x, y) => P([[x - 7, y], [x - 2, y + 6], [x + 8, y - 8]], { w: 2.4, stroke: INK });
+const MARK_NO = (x, y) => L(x - 6, y - 6, x + 6, y + 6, { w: 2.4 }) + L(x - 6, y + 6, x + 6, y - 6, { w: 2.4 });
+/** 折痕的画法：fold 在折（蓝粗）· mtn 往上拱的折（蓝虚）· cut 切开（黑粗）· still 不折（灰细） */
+function crease(a, b, kind, o = {}) {
+  const w = o.w ?? 1;
+  if (kind === 'fold') return P([a, b], { w: 2.6 * w, stroke: ACC });
+  if (kind === 'mtn') return P([a, b], { w: 2.6 * w, stroke: ACC, dash: '7 4', cap: 'butt' });
+  if (kind === 'cut') return P([a, b], { w: 4.2 * w, stroke: INK, cap: 'butt' });
+  if (kind === 'slat') return P([a, b], { w: 1.1 * w, stroke: INK });
+  return P([a, b], { w: 1, stroke: MUTE });
+}
+const legendRow = (x, y, items) => {
+  let g = '';
+  let cx = x;
+  for (const [kind, label] of items) {
+    if (kind === 'fill') g += `<rect x="${f1(cx)}" y="${f1(y - 9)}" width="22" height="12" fill="${ACC_L}"/>`;
+    else if (kind === 'hatch') g += `<rect x="${f1(cx)}" y="${f1(y - 9)}" width="22" height="12" fill="url(#hatch)" stroke="${INK}" stroke-width="0.8"/>`;
+    else g += crease([cx, y - 3], [cx + 22, y - 3], kind);
+    g += T(cx + 28, y + 1, label, { size: 12, fill: MUTE });
+    cx += 40 + label.length * 12.5;
+  }
+  return g;
+};
+const HATCH = `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="${INK}" stroke-width="1"/></pattern></defs>`;
+/** 平面的小图：屏幕右 = Y（床头在左），屏幕下 = +X（出口那边） */
+function miniBed(ox, oy, s) {
+  const X = (x, y) => [ox + y * s, oy + (x + HALF) * s];
+  const g = P([X(-HALF, 0), X(HALF, 0), X(HALF, LEN), X(-HALF, LEN)], { close: true, w: 1.2 }) +
+    crease(X(-HALF, HIP), X(HALF, HIP), 'still') + crease(X(-HALF, KNEE), X(HALF, KNEE), 'still');
+  return { g, X };
+}
+/** 方案 A（斜线从骨盆外缘出发）往 +X 翻：翻起的两块、两条斜线、远侧那段缝 */
+function schemeA(X, o = {}) {
+  const keep = B_HIP;
+  B_HIP = 180;
+  const PC = pieces();
+  let g = '';
+  if (o.shade !== false) for (const k of ['T', 'Pm']) g += P(PC[k].map(([x, y]) => X(x, y)), { close: true, fill: ACC_L, stroke: 'none' });
+  if (o.under) g += o.under;
+  for (const sd of [1, -1]) g += crease(X(-sd * B_HIP, HIP), X(sd * A_HEAD, 0), 'fold', { w: o.w ?? 1 });
+  if (o.slit !== false) g += crease(X(-HALF, HIP), X(-B_HIP, HIP), 'cut', { w: o.w ?? 1 });
+  B_HIP = keep;
+  return g;
+}
+
+// ── 图 1：折痕交点的规矩（Abel 等 2016 · Akitaya 等 2018）
+function sheetVertex() {
+  const r = 46;
+  const DIAG = (Math.atan2(-(A_HEAD + 180), -HIP) * 180) / Math.PI + 360; // 方案 A 的斜线从骨盆外缘往床头：≈ 209°
+  const DIAG2 = 360 - DIAG; // 另一条斜线 ≈ 151°
+  const ray = (cx, cy, a) => {
+    const c = Math.cos(deg(a));
+    const s = -Math.sin(deg(a));
+    const t = r / Math.max(Math.abs(c), Math.abs(s));
+    return [cx + c * t, cy + s * t];
+  };
+  const sector = (cx, cy, a1, a2) => {
+    let b = a2;
+    while (b < a1) b += 360;
+    const pts = [[cx, cy]];
+    for (let a = a1; a <= b + 1e-9; a += 1) pts.push(ray(cx, cy, a));
+    pts.push(ray(cx, cy, b));
+    return P(pts, { close: true, fill: ACC_L, stroke: 'none' });
+  };
+  const cell = (cx, cy, rays, shade, ok, name) => {
+    let g = `<rect x="${f1(cx - r)}" y="${f1(cy - r)}" width="${2 * r}" height="${2 * r}" fill="#ffffff" stroke="${HAIR}"/>`;
+    for (const [a1, a2] of shade) g += sector(cx, cy, a1, a2);
+    for (const [a, kind] of rays) g += crease([cx, cy], ray(cx, cy, a), kind);
+    g += C(cx, cy, 3.4, { fill: INK, stroke: INK });
+    g += (ok ? MARK_OK : MARK_NO)(cx, cy + r + 20);
+    g += T(cx, cy + r + 46, name, { size: 12, anchor: 'middle' });
+    return g;
+  };
+  const ox = 40;
+  const c0 = 330;
+  const dx = 170;
+  let g = HATCH;
+  g += T(ox, 34, '折痕交点的规矩：每块板不弯，只在线上转', { size: 17, bold: true });
+  g += legendRow(ox, 62, [['fill', '转起来的那块'], ['fold', '在折'], ['mtn', '往上拱的折'], ['still', '不折'], ['cut', '切开']]);
+  const rows = [
+    {
+      name: '① 一条直线 + 一条斜线', y: 150,
+      cells: [
+        [[[90, 'fold'], [270, 'fold'], [DIAG, 'still']], [[90, 270]], true, '折直线'],
+        [[[90, 'fold'], [270, 'still'], [DIAG, 'fold']], [[90, DIAG]], false, '只折斜线'],
+        [[[90, 'cut'], [270, 'still'], [DIAG, 'fold']], [[90, DIAG]], true, '切开半条，再折斜线'],
+      ],
+    },
+    {
+      name: '② 两条直线交叉', y: 340,
+      cells: [
+        [[[DIAG, 'fold'], [DIAG - 180, 'fold'], [DIAG2, 'still'], [DIAG2 + 180, 'still']], [[DIAG - 180, DIAG]], true, '折这条'],
+        [[[DIAG2, 'fold'], [DIAG2 + 180, 'fold'], [DIAG, 'still'], [DIAG - 180, 'still']], [[DIAG2, DIAG2 + 180]], true, '或折那条'],
+        [[[DIAG, 'fold'], [DIAG - 180, 'fold'], [DIAG2, 'fold'], [DIAG2 + 180, 'fold']], [[DIAG2, DIAG]], false, '两条一起'],
+      ],
+    },
+    {
+      name: '③ 四条以上，不是十字', y: 530,
+      cells: [
+        [[[90, 'fold'], [270, 'fold'], [DIAG, 'fold'], [58, 'mtn'], [28, 'fold']], [], true, '一起折，有一条往上拱'],
+      ],
+    },
+  ];
+  for (const row of rows) {
+    g += T(ox, row.y + 4, row.name, { size: 14, bold: true });
+    row.cells.forEach((c, i) => { g += cell(c0 + i * dx, row.y, ...c); });
+  }
+  g += T(ox, 554, '示意', { size: 11, fill: MUTE });
+  // 方案 A 里的两个点
+  const keep = B_HIP;
+  B_HIP = 180;
+  const s = 0.27;
+  const py = 700;
+  g += T(ox, py - 26, '方案 A 里的这两种点', { size: 14, bold: true });
+  const pv = planView(c0 - r, py, s, { side: 1, body: true });
+  g += pv.g;
+  for (const sd of [1, -1]) g += crease(pv.X(sd * HALF, HIP), pv.X(sd * B_HIP, HIP), 'cut');
+  const mark = (x, y, label, dxl, dyl) => {
+    const p = pv.X(x, y);
+    return C(p[0], p[1], 11, { stroke: INK, w: 1.3 }) + T(p[0] + dxl, p[1] + dyl, label, { size: 14, bold: true, anchor: 'middle', halo: true });
+  };
+  g += mark(-B_HIP, HIP, '①', 24, -8) + mark(B_HIP, HIP, '①', 24, 18) + mark(0, yCross(), '②', -2, -18);
+  const lab = (x, y, t, o = {}) => { const p = pv.X(x, y); return T(p[0], p[1], t, { size: 11, fill: MUTE, halo: true, ...o }); };
+  g += lab(-HALF - 50, 470, '远侧');
+  g += lab(HALF + 85, 470, '出口');
+  g += lab(-400, HIP + 25, '缝', { fill: INK, size: 12 });
+  g += lab(400, HIP + 25, '缝', { fill: INK, size: 12 });
+  g += lab(-HALF - 50, HIP - 30, '髋');
+  g += lab(-HALF - 50, KNEE - 30, '膝');
+  B_HIP = keep;
+  return { W: c0 - r + LEN * s + 60, H: py + W * s + 50, body: g };
+}
+
+// ── 图 2：厚床垫的折，转轴在床垫顶面（Tachi 2011 门铰）
+function kneeFold() {
+  const st = { knee: 10 };
+  const kd = xf([0, KNEE, 0], 'seat', st);
+  const legA = Math.atan2(0 - kd[2], LEN - kd[1]);
+  return 10 - (legA * 180) / Math.PI;
+}
+function sheetHinge() {
+  const s = 0.34;
+  const Lb = 330;
+  const Tm = T_MAT;
+  const rot2 = ([x, z], t) => [x * Math.cos(t) - z * Math.sin(t), x * Math.sin(t) + z * Math.cos(t)];
+  const left = [[-Lb, 0], [0, 0], [0, -Tm], [-Lb, -Tm]];
+  const right = [[0, 0], [Lb, 0], [Lb, -Tm], [0, -Tm]];
+  const sketch = (ox, oy, rho, mode) => {
+    const V = ([x, z]) => [ox + x * s, oy - z * s];
+    let g = '';
+    let L1 = left;
+    let R1 = right;
+    const tb = Tm * Math.tan(deg(rho) / 2);
+    if (mode === 'groove' || mode === 'grooveFlat') {
+      L1 = [[-Lb, 0], [0, 0], [-tb, -Tm], [-Lb, -Tm]];
+      R1 = [[0, 0], [Lb, 0], [Lb, -Tm], [tb, -Tm]];
+    }
+    const th = mode === 'valley' ? -deg(rho) : mode === 'grooveFlat' ? 0 : deg(rho);
+    const Lr = L1.map((p) => rot2(p, th));
+    g += P(R1.map(V), { close: true, fill: SOFT, stroke: INK, w: 1 });
+    g += P(Lr.map(V), { close: true, fill: ACC_L, stroke: INK, w: 1 });
+    if (mode === 'mtn') {
+      const ov = clipPoly(Lr, right);
+      if (ov.length > 2) g += P(ov.map(V), { close: true, fill: 'url(#hatch)', stroke: INK, w: 1 });
+    }
+    g += C(...V([0, 0]), 4, { fill: ACC, stroke: ACC });
+    // 读数
+    const dim = (a, b, label, off) => {
+      const pa = V(a);
+      const pb = V(b);
+      const y = Math.max(pa[1], pb[1]) + off;
+      return L(pa[0], pa[1], pa[0], y + 4, { stroke: MUTE, w: 0.7 }) + L(pb[0], pb[1], pb[0], y + 4, { stroke: MUTE, w: 0.7 }) + dimH(pa[0], pb[0], y, label, { below: true, stroke: INK });
+    };
+    if (mode === 'valley') g += dim(rot2([0, -Tm], th), [0, -Tm], `${r0(2 * Tm * Math.sin(deg(rho) / 2))}`, 14);
+    if (mode === 'grooveFlat') g += dim([-tb, -Tm], [tb, -Tm], `${r0(2 * tb)}`, 14);
+    return g;
+  };
+  const ox = 40;
+  let g = HATCH;
+  g += T(ox, 34, '厚床垫的折：转轴放在床垫顶面', { size: 17, bold: true });
+  g += T(ox, 60, `侧剖面 · 床垫厚 ${Tm} · 蓝点 = 转轴 · 蓝块 = 转的那块 · 数字 = 床垫底面`, { size: 12, fill: MUTE });
+  const cw = 280;
+  const x0 = ox + Lb * s + 10;
+  // 谷折
+  const y1 = 200;
+  g += T(ox, y1 - 110, '往下凹的折：底面张开', { size: 14, bold: true });
+  [10, 20, 30].forEach((rho, i) => {
+    g += sketch(x0 + i * cw, y1, rho, 'valley');
+    g += T(x0 + i * cw, y1 + 130, `${rho}°`, { size: 13, anchor: 'middle', bold: true });
+  });
+  // 山折（按膝那道的角度）
+  const kf = kneeFold();
+  const y2 = 450;
+  g += T(ox, y2 - 50, '往上拱的折：底面相撞', { size: 14, bold: true });
+  g += sketch(x0, y2, kf, 'mtn');
+  g += T(x0, y2 + 130, `${kf.toFixed(0)}° · 不开槽：撞`, { size: 13, anchor: 'middle', bold: true });
+  g += sketch(x0 + cw, y2, kf, 'grooveFlat');
+  g += T(x0 + cw, y2 + 130, '平放时先开 V 形槽', { size: 13, anchor: 'middle', bold: true });
+  g += sketch(x0 + 2 * cw, y2, kf, 'groove');
+  g += T(x0 + 2 * cw, y2 + 130, `${kf.toFixed(0)}° · 槽合上`, { size: 13, anchor: 'middle', bold: true });
+  // 这张床上哪道是哪种
+  const keep = B_HIP;
+  B_HIP = 180;
+  const sp = 0.2;
+  const py = 680;
+  g += T(ox, py - 40, '这张床上（方案 A）', { size: 14, bold: true });
+  const { g: bg, X } = miniBed(x0 - 40, py, sp);
+  g += bg;
+  for (const sd of [1, -1]) g += crease(X(-sd * B_HIP, HIP), X(sd * A_HEAD, 0), 'fold');
+  g += crease(X(-HALF, HIP), X(HALF, HIP), 'fold');
+  g += crease(X(-HALF, KNEE), X(HALF, KNEE), 'mtn');
+  for (const [t, x, y] of [['髋', -HALF - 30, HIP], ['膝', -HALF - 30, KNEE], ['斜线', 170, 300]]) { const p = X(x, y); g += T(p[0], p[1], t, { size: 12, fill: MUTE, anchor: 'middle', halo: true }); }
+  const tx = x0 - 40 + LEN * sp + 40;
+  const rowsT = [
+    ['髋', 'fold', '30°', r0(2 * Tm * Math.sin(deg(15))), '张开'],
+    ['斜线', 'fold', '20°', r0(2 * Tm * Math.sin(deg(10))), '张开'],
+    ['膝', 'mtn', `${kf.toFixed(0)}°`, r0(2 * Tm * Math.tan(deg(kf) / 2)), '要让出'],
+  ];
+  rowsT.forEach(([n, kind, a, v, verb], i) => {
+    const y = py + 30 + i * 34;
+    g += crease([tx, y - 4], [tx + 30, y - 4], kind);
+    g += T(tx + 42, y, `${n} ${a}`, { size: 13, bold: true });
+    g += T(tx + 120, y, `底面${verb} ${v}`, { size: 13 });
+  });
+  B_HIP = keep;
+  return { W: x0 + 2 * cw + Lb * s + 40, H: py + W * sp + 40, body: g };
+}
+
+// ── 图 3：横向分段（Hill-Rom US 11,090,208 B2）和方案 A 的斜线
+function sheetHillRom() {
+  const keep = B_HIP;
+  B_HIP = 180;
+  const st = { tip: 20, side: 1 };
+  const sp = 0.22;
+  const cw = 560;
+  const ox0 = 40;
+  const SEG = [{ y0: 0, y1: 300, a: 20, n: '头' }, { y0: 300, y1: 950, a: 15, n: '躯干' }, { y0: 950, y1: LEN, a: 10, n: '腿' }];
+  const segAt = (y) => SEG.find((q) => y >= q.y0 && y < q.y1) ?? SEG[2];
+  let g = '';
+  g += T(ox0, 34, '横向分段（Hill-Rom 专利）和斜线（方案 A）', { size: 17, bold: true });
+  g += legendRow(ox0, 62, [['fill', '侧倾的板'], ['fold', '铰（不错开）'], ['cut', '错台'], ['slat', '板条缝']]);
+  g += T(ox0 + 560, 63, '床头在左 · 远侧在上 · 床外的数 = 远侧床边的错台（mm）· Hill-Rom 的转轴取床的中线，示意', { size: 12, fill: MUTE });
+  const cols = ['Hill-Rom：头 · 躯干 · 腿各倾一个角，往脚递减', '方案 A：骨盆不动，上身沿斜线翻'];
+  const ys = [{ y: SH_MID, n: '肩', h: 210 }, { y: 700, n: '腰', h: 140 }, { y: HIP - 5, n: '骨盆', h: 180 }, { y: 1150, n: '大腿', h: 160 }];
+  cols.forEach((name, i) => {
+    const ox = ox0 + i * cw;
+    const oy = 150;
+    g += T(ox, 106, name, { size: 14, bold: true });
+    const { g: bg, X } = miniBed(ox, oy, sp);
+    if (i === 0) {
+      for (const q of SEG) g += P([X(-HALF, q.y0), X(HALF, q.y0), X(HALF, q.y1), X(-HALF, q.y1)], { close: true, fill: ACC_L, stroke: 'none' });
+      g += bodyPlan(X, sp);
+      g += bg;
+      for (let y = 152; y < 950; y += 152) if (Math.abs(y - 300) > 40 && Math.abs(y - 950) > 60) g += crease(X(-HALF, y), X(HALF, y), 'slat');
+      for (const y of [300, 950]) g += crease(X(-HALF, y), X(HALF, y), 'cut');
+      for (const q of SEG) { const p = X(HALF + 70, (q.y0 + q.y1) / 2); g += T(p[0], p[1], `${q.n} ${q.a}°`, { size: 12, anchor: 'middle' }); }
+      for (let k = 0; k < 2; k++) {
+        const y = SEG[k].y1;
+        const d = HALF * (Math.sin(deg(SEG[k].a)) - Math.sin(deg(SEG[k + 1].a)));
+        const p = X(-HALF - 40, y);
+        g += T(p[0], p[1], `${r0(d)}`, { size: 13, bold: true, anchor: 'middle' });
+      }
+    } else {
+      const PC = pieces();
+      for (const k of ['T', 'Pm']) g += P(PC[k].map(([x, y]) => X(x, y)), { close: true, fill: ACC_L, stroke: 'none' });
+      g += bodyPlan(X, sp);
+      g += bg;
+      g += schemeA(X, { shade: false });
+      const p = X(-HALF - 40, HIP);
+      g += T(p[0] - 30, p[1] + 4, `${r0(hipStep(-HALF, st))}`, { size: 13, bold: true, anchor: 'middle' });
+      const q = X(HALF + 70, 300);
+      g += T(q[0], q[1], '翻 20°', { size: 12, anchor: 'middle' });
+    }
+    // 横剖面（从脚那头看：+X 在屏幕左），每个位置一小格
+    const se = 0.09;
+    const sy = oy + W * sp + 130;
+    ys.forEach((c, j) => {
+      const cx = ox + 60 + j * 130;
+      const V = (x, z) => [cx - x * se, sy - z * se];
+      const prof = [];
+      let ang;
+      if (i === 0) {
+        ang = segAt(c.y).a;
+        for (let x = -HALF; x <= HALF; x += 20) prof.push(V(x * Math.cos(deg(ang)), -x * Math.sin(deg(ang))));
+      } else {
+        ang = Math.abs(rollOf(c.h, c.y, st));
+        for (let x = -HALF; x <= HALF; x += 10) {
+          if (x < lineX(c.y, 1) && c.y < HIP) { const q = xfTip([x, c.y, T_MAT], 'T', st); prof.push(V(q[0], q[2] - T_MAT)); } else prof.push(V(x, 0));
+        }
+      }
+      g += L(...V(-HALF - 40, 0), ...V(HALF + 40, 0), { stroke: HAIR, w: 0.8 });
+      // 身体横剖面（跟着板转的估算）
+      const bc = V(0, 90);
+      g += `<ellipse cx="${f1(bc[0])}" cy="${f1(bc[1])}" rx="${f1(c.h * se)}" ry="${f1(90 * se)}" transform="rotate(${f1(-ang)} ${f1(V(0, 0)[0])} ${f1(V(0, 0)[1])})" fill="${BODY}"/>`;
+      g += P(prof, { w: 2.2, stroke: ACC });
+      g += T(cx, sy + 30, `${c.n} ${ang.toFixed(0)}°`, { size: 12, anchor: 'middle', bold: true });
+    });
+    g += T(ox, sy - 62, '从脚那头看', { size: 11, fill: MUTE });
+  });
+  B_HIP = keep;
+  return { W: ox0 + 2 * cw, H: 150 + W * sp + 130 + 60, body: g };
+}
+
+// ── 图 4：实际起身后，远侧床边多出来的 76 mm 往哪去
+function sheetSurplus() {
+  const keep = B_HIP;
+  B_HIP = 180;
+  const st = { back: 30, knee: 10, tip: 20, side: 1 };
+  const X0 = -HALF;
+  const n0 = xf([0, 0, 0], 'seat', st);
+  const tv = sub(xf([0, 1, 0], 'seat', st), n0);
+  const uv = sub(xf([0, 0, 1], 'seat', st), n0);
+  const s0 = xf([X0, HIP, T_MAT], 'seat', st);
+  const toSeat = (p) => [dot(sub(p, s0), tv), dot(sub(p, s0), uv)]; // 座板坐标：沿座板往脚 / 垂直座板往上，原点 = 座板这边的髋角
+  const a0 = xf([X0, HIP, T_MAT], 'Pm', st);
+  const k0 = xf([X0, KNEE, T_MAT], 'seat', st);
+  const A = toSeat(a0);
+  const K = toSeat(k0);
+  const L0 = KNEE - HIP;
+  const d3 = Math.hypot(...sub(a0, k0));
+  const ox = 60;
+  const ox2 = 700;
+  let g = HATCH;
+  g += T(ox, 34, `实际起身后，远侧床边多出 ${r0(L0 - d3)}`, { size: 17, bold: true });
+  g += T(ox, 60, '远侧床边的侧立面，按座板摆平画 · 背 30°、腿 10° 以后再翻 20° · 方案 A · mm', { size: 12, fill: MUTE });
+  // 左上：怎么多出来的
+  {
+    const s = 0.55;
+    const oy = 330;
+    const V = ([u, v]) => [ox + 150 + u * s, oy - v * s];
+    g += P([V([-60, 0]), V([L0 + 60, 0]), V([L0 + 60, -110]), V([-60, -110])], { close: true, fill: SOFT, stroke: 'none' });
+    g += P([V([-60, 0]), V([L0 + 60, 0])], { w: 1.4 });
+    const blk = [a0, xf([X0, HIP - 260, T_MAT], 'Pm', st), xf([X0, HIP - 260, T_MAT - 110], 'Pm', st), xf([X0, HIP, T_MAT - 110], 'Pm', st)].map(toSeat);
+    g += P(blk.map(V), { close: true, fill: ACC_L, stroke: INK, w: 1 });
+    g += P([V(blk[0]), V(blk[1])], { w: 2.4, stroke: ACC });
+    g += P([V(A), V(K)], { w: 1.2, dash: '5 4' });
+    const pa = V(A);
+    const pf = V([A[0], 0]);
+    g += L(pa[0], pa[1], pf[0], pf[1], { stroke: MUTE, w: 0.8, dash: '2 3' });
+    g += T(pa[0] + 6, (pa[1] + pf[1]) / 2 + 12, `${r0(A[1])}`, { size: 12, fill: INK, halo: true });
+    g += dimH(V([0, 0])[0], pf[0], pf[1] + 20, `${r0(A[0])}`, { below: true, stroke: INK });
+    g += C(...V([0, 0]), 3.6, { fill: INK, stroke: INK }) + C(...V(K), 3.6, { fill: INK, stroke: INK }) + C(...pa, 3.6, { fill: ACC, stroke: ACC });
+    g += T(V([0, 0])[0] - 10, V([0, 0])[1] + 4, '髋角（座板）', { size: 11, fill: MUTE, anchor: 'end', halo: true });
+    g += T(pa[0] + 10, pa[1] - 8, '髋角（背板）', { size: 11, fill: MUTE, halo: true });
+    g += T(V(K)[0] + 8, V(K)[1] - 8, '膝角', { size: 11, fill: MUTE, halo: true });
+    g += dimH(V([0, 0])[0], V(K)[0], V([0, 0])[1] + 75, `床边原长 ${L0}`, { below: true });
+    const m = V([(A[0] + K[0]) / 2, (A[1] + K[1]) / 2]);
+    g += T(m[0], m[1] - 10, `现在只隔 ${r0(d3)}`, { size: 14, bold: true, anchor: 'middle', halo: true });
+  }
+  // 三个去处
+  const bs = 0.6;
+  const chord = d3;
+  const arcHalf = (c, Lc) => { let lo = 1e-4; let hi = Math.PI * 0.999; for (let it = 0; it < 80; it++) { const mid = (lo + hi) / 2; if (2 * mid * (c / (2 * Math.sin(mid))) > Lc) hi = mid; else lo = mid; } return (lo + hi) / 2; };
+  const hf = arcHalf(chord, L0);
+  const R = chord / (2 * Math.sin(hf));
+  const sag = R * (1 - Math.cos(hf));
+  const arcPt = (k, n, off = 0) => { const t = Math.PI / 2 + hf - (2 * hf * k) / n; return [chord / 2 + (R + off) * Math.cos(t), sag - R + (R + off) * Math.sin(t)]; };
+  const ends = (W2) => C(...W2([0, 0]), 3.2, { fill: ACC, stroke: ACC }) + C(...W2([chord, 0]), 3.2, { fill: INK, stroke: INK });
+  // ① 床板拱起来
+  {
+    const by = 270;
+    const W2 = ([u, v]) => [ox2 + 20 + u * bs, by - v * bs];
+    g += T(ox2, 110, '① 床板拱起来', { size: 14, bold: true });
+    g += P([W2([0, 0]), W2([chord, 0])], { w: 1, dash: '5 4' });
+    const pts = [];
+    for (let k = 0; k <= 40; k++) pts.push(W2(arcPt(k, 40)));
+    g += P(pts, { w: 2.4, stroke: INK });
+    const sag2 = (L0 / 2) * Math.sin(Math.acos(chord / L0));
+    g += P([[0, 0], [chord / 2, sag2], [chord, 0]].map(W2), { w: 1.2, stroke: MUTE, dash: '3 3' });
+    const mid = W2([chord / 2, 0]);
+    const top = W2([chord / 2, sag]);
+    g += L(mid[0], mid[1], top[0], top[1], { stroke: INK, w: 0.8 });
+    g += T(top[0] - 8, (mid[1] + top[1]) / 2 + 4, `弧 ${r0(sag)}`, { size: 12, anchor: 'end', halo: true });
+    const pk = W2([chord / 2, sag2]);
+    g += T(pk[0] + 10, pk[1] + 2, `一个尖 ${r0(sag2)}`, { size: 12, fill: MUTE, halo: true });
+    g += ends(W2);
+    const nZ = 8;
+    const sZ = (L0 / nZ) * Math.sin(Math.acos(chord / L0));
+    const zy = by + 70;
+    const Wz = ([u, v]) => [ox2 + 20 + u * bs, zy - v * bs];
+    const zz = [];
+    for (let k = 0; k <= nZ; k++) zz.push([(chord * k) / nZ, k % 2 ? sZ : 0]);
+    g += P([Wz([0, 0]), Wz([chord, 0])], { w: 1, dash: '5 4' });
+    g += P(zz.map(Wz), { w: 2, stroke: INK });
+    g += ends(Wz);
+    g += T(Wz([chord, 0])[0] + 12, zy - 4, `四个尖 ${r0(sZ)}`, { size: 12 });
+    g += T(ox2 + 20, zy + 28, `每道折都是 ${r0((2 * Math.acos(chord / L0) * 180) / Math.PI)}°，不管几个尖`, { size: 12 });
+  }
+  // ② 床边切成横条（平面）
+  {
+    const by = 560;
+    g += T(ox, 455, '② 床边切成横条（平面）', { size: 14, bold: true });
+    const ps = 0.3;
+    const strip = (x0, label, shift) => {
+      const Xp = (x, y) => [x0 + (y - HIP) * ps, by - 70 + (x + HALF) * ps];
+      let h = P([Xp(-HALF, HIP + shift), Xp(-HALF, KNEE), Xp(-B_HIP, KNEE), Xp(-B_HIP, HIP)], { close: true, fill: '#ffffff', stroke: INK, w: 1 });
+      const n = 6;
+      for (let k = 1; k < n; k++) {
+        const y = HIP + (k * L0) / n;
+        h += crease(Xp(-HALF, y + shift * (1 - k / n)), Xp(-B_HIP, y), 'slat');
+      }
+      h += crease(Xp(-B_HIP, HIP), Xp(-B_HIP, KNEE), 'fold');
+      h += dimH(Xp(-HALF, HIP + shift)[0], Xp(-HALF, KNEE)[0], Xp(-HALF, HIP)[1] - 10, `${r0(L0 - shift)}`);
+      const b = Xp(-B_HIP, HIP);
+      h += T(b[0], b[1] + 18, '髋', { size: 11, fill: MUTE, anchor: 'middle' }) + T(Xp(-B_HIP, KNEE)[0], b[1] + 18, '膝', { size: 11, fill: MUTE, anchor: 'middle' });
+      h += T(x0, b[1] + 42, label, { size: 12 });
+      return h;
+    };
+    g += strip(ox + 20, '放平', 0);
+    g += strip(ox + 230, `远端往脚挪 ${r0(A[0])}，往膝减到 0`, A[0]);
+    g += T(ox + 20, by + 120, '上边 = 远侧床边 · 示意', { size: 11, fill: MUTE });
+  }
+  // ③ 床垫上面那层
+  {
+    const by = 610;
+    const W2 = ([u, v]) => [ox2 + 20 + u * bs, by - v * bs];
+    g += T(ox2, 455, '③ 床板拉直了，床垫上面那层', { size: 14, bold: true });
+    g += P([W2([0, 0]), W2([chord, 0]), W2([chord, -70]), W2([0, -70])], { close: true, fill: SOFT, stroke: 'none' });
+    const lo = [];
+    const hi = [];
+    for (let k = 0; k <= 40; k++) { const q = arcPt(k, 40); lo.push(W2(q)); hi.push(W2([q[0], q[1] + C_LAYER])); }
+    g += P([...lo, ...hi.reverse()], { close: true, fill: '#ffffff', stroke: INK, w: 1 });
+    g += P([W2([0, 0]), W2([chord, 0])], { w: 2.4, stroke: INK });
+    g += ends(W2);
+    const t = W2([chord / 2, sag + C_LAYER]);
+    g += T(t[0], t[1] - 10, `这层 ${L0} 长，也只隔 ${r0(chord)}`, { size: 12, anchor: 'middle', halo: true });
+    g += T(W2([chord, 0])[0] + 12, W2([0, sag / 2])[1], `鼓起或压缩 ${r0(L0 - chord)}`, { size: 12 });
+  }
+  B_HIP = keep;
+  return { W: ox2 + 520, H: 720, body: g };
+}
+
+// ── 图 5：七条路
+function sheetOptions() {
+  const keep = B_HIP;
+  B_HIP = 180;
+  const s = 0.11;
+  const cwid = 270;
+  const ox0 = 40;
+  let g = HATCH;
+  g += T(ox0, 34, '可以选的七条路', { size: 17, bold: true });
+  g += legendRow(ox0, 62, [['fill', '翻起的板'], ['fold', '铰'], ['mtn', '往上拱的折'], ['cut', '错台'], ['slat', '板条缝'], ['hatch', '床垫接住']]);
+  const yDiag = (x) => HIP + ((-B_HIP - x) * HIP) / (A_HEAD + B_HIP); // 远侧斜线延长线上：给 x 求 y（x ≤ −180）
+  const opts = [
+    ['1', '方案 A，错台交给床垫', '缝在骨盆外 · 床垫多 76', (X) => {
+      const hz = P([X(-HALF, HIP - 150), X(-B_HIP, HIP - 150), X(-B_HIP, HIP + 150), X(-HALF, HIP + 150)], { close: true, fill: 'url(#hatch)', stroke: 'none' });
+      return schemeA(X, { under: hz });
+    }],
+    ['2a', '全宽横向分段（Hill-Rom）', '每道缝都横过身体 · 骨盆也倾', (X) => {
+      let h = '';
+      for (const [y0, y1] of [[0, 300], [300, 950], [950, LEN]]) h += P([X(-HALF, y0), X(HALF, y0), X(HALF, y1), X(-HALF, y1)], { close: true, fill: ACC_L, stroke: 'none' });
+      for (const y of [300, 950]) h += crease(X(-HALF, y), X(HALF, y), 'cut');
+      return h;
+    }],
+    ['2b', '只把远侧一条切成横条', '错台在身体外 · 板条远端挪 89', (X) => {
+      let h = P([X(-HALF, HIP), X(-B_HIP, HIP), X(-B_HIP, 1435), X(-HALF, 1435)], { close: true, fill: ACC_L, stroke: 'none' });
+      h += schemeA(X, { slit: false });
+      for (let y = HIP; y <= 1435; y += 100) h += crease(X(-HALF, y), X(-B_HIP, y), 'slat');
+      h += crease(X(-B_HIP, HIP), X(-B_HIP, 1435), 'fold');
+      return h;
+    }],
+    ['3', '骨盆外缘多放几道折痕', '没有缝 · 多一道往上拱的折', (X) => {
+      let h = schemeA(X, { slit: false });
+      h += crease(X(-B_HIP, HIP), X(-HALF, HIP), 'fold');
+      h += crease(X(-B_HIP, HIP), X(-HALF, 1180), 'mtn');
+      h += crease(X(-B_HIP, HIP), X(-HALF, 1500), 'fold');
+      return h;
+    }],
+    ['4', '远侧一整块弹性板扭', '没有缝 · 远侧边要缩约 19%', (X) => {
+      let h = P([X(-HALF, HIP), X(-B_HIP, HIP), X(-B_HIP, 1435), X(-HALF, 1435)], { close: true, fill: ACC_L, stroke: ACC, w: 1, dash: '3 3' });
+      h += schemeA(X, { slit: false });
+      return h;
+    }],
+    ['5', '床板不翻，床垫里的气囊侧倾', '没有板缝 · 板上看不出翻', (X) => {
+      let h = '';
+      const zones = [[0, 520, 1], [520, 935, 0.75], [935, 1334, 0.45], [1334, LEN, 0.2]];
+      for (const [y0, y1, o] of zones) h += `<path d="M${X(-HALF, y0).map(f1).join(' ')}L${X(HALF, y0).map(f1).join(' ')}L${X(HALF, y1).map(f1).join(' ')}L${X(-HALF, y1).map(f1).join(' ')}Z" fill="${ACC_L}" opacity="${o}"/>`;
+      return h;
+    }],
+    ['6', '背还平着就先翻', '斜线可通到床边 · 起身顺序要改', (X) => {
+      const ye = yDiag(-HALF);
+      let h = P([X(-B_HIP, HIP), X(-HALF, ye), X(-HALF, HIP)], { close: true, fill: ACC_L, stroke: 'none' });
+      h += schemeA(X, { slit: false });
+      h += crease(X(-B_HIP, HIP), X(-HALF, ye), 'fold');
+      return h;
+    }],
+  ];
+  opts.forEach(([no, name, note, fn], i) => {
+    const col = i % 4;
+    const row = Math.floor(i / 4);
+    const ox = ox0 + col * cwid;
+    const oy = 110 + row * 215;
+    const { g: bg, X } = miniBed(ox, oy, s);
+    g += fn(X) + bg;
+    g += T(ox, oy + W * s + 32, `${no}  ${name}`, { size: 13, bold: true });
+    g += T(ox, oy + W * s + 52, note, { size: 12, fill: MUTE });
+  });
+  g += T(ox0 + 3 * cwid, 110 + 215 + 20, '床头在左 · 出口在下 · 往出口翻 20°', { size: 12, fill: MUTE });
+  B_HIP = keep;
+  return { W: ox0 + 4 * cwid, H: 110 + 215 + W * s + 80, body: g };
+}
+
 // 两种画法的数
 for (const b of [0, 180]) {
   const keep = B_HIP;
@@ -1022,7 +1527,8 @@ for (const b of [0, 180]) {
   B_HIP = keep;
 }
 
-const sheets = [['backrest-plan', sheetPlan()], ['backrest-tip', sheetTip()], ['backrest-getup', sheetGetup()], ['backrest-shear', sheetShear()], ['backrest-axo', sheetAxo()], ['backrest-edge', sheetEdge()]];
+const sheets = [['backrest-plan', sheetPlan()], ['backrest-tip', sheetTip()], ['backrest-getup', sheetGetup()], ['backrest-shear', sheetShear()], ['backrest-axo', sheetAxo()], ['backrest-edge', sheetEdge()],
+  ['fold-vertex', sheetVertex()], ['fold-hinge', sheetHinge()], ['fold-hillrom', sheetHillRom()], ['fold-surplus', sheetSurplus()], ['fold-options', sheetOptions()]];
 const files = sheets.map(([name, p]) => [name, { W: Math.ceil(p.W), H: Math.ceil(p.H), svg: sheet(Math.ceil(p.W), Math.ceil(p.H), p.body) }]);
 for (const [name, p] of files) writeFileSync(join(OUT, `${name}.svg`), p.svg);
 try {
