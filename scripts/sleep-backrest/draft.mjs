@@ -1,9 +1,10 @@
-// 项目三 · 背板分块与起身动作的方案稿（2026-12-04）。五张图 + 一张数表（打在控制台上）。
+// 项目三 · 背板分块与起身动作的方案稿（2026-12-04）。六张图 + 一张数表（打在控制台上）。
 //   plan   平面：床板怎么分块（中间一块尖朝髋的三角板、两侧各一块）、两条斜折线、插销与推杆；下面同比例是床垫底面的切缝
 //   tip    往哪边翻：三列 = 平 / 往一边翻 / 往另一边翻，上面小平面标出哪几块抬起，下面是垂直于背板、过肩的剖面
 //   getup  从窗口到起身：上排是到点前十分钟背板的三小步（让睡眠变浅，假设），下排是人醒后按键起身的四步（侧面剖面 + 过肩剖面）
 //   shear  髋线上的错台：第一版与「斜线从骨盆外缘出发」对比（平面 + 沿髋线的剖面）
 //   axo    同一个对比的轴测说明图（12-05 作者要的立体图，只给作者看，不上站）
+//   edge   远侧床边的侧立面：硬板为什么不能让错台一点点归零（12-05 作者问座板和腿横向切开行不行）
 // 只用正投影、平涂、黑白加一种颜色（出图原则，CLAUDE.md，用户 2026-11-26）。颜色 = 项目三的石板蓝，只给斜折线与正在转的那几块。
 // 床与人体的数取 src/lib/site/case-sleep.ts（BED、BODY_POINTS，照 2607《折线位置表》），不另抄。
 // 分块的几何（斜线的端点 340、床宽 1200）、肩宽、转轴高度、角度、上身质心的位置是本稿的设定或估算，见 项目三_背板分块设计.md。
@@ -891,6 +892,122 @@ function sheetAxo() {
   return { W: ox0 + 2 * cw, H: y2 + h2 + 40, body: g };
 }
 
+// ── 远侧床边的长度：硬板为什么不能让错台一点点归零（12-05 作者问：座板和腿横向切开，能不能把抬起传下去、慢慢归零）
+//   侧立面，沿 X 看（不计横向那十几毫米），方案 = 斜线从骨盆外缘出发
+function sheetEdge() {
+  const keep = B_HIP;
+  B_HIP = 180;
+  const s = 0.42;
+  const Y0 = 380;
+  const Y1 = 1700;
+  const pw = (Y1 - Y0) * s + 40;
+  const ox0 = 50;
+  const oy = 420;
+  const states = [
+    { st: { back: 0, knee: 0, tip: 0, side: 1 }, name: '放平' },
+    { st: { back: 0, knee: 0, tip: 20, side: 1 }, name: '背放平时翻 20°（前一张轴测图就是这个）' },
+    { st: { back: 30, knee: 10, tip: 20, side: 1 }, name: '实际起身：背 30°、腿 10° 以后再翻 20°' },
+  ];
+  const X = -HALF;
+  let g = '';
+  g += T(ox0, 34, '远侧床边：硬板为什么不能让错台一点点归零', { size: 17, bold: true });
+  g += T(ox0, 58, '从远侧看床边（侧立面）· 蓝 = 跟着翻的背板外沿 · 黑 = 错台 · 虚线 = 髋角到膝角的直线 · 方案 = 斜线从骨盆外缘出发', { size: 12, fill: MUTE });
+  states.forEach((c, i) => {
+    const st = c.st;
+    const ox = ox0 + i * pw;
+    const V = (p) => [ox + (p[1] - Y0) * s, oy - p[2] * s];
+    g += T(ox, 100, `${['①', '②', '③'][i]} ${c.name}`, { size: 13, bold: true });
+    // 地与床架（示意）
+    g += L(...V([X, Y0, -230]), ...V([X, Y1, -230]), { stroke: MUTE, w: 0.9 });
+    g += P([V([X, Y0, -100]), V([X, Y1, -100]), V([X, Y1, 0]), V([X, Y0, 0])], { close: true, stroke: MUTE, w: 0.9 });
+    // 背板外沿（跟着翻）、座板外沿、腿段外沿：床垫顶面那条线
+    const backTop = [];
+    for (let y = Y0; y <= HIP; y += 5) backTop.push(xf([X, y, T_MAT], 'Pm', st));
+    const backBot = [];
+    for (let y = Y0; y <= HIP; y += 5) backBot.push(xf([X, y, 0], 'Pm', st));
+    const seatTop = [HIP, KNEE].map((y) => xf([X, y, T_MAT], 'seat', st));
+    const seatBot = [HIP, KNEE].map((y) => xf([X, y, 0], 'seat', st));
+    const kd = xf([X, KNEE, 0], 'seat', st);
+    const foot = [X, Y1, 0];
+    const legDir = norm(sub(foot, kd));
+    let legN = norm(cross([1, 0, 0], legDir));
+    if (legN[2] < 0) legN = mul(legN, -1);
+    const legTop = [add(kd, mul(legN, T_MAT)), add(foot, mul(legN, T_MAT))];
+    g += P([...seatBot, ...seatTop.slice().reverse()].map(V), { close: true, fill: '#ffffff', stroke: INK, w: 1 });
+    g += P([kd, foot, legTop[1], legTop[0]].map(V), { close: true, fill: '#ffffff', stroke: INK, w: 1 });
+    g += P([...backBot, ...backTop.slice().reverse()].map(V), { close: true, fill: st.tip ? ACC_L : '#ffffff', stroke: INK, w: 1 });
+    g += P(backTop.map(V), { stroke: st.tip ? ACC : INK, w: 2.4 });
+    const a0 = xf([X, HIP, T_MAT], 'Pm', st); // 髋角（背板这边）
+    const s0 = xf([X, HIP, T_MAT], 'seat', st); // 髋角（座板这边）
+    const k0 = xf([X, KNEE, T_MAT], 'seat', st); // 膝角
+    const L0 = KNEE - HIP;
+    if (st.tip) {
+      g += P([V(s0), V(a0)], { stroke: INK, w: 4, cap: 'butt' });
+      const d = Math.hypot(...sub(k0, a0));
+      g += P([V(a0), V(k0)], { stroke: INK, w: 1, dash: '5 4' });
+      const m = V(mul(add(a0, k0), 0.5));
+      void m;
+      const rx = ox + pw - 40;
+      if (d > L0) {
+        g += T(rx, 150, `髋角 → 膝角 直线 ${r0(d)}`, { size: 13, bold: true, anchor: 'end' });
+        g += T(rx, 170, `床边只有 ${L0}，差 ${(d - L0).toFixed(1)}：硬板够不着`, { size: 12, anchor: 'end' });
+      } else {
+        // 长 L0、端点 a0 → k0 的圆弧，往上拱（在 YZ 平面里画）
+        const A2 = [a0[1], a0[2]];
+        const K2 = [k0[1], k0[2]];
+        const ch = Math.hypot(K2[0] - A2[0], K2[1] - A2[1]);
+        // 圆弧：弦长 ch、弧长 Lc。读数按三维的弦 d 和床边 L0 算；画在侧立面里按同样的比例
+        const arcHalf = (chord, Lc) => { let lo = 1e-4; let hi = Math.PI * 0.999; for (let it = 0; it < 80; it++) { const mid = (lo + hi) / 2; if (2 * mid * (chord / (2 * Math.sin(mid))) > Lc) hi = mid; else lo = mid; } return (lo + hi) / 2; };
+        const h3 = arcHalf(d, L0);
+        const sag3 = (d / (2 * Math.sin(h3))) * (1 - Math.cos(h3));
+        const lo = arcHalf(ch, (L0 * ch) / d);
+        const half = lo;
+        const rr = ch / (2 * Math.sin(half));
+        const mx = [(A2[0] + K2[0]) / 2, (A2[1] + K2[1]) / 2];
+        const tv = [(K2[0] - A2[0]) / ch, (K2[1] - A2[1]) / ch];
+        let nv = [-tv[1], tv[0]];
+        if (nv[1] < 0) nv = [-nv[0], -nv[1]];
+        const sag = rr * (1 - Math.cos(half));
+        const cc = [mx[0] - nv[0] * (rr - sag), mx[1] - nv[1] * (rr - sag)];
+        const arc = [];
+        for (let k = 0; k <= 40; k++) {
+          const tt = -half + (2 * half * k) / 40;
+          // 从 a0 一侧转到 k0 一侧
+          const base = Math.atan2(nv[1], nv[0]);
+          const ang = base + tt * (tv[0] * nv[1] - tv[1] * nv[0] > 0 ? -1 : 1);
+          arc.push([X, cc[0] + rr * Math.cos(ang), cc[1] + rr * Math.sin(ang)]);
+        }
+        g += P(arc.map(V), { stroke: ACC, w: 1.4, dash: '3 3' });
+        const top = V([X, mx[0] + nv[0] * sag, mx[1] + nv[1] * sag]);
+        void top;
+        g += T(rx, 150, `髋角 → 膝角 直线 ${r0(d)}`, { size: 13, bold: true, anchor: 'end' });
+        g += T(rx, 170, `床边 ${L0} 多出 ${r0(L0 - d)}：只能拱起约 ${r0(sag3)}（蓝虚线）`, { size: 12, anchor: 'end' });
+      }
+      // 错台读数
+      const dv = sub(a0, s0);
+      const ns = xf([0, 0, 1], 'seat', st);
+      const n0 = xf([0, 0, 0], 'seat', st);
+      const nSeat = sub(ns, n0);
+      const up = dot(dv, nSeat);
+      const tSeat = sub(xf([0, 1, 0], 'seat', st), n0);
+      const fwd = dot(dv, tSeat) ** 2;
+      const ps = V(s0);
+      g += T(ps[0] + 10, ps[1] + 40, st.back ? `错台 高 ${r0(up)} · 往脚 ${r0(Math.sqrt(Math.max(0, fwd)))}` : `错台 ${r0(up)}`, { size: 12, halo: true });
+    } else {
+      g += dimH(V([X, HIP, 0])[0], V([X, KNEE, 0])[0], V([X, 0, T_MAT])[1] - 18, `床边 髋角 → 膝角 ${L0}`);
+    }
+    g += C(...V(a0), 3.6, { fill: st.tip ? ACC : INK, stroke: st.tip ? ACC : INK });
+    g += C(...V(k0), 3.6, { fill: INK, stroke: INK });
+    const kl = V(k0);
+    g += T(kl[0] + (st.back ? 8 : 0), kl[1] + (st.back ? -10 : 20), '膝角', { size: 11, fill: MUTE, anchor: st.back ? 'start' : 'middle', halo: true });
+    const hl = V(s0);
+    g += T(hl[0], hl[1] + 20, '髋角', { size: 11, fill: MUTE, anchor: 'middle', halo: true });
+  });
+  g += T(ox0, oy + 130, '硬板不能伸也不能缩：② 两点被拉远，床边够不着；③ 髋角往脚那头探出去，两点被拉近，床边多出来只能拱起。不论怎么分块，只要床边是连续的硬板就是这样。能把差额吃掉的只有床垫。', { size: 12 });
+  B_HIP = keep;
+  return { W: ox0 + 3 * pw, H: oy + 155, body: g };
+}
+
 // 两种画法的数
 for (const b of [0, 180]) {
   const keep = B_HIP;
@@ -905,7 +1022,7 @@ for (const b of [0, 180]) {
   B_HIP = keep;
 }
 
-const sheets = [['backrest-plan', sheetPlan()], ['backrest-tip', sheetTip()], ['backrest-getup', sheetGetup()], ['backrest-shear', sheetShear()], ['backrest-axo', sheetAxo()]];
+const sheets = [['backrest-plan', sheetPlan()], ['backrest-tip', sheetTip()], ['backrest-getup', sheetGetup()], ['backrest-shear', sheetShear()], ['backrest-axo', sheetAxo()], ['backrest-edge', sheetEdge()]];
 const files = sheets.map(([name, p]) => [name, { W: Math.ceil(p.W), H: Math.ceil(p.H), svg: sheet(Math.ceil(p.W), Math.ceil(p.H), p.body) }]);
 for (const [name, p] of files) writeFileSync(join(OUT, `${name}.svg`), p.svg);
 try {
