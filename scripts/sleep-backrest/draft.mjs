@@ -1,7 +1,9 @@
-// 项目三 · 背板分块与起身动作的方案稿（2026-12-04）。三张图 + 一张数表（打在控制台上）。
+// 项目三 · 背板分块与起身动作的方案稿（2026-12-04）。五张图 + 一张数表（打在控制台上）。
 //   plan   平面：床板怎么分块（中间一块尖朝髋的三角板、两侧各一块）、两条斜折线、插销与推杆；下面同比例是床垫底面的切缝
 //   tip    往哪边翻：三列 = 平 / 往一边翻 / 往另一边翻，上面小平面标出哪几块抬起，下面是垂直于背板、过肩的剖面
 //   getup  从窗口到起身：上排是到点前十分钟背板的三小步（让睡眠变浅，假设），下排是人醒后按键起身的四步（侧面剖面 + 过肩剖面）
+//   shear  髋线上的错台：第一版与「斜线从骨盆外缘出发」对比（平面 + 沿髋线的剖面）
+//   axo    同一个对比的轴测说明图（12-05 作者要的立体图，只给作者看，不上站）
 // 只用正投影、平涂、黑白加一种颜色（出图原则，CLAUDE.md，用户 2026-11-26）。颜色 = 项目三的石板蓝，只给斜折线与正在转的那几块。
 // 床与人体的数取 src/lib/site/case-sleep.ts（BED、BODY_POINTS，照 2607《折线位置表》），不另抄。
 // 分块的几何（斜线的端点 340、床宽 1200）、肩宽、转轴高度、角度、上身质心的位置是本稿的设定或估算，见 项目三_背板分块设计.md。
@@ -667,6 +669,228 @@ function sheetShear() {
   return { W: ox0 + 2 * cw, H: 92 + W * 0.22 + 310, body: g };
 }
 
+// ── 轴测：给作者看「怎么转」的说明图（12-05 作者：没看懂新方案怎么转能避免剪切，要一张立体的图）。
+//   平行投影、平涂；床板和床垫按块画（示意：真床垫上面那层是连续的）。不上站，出图原则里的「只出平面」管的是站上和文档用的图。
+function bodyPolys() {
+  // 与 bodyPlan 同一个轮廓，改成多边形（平面坐标），好按板裁开
+  const top = pt('top')[1];
+  const ank = pt('ankle')[1];
+  const sole = pt('sole')[1];
+  const half = [
+    [0, 1085], [20, 1150], [30, KNEE], [25, 1600], [22, sole], [88, sole], [72, ank], [82, 1600], [115, KNEE], [150, 1150], [178, 985],
+    [180, 900], [160, 800], [140, 700], [165, 620], [200, 520], [208, 450], [185, 405], [55, 388], [50, 352],
+  ];
+  const out = [[...half, ...half.slice(1).reverse().map(([x, yy]) => [-x, yy])]];
+  const head = [];
+  for (let i = 0; i < 36; i++) { const a = (i / 36) * 2 * Math.PI; head.push([115 * Math.cos(a), top + 115 + 80 * Math.sin(a)]); }
+  out.push(head);
+  for (const sd of [1, -1]) {
+    // 手臂：折线加宽 70 成一条带
+    const line = [[sd * 236, 470], [sd * 250, 760], [sd * 246, 1010]];
+    const l = [];
+    const r = [];
+    line.forEach((p, i) => {
+      const a = line[Math.max(0, i - 1)];
+      const b = line[Math.min(line.length - 1, i + 1)];
+      const t = [b[0] - a[0], b[1] - a[1]];
+      const n = Math.hypot(...t);
+      const nx = -t[1] / n * 35;
+      const ny = t[0] / n * 35;
+      l.push([p[0] + nx, p[1] + ny]);
+      r.push([p[0] - nx, p[1] - ny]);
+    });
+    out.push([...l, ...r.reverse()]);
+  }
+  return out;
+}
+/** 凸多边形 clip（逆时针或顺时针都行）裁 subject */
+function clipPoly(subject, clip) {
+  let area = 0;
+  for (let i = 0; i < clip.length; i++) { const a = clip[i]; const b = clip[(i + 1) % clip.length]; area += a[0] * b[1] - b[0] * a[1]; }
+  const sg = Math.sign(area);
+  let out = subject;
+  for (let i = 0; i < clip.length && out.length; i++) {
+    const a = clip[i];
+    const b = clip[(i + 1) % clip.length];
+    const side = (p) => sg * ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
+    const inp = out;
+    out = [];
+    for (let j = 0; j < inp.length; j++) {
+      const p = inp[j];
+      const q = inp[(j + 1) % inp.length];
+      const sp = side(p);
+      const sq = side(q);
+      if (sp >= 0) out.push(p);
+      if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+    }
+  }
+  return out;
+}
+function sheetAxo() {
+  const keep = B_HIP;
+  const st = { tip: 20, side: 1 };
+  const camera = (c) => { const cv = norm(c); const R = norm(cross(mul(cv, -1), [0, 0, 1])); const U = cross(R, mul(cv, -1)); return { cv, pr: (p) => [dot(p, R), -dot(p, U)] }; };
+  const CAM1 = camera([0.8, 0.9, 1.6]); // 整张床：从出口那边、脚那头、偏上方看
+  const CAM2 = camera([0.35, 1.2, 1.0]); // 髋那一段：从脚那头、稍偏出口那边看，髋线差不多横着
+  const cols = [
+    { b: 0, name: '第一版', sub: '两条斜线从髋的中点出发' },
+    { b: 180, name: '改', sub: '两条斜线从骨盆外缘出发，在下背交叉' },
+  ];
+  const cw = 680;
+  const ox0 = 50;
+  const mv = (k) => moving(k, st.side);
+  const W3 = (p, k, z) => xfTip([p[0], p[1], z], k, st);
+  const avg = (ps) => mul(ps.reduce((a, b) => add(a, b), [0, 0, 0]), 1 / ps.length);
+  const arrowHead = (pE, pD, color, k = 7) => {
+    const ang = Math.atan2(pE[1] - pD[1], pE[0] - pD[0]);
+    const hd = (t) => [pE[0] + k * Math.cos(ang + t), pE[1] + k * Math.sin(ang + t)];
+    return P([hd(Math.PI - 0.45), pE, hd(Math.PI + 0.45)], { close: true, fill: color, stroke: color, w: 1 });
+  };
+  function blocksOf(cv) {
+    const bl = Object.entries(pieces()).map(([k, poly]) => ({ k, poly }));
+    bl.push({ k: 'leg', poly: [[-HALF, KNEE], [HALF, KNEE], [HALF, LEN], [-HALF, LEN]] });
+    const depth = (b) => dot(avg(b.poly.map((p) => W3(p, b.k, T_MAT))), cv);
+    return bl.sort((a, b) => depth(a) - depth(b));
+  }
+  /** 一张床：块按远近画；每块 = 外沿的侧面 + 错台面 + 顶面 + 板上的人 + 顶面轮廓 */
+  function scene(S, cam, o = {}) {
+    const { cv } = cam;
+    let g = '';
+    const body = o.body ?? bodyPolys();
+    for (const bl of blocksOf(cv)) {
+      const n = bl.poly.length;
+      const top = bl.poly.map((p) => W3(p, bl.k, T_MAT));
+      const bot = bl.poly.map((p) => W3(p, bl.k, 0));
+      const cen = avg([...top, ...bot]);
+      for (let i = 0; i < n; i++) {
+        const a = bl.poly[i];
+        const b = bl.poly[(i + 1) % n];
+        const outer = (Math.abs(a[0]) === HALF && a[0] === b[0]) || (a[1] === 0 && b[1] === 0) || (a[1] === LEN && b[1] === LEN);
+        const step = mv(bl.k) && a[1] === HIP && b[1] === HIP;
+        if (!outer && !step) continue;
+        const quad = [top[i], top[(i + 1) % n], bot[(i + 1) % n], bot[i]];
+        const nrm = cross(sub(quad[1], quad[0]), sub(quad[3], quad[0]));
+        const outN = dot(nrm, sub(avg(quad), cen)) > 0 ? nrm : mul(nrm, -1);
+        if (dot(outN, cv) <= 0) continue;
+        g += P(quad.map(S), { close: true, fill: step ? INK : SOFT, stroke: INK, w: 0.8 });
+      }
+      g += P(top.map(S), { close: true, fill: mv(bl.k) ? ACC_L : '#ffffff', stroke: 'none' });
+      for (const bp of body) {
+        const cl = clipPoly(bp, bl.poly);
+        if (cl.length > 2) g += `<g opacity="0.62">${P(cl.map((p) => S(W3(p, bl.k, T_MAT))), { close: true, fill: BODY, stroke: BODY, w: 0.5 })}</g>`;
+      }
+      g += P(top.map(S), { close: true, stroke: INK, w: o.w ?? 1 });
+    }
+    // 放平时的位置：一起转的那几块的外沿
+    g += P([[-B_HIP, HIP], [-HALF, HIP], [-HALF, 0], [A_HEAD, 0]].map(([x, y]) => S([x, y, T_MAT])), { stroke: MUTE, w: 1, dash: '4 3' });
+    // 转轴（不动）
+    const a0 = [-B_HIP, HIP, T_MAT];
+    const a1 = [A_HEAD, 0, T_MAT];
+    const u = norm(sub(a1, a0));
+    g += P([S(sub(a0, mul(u, 260))), S(a0)], { stroke: ACC, w: 1, dash: '10 3 2 3' });
+    g += P([S(a1), S(add(a1, mul(u, 330)))], { stroke: ACC, w: 1, dash: '10 3 2 3' });
+    g += P([S(a0), S(a1)], { stroke: ACC, w: o.axisW ?? 3.2 });
+    return { g, a0, a1, u };
+  }
+  function fit(pts, x, y, w, h, pr) {
+    let minX = Infinity; let maxX = -Infinity; let minY = Infinity; let maxY = -Infinity;
+    for (const p of pts) { const q = pr(p); minX = Math.min(minX, q[0]); maxX = Math.max(maxX, q[0]); minY = Math.min(minY, q[1]); maxY = Math.max(maxY, q[1]); }
+    const s = Math.min(w / (maxX - minX), h / (maxY - minY));
+    const ox = x + (w - (maxX - minX) * s) / 2 - minX * s;
+    const oy = y + (h - (maxY - minY) * s) / 2 - minY * s;
+    return { s, S: (p) => { const q = pr(p); return [ox + q[0] * s, oy + q[1] * s]; } };
+  }
+
+  let g = '';
+  g += T(ox0, 34, '往出口那边翻 20°：哪几块一起转，错台落在哪', { size: 17, bold: true });
+  g += T(ox0, 58, '浅蓝 = 绕蓝线一起转的几块 · 白 = 不动 · 黑 = 错台（床垫在这里被上下剪开）· 虚线 = 放平时的位置 · 数字 = 错台高 mm · 床垫按块画、人跟着板转，都是示意', { size: 12, fill: MUTE });
+  g += T(ox0, 80, '一起转的几块和不动的几块，分界落在蓝线上就不错开，不在蓝线上就错开。', { size: 13 });
+  const y1 = 112; // 上排：整张床
+  const h1 = 560;
+  const y2 = y1 + h1 + 40; // 下排：髋那一段放大
+  const h2 = 400;
+  cols.forEach((c, ci) => {
+    B_HIP = c.b;
+    const x0 = ox0 + ci * cw;
+    g += T(x0, y1 + 4, c.name, { size: 15, bold: true });
+    g += T(x0 + (ci ? 26 : 50), y1 + 4, c.sub, { size: 12, fill: MUTE });
+    // ── 整张床
+    const all = [];
+    for (const b of blocksOf(CAM1.cv)) for (const p of b.poly) for (const z of [0, T_MAT]) all.push(W3(p, b.k, z));
+    const F = fit(all, x0 + 10, y1 + 24, cw - 70, h1 - 30, CAM1.pr);
+    const sc = scene(F.S, CAM1);
+    g += sc.g;
+    // 转向：绕轴一圈的小箭头，放在床头外面的轴线上
+    {
+      const c0 = add(sc.a1, mul(sc.u, 230));
+      const e1 = norm(cross(sc.u, [0, 0, 1]));
+      const e2 = cross(sc.u, e1);
+      const sg = tipSign(st.side);
+      const arc = [];
+      for (let i = 0; i <= 48; i++) {
+        const th = sg * (-0.4 + (i / 48) * 4.9);
+        arc.push(F.S(add(c0, add(mul(e1, 95 * Math.cos(th)), mul(e2, 95 * Math.sin(th))))));
+      }
+      g += P(arc, { stroke: ACC, w: 1.5 }) + arrowHead(arc[arc.length - 1], arc[arc.length - 4], ACC);
+      const lb = F.S(add(sc.a1, mul(sc.u, 330)));
+      g += T(lb[0] - 4, lb[1] - 8, '转轴', { size: 12, fill: ACC, anchor: 'end', halo: true });
+    }
+    // 一起转 / 不动
+    {
+      const pm = F.S(W3([-430, 380], 'Pm', T_MAT));
+      g += T(pm[0], pm[1], '一起转', { size: 12, anchor: 'middle', halo: true });
+      const pp = F.S([420, 420, T_MAT]);
+      g += T(pp[0], pp[1], '不动', { size: 12, anchor: 'middle', halo: true });
+      if (c.b) {
+        const bq = F.S([0, 870, T_MAT]);
+        const bt = F.S([300, 1180, T_MAT]);
+        g += L(bq[0], bq[1], bt[0], bt[1], { stroke: INK, w: 0.7 });
+        g += T(bt[0], bt[1] + 14, '骨盆下这块不动', { size: 12, anchor: 'middle', halo: true });
+      }
+    }
+    // 出口
+    {
+      const e = F.S([HALF + 90, 1500, 0]);
+      const e2 = F.S([HALF + 330, 1500, 0]);
+      g += P([e, e2], { w: 1.4 }) + arrowHead(e2, e, INK);
+      g += T(e2[0] - 6, e2[1] + 18, '出口', { size: 12, anchor: 'middle' });
+    }
+    // ── 髋那一段放大
+    const fw = cw - 70;
+    const fx = x0 + 10;
+    const fy = y2 + 24;
+    const box = [];
+    for (const [x, y] of [[-660, HIP - 300], [420, HIP - 300], [420, HIP + 170], [-660, HIP + 170]]) for (const z of [T_MAT, T_MAT + 210]) box.push([x, y, z]);
+    const G = fit(box, fx, fy, fw, h2 - 70, CAM2.pr);
+    const cid = `axoclip${ci}`;
+    g += `<defs><clipPath id="${cid}"><rect x="${fx}" y="${fy}" width="${fw}" height="${h2 - 70}"/></clipPath></defs>`;
+    // 放大图里人只画骨盆那一块（离中线 ±180，跨在髋线上，示意）
+    const PELVIS = [[-180, HIP - 95], [180, HIP - 95], [180, HIP + 95], [-180, HIP + 95]];
+    g += `<g clip-path="url(#${cid})">${scene(G.S, CAM2, { w: 1.2, axisW: 4, body: [PELVIS] }).g}`;
+    {
+      const q = G.S([0, HIP + 60, T_MAT]);
+      g += T(q[0], q[1] + 4, '骨盆', { size: 12, anchor: 'middle', halo: true });
+    }
+    g += '</g>';
+    g += `<rect x="${fx}" y="${fy}" width="${fw}" height="${h2 - 70}" fill="none" stroke="${HAIR}" stroke-width="1"/>`;
+    g += T(x0, y2 + 12, '髋那一段放大，从脚那头看', { size: 12, fill: MUTE });
+    // 读数：从髋线上那一点往下引到框外，标错台高
+    const marks = c.b ? [[-180, '远侧骨盆外缘'], [-250, '远侧的手'], [-HALF, '远侧床边']] : [[0, '髋的中点'], [-180, '远侧骨盆外缘'], [-250, '远侧的手'], [-HALF, '远侧床边']];
+    marks.forEach(([x, name], i) => {
+      const h = hipStep(x, st);
+      const q0 = G.S([x, HIP, T_MAT]);
+      const ly = fy + h2 - 70 + 18 + (x === -250 ? 34 : 0);
+      g += L(q0[0], q0[1], q0[0], ly - 2, { stroke: INK, w: 0.7, dash: '2 2' });
+      g += C(q0[0], q0[1], 2.2, { fill: INK, stroke: INK });
+      g += T(q0[0], ly + 12, `${r0(h)}`, { size: 13, anchor: 'middle', bold: true, halo: true });
+      g += T(q0[0], ly + 26, name, { size: 11, anchor: 'middle', fill: MUTE, halo: true });
+      void i;
+    });
+  });
+  B_HIP = keep;
+  return { W: ox0 + 2 * cw, H: y2 + h2 + 40, body: g };
+}
+
 // 两种画法的数
 for (const b of [0, 180]) {
   const keep = B_HIP;
@@ -681,7 +905,7 @@ for (const b of [0, 180]) {
   B_HIP = keep;
 }
 
-const sheets = [['backrest-plan', sheetPlan()], ['backrest-tip', sheetTip()], ['backrest-getup', sheetGetup()], ['backrest-shear', sheetShear()]];
+const sheets = [['backrest-plan', sheetPlan()], ['backrest-tip', sheetTip()], ['backrest-getup', sheetGetup()], ['backrest-shear', sheetShear()], ['backrest-axo', sheetAxo()]];
 const files = sheets.map(([name, p]) => [name, { W: Math.ceil(p.W), H: Math.ceil(p.H), svg: sheet(Math.ceil(p.W), Math.ceil(p.H), p.body) }]);
 for (const [name, p] of files) writeFileSync(join(OUT, `${name}.svg`), p.svg);
 try {
