@@ -1009,6 +1009,175 @@ function sheetEdge() {
   return { W: ox0 + 3 * pw, H: oy + 155, body: g };
 }
 
+// ── 座板远侧切成板条、往膝渐低（12-06 作者：沿 2b 往下，屁股那块横切成几块，高度按等差排，缓到腿上变平）
+//   板条绕骨盆外缘那条纵线翘（远端高、靠骨盆那端为 0）；第一刀顺着背板块盖过来的那条边斜切；往后几刀慢慢转成横的，到膝正好横着。
+//   最终姿态（背 30°、腿 10° 以后再翻 20°）对准；数在座板坐标里量（沿座板往脚 / 垂直座板往上）。
+const SLAT_N = 6;
+function slatGeom() {
+  const st = { back: 30, knee: 10, tip: 20, side: 1 };
+  const n0 = xf([0, 0, 0], 'seat', st);
+  const lv = sub(xf([1, 0, 0], 'seat', st), n0);
+  const tv = sub(xf([0, 1, 0], 'seat', st), n0);
+  const uv = sub(xf([0, 0, 1], 'seat', st), n0);
+  const S0 = xf([0, HIP, T_MAT], 'seat', st);
+  const toSeat = (p) => { const d = sub(p, S0); return [dot(d, lv), dot(d, tv), dot(d, uv)]; };
+  const a0 = toSeat(xf([-HALF, HIP, T_MAT], 'Pm', st)); // 背板块远侧髋角：[横, 往脚, 高]
+  const L0 = KNEE - HIP;
+  const F = a0[1];
+  const Hh = a0[2];
+  const lat = a0[0] + HALF;
+  // 第 j 刀（j = 0 是背板盖过来的那条边，j = N 是膝线）：在骨盆外缘处离髋线 L0(1 − c)，在远侧床边离髋线 L0 − (L0 − F)c，c = 1 − j/N
+  const cut = (j) => { const c = 1 - j / SLAT_N; return { c, near: L0 * (1 - c), far: L0 - (L0 - F) * c }; };
+  const height = (k) => Hh * (1 - (k - 1) / SLAT_N); // 第 k 根板条（k = 1 挨着背板）远端抬多高
+  const surplus = (X) => L0 - X - Math.hypot(L0 - F, Hh - X, lat); // 髋处留一个高 X 的台阶、其余是直坡时，上面那层多出多少
+  return { st, toSeat, a0, L0, F, Hh, cut, height, surplus };
+}
+function sheetSlats() {
+  const keep = B_HIP;
+  B_HIP = 180;
+  const G = slatGeom();
+  const { L0, F, Hh } = G;
+  const ox = 40;
+  let g = HATCH;
+  g += T(ox, 34, '座板远侧切成板条，往膝一级级降到 0', { size: 17, bold: true });
+  g += legendRow(ox, 62, [['fill', '翻起的背板'], ['fold', '板条的铰'], ['cut', '缝'], ['slat', '板条缝'], ['hatch', '背板盖住的三角，不动']]);
+  // ① 平面
+  const s = 0.44;
+  const Y0 = 700;
+  const Y1 = 1460;
+  const py = 130;
+  const X = (x, y) => [ox + (y - Y0) * s, py + (x + HALF) * s];
+  const box = (pts, o) => P(pts.map(([x, y]) => X(x, y)), { close: true, ...o });
+  const PC = pieces();
+  g += `<clipPath id="slatPlan"><rect x="${f1(ox)}" y="${f1(py)}" width="${f1((Y1 - Y0) * s)}" height="${f1(W * s)}"/></clipPath><g clip-path="url(#slatPlan)">`;
+  for (const k of ['T', 'Pm']) g += box(PC[k], { fill: ACC_L, stroke: 'none' });
+  g += bodyPlan(X, s);
+  g += box([[-HALF, HIP], [-B_HIP, HIP], [-HALF, HIP + F]], { fill: 'url(#hatch)', stroke: INK, w: 0.8 });
+  for (let j = 1; j < SLAT_N; j++) { const c = G.cut(j); g += crease(X(-B_HIP, HIP + c.near), X(-HALF, HIP + c.far), 'slat'); }
+  for (let j = 1; j < SLAT_N; j++) { const c = G.cut(j); g += P([X(B_HIP, HIP + c.near), X(HALF, HIP + c.far)], { w: 0.8, stroke: MUTE }); }
+  g += P([X(B_HIP, HIP), X(HALF, HIP + F)], { w: 0.8, stroke: MUTE });
+  g += crease(X(-B_HIP, HIP), X(-B_HIP, KNEE), 'fold');
+  g += P([X(B_HIP, HIP), X(B_HIP, KNEE)], { w: 0.8, stroke: MUTE });
+  for (const sd of [1, -1]) g += crease(X(-sd * B_HIP, HIP), X(sd * A_HEAD, 0), 'fold');
+  g += crease(X(-HALF, HIP), X(-B_HIP, HIP), 'cut');
+  g += P([X(B_HIP, HIP), X(HALF, HIP)], { w: 0.8, stroke: MUTE });
+  g += '</g>';
+  g += box([[-HALF, Y0], [HALF, Y0], [HALF, Y1], [-HALF, Y1]], { w: 1.2 });
+  g += P([X(-HALF, KNEE), X(HALF, KNEE)], { w: 1 });
+  for (let k = 1; k <= SLAT_N; k++) {
+    const a = G.cut(k - 1).far;
+    const b = G.cut(k).far;
+    const p = X(-HALF - (k % 2 ? 14 : 34), HIP + (a + b) / 2);
+    g += T(p[0], p[1], `${r0(G.height(k))}`, { size: 12, bold: true, anchor: 'middle' });
+  }
+  { const p = X(-HALF - 24, Y0 + 40); g += T(p[0], p[1], '远端抬起', { size: 11, fill: MUTE }); }
+  for (const [t, y] of [['髋', HIP], ['膝', KNEE]]) { const p = X(HALF + 40, y); g += T(p[0], p[1], t, { size: 12, fill: MUTE, anchor: 'middle' }); }
+  { const p = X(HALF + 40, (Y0 + HIP) / 2); g += T(p[0], p[1], '出口', { size: 12, fill: MUTE, anchor: 'middle' }); }
+  g += T(ox, py + W * s + 52, '出口这侧（灰线）也要切，往另一边翻时用', { size: 11, fill: MUTE });
+  // ② 远侧床边立面（座板摆平画）
+  const rx = ox + (Y1 - Y0) * s + 70;
+  {
+    const es = 0.62;
+    const ey = 330;
+    const V = ([u, v]) => [rx + 190 + u * es, ey - v * es];
+    g += T(rx, 110, '远侧床边（座板摆平画）', { size: 14, bold: true });
+    g += P([V([-40, 0]), V([L0 + 120, 0]), V([L0 + 120, -70]), V([-40, -70])], { close: true, fill: SOFT, stroke: 'none' });
+    const blk = [[-HALF, HIP, T_MAT], [-HALF, HIP - 300, T_MAT], [-HALF, HIP - 300, T_MAT - 110], [-HALF, HIP, T_MAT - 110]].map((p) => G.toSeat(xf(p, 'Pm', G.st))).map(([, u, v]) => [u, v]);
+    // 板条：远端各一级
+    for (let k = 1; k <= SLAT_N; k++) {
+      const a = G.cut(k - 1).far;
+      const b = G.cut(k).far;
+      const h = G.height(k);
+      g += P([V([a, h]), V([b, h]), V([b, 0]), V([a, 0])], { close: true, fill: '#ffffff', stroke: INK, w: 0.9 });
+      g += P([V([a, h]), V([b, h])], { w: 2.2, stroke: INK });
+    }
+    g += P([V([0, 0]), V([F, 0])], { w: 2.2, stroke: INK });
+    g += P(blk.map(V), { close: true, fill: ACC_L, stroke: INK, w: 1 });
+    g += P([V(blk[0]), V(blk[1])], { w: 2.4, stroke: ACC });
+    g += P([V([L0, 0]), V([L0 + 120, 0])], { w: 2.2, stroke: INK });
+    g += P([V([F, Hh]), V([L0, 0])], { w: 1.1, dash: '5 4', stroke: MUTE });
+    const bm = V([(F + L0) / 2 + 60, (Hh * (L0 - (F + L0) / 2 - 60)) / (L0 - F)]);
+    const bt = V([L0 + 110, 120]);
+    g += L(bm[0], bm[1], bt[0] - 4, bt[1] + 4, { stroke: MUTE, w: 0.7 });
+    g += T(bt[0], bt[1], '一根直杆托住各条远端 → 等差', { size: 11, fill: MUTE, anchor: 'end' });
+    g += C(...V([F, Hh]), 3.6, { fill: ACC, stroke: ACC }) + C(...V([L0, 0]), 3.6, { fill: INK, stroke: INK });
+    // 一级的高度
+    const k2 = 3;
+    const a = G.cut(k2 - 1).far;
+    const hA = G.height(k2 - 1);
+    const hB = G.height(k2);
+    g += T(V([a, 0])[0] + 4, V([a, hB])[1] + 14, `每级 ${r0(hA - hB)}`, { size: 11, halo: true });
+    g += T(V([F, Hh])[0] - 8, V([F, Hh])[1] - 10, '背板的边', { size: 11, fill: MUTE, anchor: 'end', halo: true });
+    g += T(V([L0, 0])[0], V([L0, 0])[1] + 18, '膝', { size: 11, fill: MUTE, anchor: 'middle' });
+    g += T(V([L0 + 60, 0])[0], V([L0, 0])[1] - 8, '腿，平', { size: 11, fill: MUTE, anchor: 'middle' });
+    g += T(V([F / 2, 0])[0], V([0, 0])[1] + 18, '三角不动', { size: 11, fill: MUTE, anchor: 'middle' });
+  }
+  // ③ 从脚那头看
+  {
+    const es = 0.42;
+    const ey = 540;
+    const cx = rx + 250;
+    const V = (x, z) => [cx - x * es, ey - z * es];
+    g += T(rx, 470, `从脚那头看，${SLAT_N} 根板条叠在一起`, { size: 14, bold: true });
+    g += L(...V(HALF + 20, 0), ...V(-HALF - 20, 0), { stroke: HAIR, w: 0.8 });
+    for (const xc of [90, -90]) { const c = V(xc, 70); g += `<ellipse cx="${f1(c[0])}" cy="${f1(c[1])}" rx="${f1(75 * es)}" ry="${f1(70 * es)}" fill="${BODY}"/>`; }
+    g += P([V(HALF, 0), V(-B_HIP, 0)], { w: 2.4, stroke: INK });
+    for (let k = 1; k <= SLAT_N; k++) {
+      const h = G.height(k);
+      const end = [-B_HIP - Math.sqrt(Math.max(0, (HALF - B_HIP) ** 2 - h * h)), h];
+      g += P([V(-B_HIP, 0), V(...end)], { w: 1.6, stroke: ACC });
+      if (k === 1 || k === SLAT_N) g += T(V(...end)[0] + 6, V(...end)[1] + 4, `${r0(h)}`, { size: 11 });
+    }
+    g += C(...V(-B_HIP, 0), 3.6, { fill: ACC, stroke: ACC });
+    g += T(V(-B_HIP, 0)[0], V(0, 0)[1] + 18, '骨盆外缘', { size: 11, fill: MUTE, anchor: 'middle' });
+    g += T(V(0, 0)[0], V(0, 0)[1] + 18, '大腿下面，平', { size: 11, fill: MUTE, anchor: 'middle' });
+    g += T(V(HALF, 0)[0], V(0, 0)[1] + 18, '出口', { size: 11, fill: MUTE, anchor: 'middle' });
+  }
+  // ④ 上面那层：台阶留多少，就少多出多少
+  {
+    const by = 860;
+    const ms = 0.42;
+    g += T(ox, by - 120, '床垫上面那层（远侧床边）：台阶留得越少，这层多出来越多', { size: 14, bold: true });
+    const arcHalf = (c, Lc) => { let lo = 1e-4; let hi = Math.PI * 0.999; for (let it = 0; it < 80; it++) { const mid = (lo + hi) / 2; if (2 * mid * (c / (2 * Math.sin(mid))) > Lc) hi = mid; else lo = mid; } return (lo + hi) / 2; };
+    const cases = [[Hh, '不切：一个台阶'], [Hh / 2, '先留一半台阶，再等差'], [0, '斜切 + 等差：没有台阶']];
+    cases.forEach(([Xs, name], i) => {
+      const mx = ox + 20 + i * 330;
+      const V = ([u, v]) => [mx + 40 + u * ms, by - v * ms];
+      const A = [F, Hh];
+      const B = [F, Hh - Xs];
+      const K = [L0, 0];
+      g += P([V([0, 0]), V([L0 + 50, 0]), V([L0 + 50, -60]), V([0, -60])], { close: true, fill: SOFT, stroke: 'none' });
+      g += P([V([F - 60, Hh + 60 * 1.2]), V(A)], { w: 2.4, stroke: ACC });
+      // 床板顶面：竖直落 Xs，再直线到膝
+      const prof = Xs >= Hh - 0.5 ? [A, [F, 0], K, [L0 + 50, 0]] : [A, B, K, [L0 + 50, 0]];
+      g += P(prof.map(V), { w: 2, stroke: INK });
+      // 上面那层：贴着竖的那段，剩下的长度在坡上鼓起来
+      const restLen = L0 - Xs;
+      const P0 = Xs >= Hh - 0.5 ? [F, 0] : B;
+      const ch = Math.hypot(K[0] - P0[0], K[1] - P0[1]);
+      const lay = [];
+      if (Xs > 0.5) lay.push(A);
+      if (restLen - ch > 0.5) {
+        const hf = arcHalf(ch, restLen);
+        const R = ch / (2 * Math.sin(hf));
+        const tvv = [(K[0] - P0[0]) / ch, (K[1] - P0[1]) / ch];
+        const nv = [-tvv[1], tvv[0]];
+        const sg = R * (1 - Math.cos(hf));
+        const cc = [(P0[0] + K[0]) / 2 - nv[0] * (R - sg), (P0[1] + K[1]) / 2 - nv[1] * (R - sg)];
+        const b0 = Math.atan2(P0[1] - cc[1], P0[0] - cc[0]);
+        for (let k = 0; k <= 40; k++) { const t = b0 - (2 * hf * k) / 40; lay.push([cc[0] + R * Math.cos(t), cc[1] + R * Math.sin(t)]); }
+      } else lay.push(P0, K);
+      lay.push([L0 + 50, 0]);
+      g += P(lay.map(([u, v]) => V([u, v + 8])), { w: 5, stroke: ACC, cap: 'round' });
+      g += T(mx, by - 92, name, { size: 12, bold: true });
+      g += T(mx, by + 50, `这层多出 ${r0(Math.max(0, G.surplus(Xs)))}`, { size: 13 });
+    });
+    g += T(ox, by + 76, `蓝粗 = 床垫上面那层 · 原长 ${L0} · 台阶的竖面正好吃掉多出来的那段`, { size: 11, fill: MUTE });
+  }
+  B_HIP = keep;
+  return { W: rx + 560, H: 960, body: g };
+}
+
 // ───────────────────────── 研究报告的说明图（12-05 作者：报告读不懂，画成图） ─────────────────────────
 // 文件名 fold-*，对应 reports/刚性折纸与板材变形研究.md。图上只留步名、构件名和数，解释放在报告与对话里。
 const MARK_OK = (x, y) => P([[x - 7, y], [x - 2, y + 6], [x + 8, y - 8]], { w: 2.4, stroke: INK });
@@ -1527,7 +1696,7 @@ for (const b of [0, 180]) {
   B_HIP = keep;
 }
 
-const sheets = [['backrest-plan', sheetPlan()], ['backrest-tip', sheetTip()], ['backrest-getup', sheetGetup()], ['backrest-shear', sheetShear()], ['backrest-axo', sheetAxo()], ['backrest-edge', sheetEdge()],
+const sheets = [['backrest-plan', sheetPlan()], ['backrest-tip', sheetTip()], ['backrest-getup', sheetGetup()], ['backrest-shear', sheetShear()], ['backrest-axo', sheetAxo()], ['backrest-edge', sheetEdge()], ['backrest-slats', sheetSlats()],
   ['fold-vertex', sheetVertex()], ['fold-hinge', sheetHinge()], ['fold-hillrom', sheetHillRom()], ['fold-surplus', sheetSurplus()], ['fold-options', sheetOptions()]];
 const files = sheets.map(([name, p]) => [name, { W: Math.ceil(p.W), H: Math.ceil(p.H), svg: sheet(Math.ceil(p.W), Math.ceil(p.H), p.body) }]);
 for (const [name, p] of files) writeFileSync(join(OUT, `${name}.svg`), p.svg);
