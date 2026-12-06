@@ -9,7 +9,8 @@
 //   slats-3d 与 slats-move.gif  同一件事的轴测（12-06 作者要看板条立体地怎么抬）：四个时刻 + 20° 放大标零件；动图翻 0 → 20 → 0（要 ffmpeg）
 // 另有五张 fold-*：reports/刚性折纸与板材变形研究.md 的说明图（折痕交点的规矩 · 厚床垫的折 · 横向分段对斜线 · 多出的 76 mm · 七条路）
 // 只用正投影、平涂、黑白加一种颜色（出图原则，CLAUDE.md，用户 2026-11-26）；axo、slats-3d 与动图是作者点名要的立体说明图，平行投影、平涂、不画明暗。颜色 = 项目三的石板蓝，只给斜折线与正在转的那几块。
-// 床与人体的数取 src/lib/site/case-sleep.ts（BED、BODY_POINTS，照 2607《折线位置表》），不另抄。
+// 床与人体的数取 src/lib/site/case-sleep.ts（BED、BODY_POINTS，照 2607《折线位置表》），不另抄；
+// 分块、动作、板条的几何在 src/lib/sleep/backrest.ts（与 /lab 的 Lab 3-1 台架同一份）。
 // 分块的几何（斜线的端点 340、床宽 1200）、肩宽、转轴高度、角度、上身质心的位置是本稿的设定或估算，见 项目三_背板分块设计.md。
 // 人在剖面里按「跟着板转」画，是示意：真人躺在 220 mm 的床垫上会转得少一些。
 //
@@ -27,21 +28,12 @@ const OUT = process.argv[2] ?? join(root, '项目三_背板分块');
 mkdirSync(OUT, { recursive: true });
 
 const server = await createServer({ root, configFile: false, server: { middlewareMode: true, watch: null, hmr: false }, appType: 'custom', logLevel: 'error' });
-const { BED, BODY_POINTS, BODY_STATURES } = await server.ssrLoadModule('/src/lib/site/case-sleep.ts');
+const { BED, BODY_STATURES } = await server.ssrLoadModule('/src/lib/site/case-sleep.ts');
+const BR = await server.ssrLoadModule('/src/lib/sleep/backrest.ts');
 await server.close();
 
-// ───────────────────────── 设定 ─────────────────────────
-const W = 1200; // 床宽（建议值）
-const HALF = W / 2;
-const HIP = BED.fold; // 935
-const KNEE = BED.knee; // 1334
-const LEN = BED.length; // 2000
-const T_MAT = BED.thick; // 220 床垫
-const C_LAYER = 50; // 上面连续的舒适层厚（40–60 取中）
-const A_HEAD = 340; // 斜线在床头端离中线多远
-const Z_TIP = T_MAT; // 翻身的转轴：在床垫顶面上，沿斜线
-const Z_HIP = T_MAT; // 背板的转轴：画图取床垫顶面（定下的是「顶面到髋关节之间」）
-const pt = (k) => BODY_POINTS.find((p) => p.key === k).at;
+// ───────────────────────── 设定与几何（src/lib/sleep/backrest.ts，Lab 3-1 台架同一份） ─────────────────────────
+const { W, HALF, HIP, KNEE, LEN, T_MAT, C_LAYER, A_HEAD, Z_TIP, Z_HIP, pt, deg, sub, add, mul, dot, cross, norm, rot, clipPoly, bodyPolys } = BR;
 const SH = pt('shoulder'); // [494, 428, 361]
 const SH_MID = SH[1];
 // 肩宽的一半（三角肌外缘），三个参照人体：估算，待用 GB/T 10000-2023 核对
@@ -49,62 +41,17 @@ const SH_HALF = [190, 210, 240];
 const HAT = 0.155; // 上身（头颈、躯干、双臂）质心在髋关节以上约 0.155 × 身高（按 Dempster 段参数反推的估算）
 const BODY_Z = 110; // 仰卧时躯干中心离床垫顶面（估）
 
-// ───────────────────────── 几何 ─────────────────────────
-const deg = (d) => (d * Math.PI) / 180;
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const norm = (a) => mul(a, 1 / Math.hypot(...a));
-/** 绕过 a、方向 u 的轴转 ang（右手） */
-function rot(p, a, u, ang) {
-  const v = sub(p, a);
-  const c = Math.cos(ang);
-  const s = Math.sin(ang);
-  const r = add(add(mul(v, c), mul(cross(u, v), s)), mul(u, dot(u, v) * (1 - c)));
-  return add(a, r);
-}
-// 床板平面坐标：X 横向（床宽 −600…600），Y 从床头 0 到床尾 2000，Z 向上、0 = 床板面
 // 斜线在髋线上的起点离中线 B_HIP：0 = 两条斜线都从髋的中点出发（12-04 第一版）；
-// 取骨盆外缘（180）时两条线在下背交叉，背板分四块，骨盆下面那块三角形永远不动（12-04 第二版，见说明 §13）
+// 取骨盆外缘（180）时两条线在下背交叉，背板分四块，骨盆下面那块三角形永远不动（12-04 第二版，见说明 §13）。
+// 各张图按需临时改它；下面几个包装把它传给共用模块。
 let B_HIP = 0;
-/** 出口在 side 那边时转的那条斜线：从远侧髋 (−side·B_HIP, 935) 到近侧床头端 (side·A_HEAD, 0)；返回它在 y 处的 x */
-const lineX = (y, side) => side * (-B_HIP + (A_HEAD + B_HIP) * (HIP - y) / HIP);
-const yCross = () => (B_HIP ? HIP - (B_HIP * HIP) / (A_HEAD + B_HIP) : HIP);
-function pieces() {
-  const yc = yCross();
-  const o = {
-    T: [[0, yc], [-A_HEAD, 0], [A_HEAD, 0]], // 床头那块三角板（第一版是唯一的三角板）
-    Pp: [[0, yc], [A_HEAD, 0], [HALF, 0], [HALF, HIP], ...(B_HIP ? [[B_HIP, HIP]] : [])], // +X 那侧的侧板
-    Pm: [[0, yc], ...(B_HIP ? [[-B_HIP, HIP]] : []), [-HALF, HIP], [-HALF, 0], [-A_HEAD, 0]],
-    seat: [[-HALF, HIP], [HALF, HIP], [HALF, KNEE], [-HALF, KNEE]],
-  };
-  if (B_HIP) o.B = [[0, yc], [B_HIP, HIP], [-B_HIP, HIP]]; // 骨盆下那块，不翻
-  return o;
-}
-const TIP_AXIS = (side) => ({ a: [-side * B_HIP, HIP, Z_TIP], u: norm([side * (A_HEAD + B_HIP), -HIP, 0]) });
-/** 往 side 那边翻（side 那侧的侧板不动，三角板和另一侧的侧板绕 side 那条斜线抬起）：选转向让三角板质心升高 */
-function tipSign(side) {
-  const { a, u } = TIP_AXIS(side);
-  const c = [0, yCross() / 3, 0];
-  return rot(c, a, u, 0.1)[2] > 0 ? 1 : -1;
-}
-const moving = (piece, side) => piece === 'T' || (side > 0 ? piece === 'Pm' : piece === 'Pp');
-/** 床板坐标里的一点，按状态变到世界（仍以床板面为 Z=0，Y 不变方向） */
-function xf(p, piece, st) {
-  let q = p;
-  if (piece === 'seat' || piece === 'leg') {
-    if (st.knee) q = rot(q, [0, HIP, Z_HIP], [1, 0, 0], deg(st.knee)); // 绕 X 正向：Y>HIP 的点抬起
-    return q;
-  }
-  if (st.tip && moving(piece, st.side)) {
-    const { a, u } = TIP_AXIS(st.side);
-    q = rot(q, a, u, tipSign(st.side) * deg(st.tip));
-  }
-  if (st.back) q = rot(q, [0, HIP, Z_HIP], [1, 0, 0], -deg(st.back)); // Y<HIP 的点抬起
-  return q;
-}
+const lineX = (y, side) => BR.lineX(y, side, B_HIP);
+const yCross = () => BR.yCross(B_HIP);
+const pieces = () => BR.pieces(B_HIP);
+const TIP_AXIS = (side) => BR.tipAxis(side, B_HIP);
+const tipSign = (side) => BR.tipSign(side, B_HIP);
+const moving = BR.moving;
+const xf = (p, piece, st) => BR.xf(p, piece, st, B_HIP);
 /** 只做翻身（背板自身坐标里），给过肩剖面用 */
 const xfTip = (p, piece, st) => xf(p, piece, { ...st, back: 0, knee: 0 });
 
@@ -601,12 +548,7 @@ function sheetGetup() {
 }
 
 // ── 髋线上的错台：斜线从哪儿出发，两种对比（12-04 作者问：侧板抬起时和座板之间会不会剪切床垫）
-function hipStep(x, st) {
-  // 背板这一侧、紧贴髋线的床垫顶面，翻身后比座板顶面高多少
-  const y = HIP - 0.5;
-  if (!(x < lineX(y, st.side) * 1)) return 0;
-  return xfTip([x, y, T_MAT], 'T', st)[2] - T_MAT;
-}
+const hipStep = (x, st) => BR.hipStep(x, st, B_HIP);
 function rollOf(h, y, st) {
   const l = (x) => (x < lineX(y, st.side) ? xfTip([x, y, T_MAT], 'T', st)[2] - T_MAT : 0);
   return (Math.atan((l(-h) - l(h)) / (2 * h)) * 180) / Math.PI;
@@ -677,61 +619,6 @@ function sheetShear() {
 
 // ── 轴测：给作者看「怎么转」的说明图（12-05 作者：没看懂新方案怎么转能避免剪切，要一张立体的图）。
 //   平行投影、平涂；床板和床垫按块画（示意：真床垫上面那层是连续的）。不上站，出图原则里的「只出平面」管的是站上和文档用的图。
-function bodyPolys() {
-  // 与 bodyPlan 同一个轮廓，改成多边形（平面坐标），好按板裁开
-  const top = pt('top')[1];
-  const ank = pt('ankle')[1];
-  const sole = pt('sole')[1];
-  const half = [
-    [0, 1085], [20, 1150], [30, KNEE], [25, 1600], [22, sole], [88, sole], [72, ank], [82, 1600], [115, KNEE], [150, 1150], [178, 985],
-    [180, 900], [160, 800], [140, 700], [165, 620], [200, 520], [208, 450], [185, 405], [55, 388], [50, 352],
-  ];
-  const out = [[...half, ...half.slice(1).reverse().map(([x, yy]) => [-x, yy])]];
-  const head = [];
-  for (let i = 0; i < 36; i++) { const a = (i / 36) * 2 * Math.PI; head.push([115 * Math.cos(a), top + 115 + 80 * Math.sin(a)]); }
-  out.push(head);
-  for (const sd of [1, -1]) {
-    // 手臂：折线加宽 70 成一条带
-    const line = [[sd * 236, 470], [sd * 250, 760], [sd * 246, 1010]];
-    const l = [];
-    const r = [];
-    line.forEach((p, i) => {
-      const a = line[Math.max(0, i - 1)];
-      const b = line[Math.min(line.length - 1, i + 1)];
-      const t = [b[0] - a[0], b[1] - a[1]];
-      const n = Math.hypot(...t);
-      const nx = -t[1] / n * 35;
-      const ny = t[0] / n * 35;
-      l.push([p[0] + nx, p[1] + ny]);
-      r.push([p[0] - nx, p[1] - ny]);
-    });
-    out.push([...l, ...r.reverse()]);
-  }
-  return out;
-}
-/** 凸多边形 clip（逆时针或顺时针都行）裁 subject */
-function clipPoly(subject, clip) {
-  let area = 0;
-  for (let i = 0; i < clip.length; i++) { const a = clip[i]; const b = clip[(i + 1) % clip.length]; area += a[0] * b[1] - b[0] * a[1]; }
-  const sg = Math.sign(area);
-  let out = subject;
-  for (let i = 0; i < clip.length && out.length; i++) {
-    const a = clip[i];
-    const b = clip[(i + 1) % clip.length];
-    const side = (p) => sg * ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
-    const inp = out;
-    out = [];
-    for (let j = 0; j < inp.length; j++) {
-      const p = inp[j];
-      const q = inp[(j + 1) % inp.length];
-      const sp = side(p);
-      const sq = side(q);
-      if (sp >= 0) out.push(p);
-      if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
-    }
-  }
-  return out;
-}
 /** 轴测相机：c = 从场景指向相机的方向；Z 朝上 */
 const camera = (c) => { const cv = norm(c); const R = norm(cross(mul(cv, -1), [0, 0, 1])); const U = cross(R, mul(cv, -1)); return { cv, pr: (p) => [dot(p, R), -dot(p, U)] }; };
 /** 把一组 3D 点按相机放进屏幕上的框里 */
@@ -1019,25 +906,7 @@ function sheetEdge() {
 //   板条绕骨盆外缘那条纵线翘（远端高、靠骨盆那端为 0）；第一刀顺着背板块盖过来的那条边斜切；往后几刀慢慢转成横的，到膝正好横着。
 //   最终姿态（背 30°、腿 10° 以后再翻 20°）对准；数在座板坐标里量（沿座板往脚 / 垂直座板往上）。
 const SLAT_N = 6;
-function slatGeom() {
-  const st = { back: 30, knee: 10, tip: 20, side: 1 };
-  const n0 = xf([0, 0, 0], 'seat', st);
-  const lv = sub(xf([1, 0, 0], 'seat', st), n0);
-  const tv = sub(xf([0, 1, 0], 'seat', st), n0);
-  const uv = sub(xf([0, 0, 1], 'seat', st), n0);
-  const S0 = xf([0, HIP, T_MAT], 'seat', st);
-  const toSeat = (p) => { const d = sub(p, S0); return [dot(d, lv), dot(d, tv), dot(d, uv)]; };
-  const a0 = toSeat(xf([-HALF, HIP, T_MAT], 'Pm', st)); // 背板块远侧髋角：[横, 往脚, 高]
-  const L0 = KNEE - HIP;
-  const F = a0[1];
-  const Hh = a0[2];
-  const lat = a0[0] + HALF;
-  // 第 j 刀（j = 0 是背板盖过来的那条边，j = N 是膝线）：在骨盆外缘处离髋线 L0(1 − c)，在远侧床边离髋线 L0 − (L0 − F)c，c = 1 − j/N
-  const cut = (j) => { const c = 1 - j / SLAT_N; return { c, near: L0 * (1 - c), far: L0 - (L0 - F) * c }; };
-  const height = (k) => Hh * (1 - (k - 1) / SLAT_N); // 第 k 根板条（k = 1 挨着背板）远端抬多高
-  const surplus = (X) => L0 - X - Math.hypot(L0 - F, Hh - X, lat); // 髋处留一个高 X 的台阶、其余是直坡时，上面那层多出多少
-  return { st, toSeat, a0, L0, F, Hh, cut, height, surplus };
-}
+const slatGeom = () => BR.slatGeom(B_HIP, SLAT_N);
 function sheetSlats() {
   const keep = B_HIP;
   B_HIP = 180;
@@ -1192,24 +1061,10 @@ const PLATE = 25; // 板厚（画图用）
 const BAR_OUT = 16; // 直杆在远侧床边外面多远
 const SLAT_CAM = camera([-0.42, 1.0, 0.62]); // 从远侧、脚那头、偏上方看：长铰差不多朝里，板条绕它转看得清
 const SLAT_VIEW = { Y0: HIP - 160, Y1: KNEE + 150, Xb: 100 }; // 只取远侧那半边、髋到膝那一段
-/** 翻 tip 度时：背板角在哪（座板坐标：横、往脚、高），直杆的高，各板条转多少 */
-function slatState(tip, G) {
-  const st = { back: 30, knee: 10, tip, side: 1 };
-  const a = G.toSeat(xf([-HALF, HIP, T_MAT], 'Pm', st));
-  const barTop = (fwd) => (a[2] <= 1e-9 ? 0 : (a[2] * (G.L0 - fwd)) / (G.L0 - a[1]));
-  const R = HALF - B_HIP;
-  const ang = [];
-  for (let k = 1; k <= SLAT_N; k++) ang.push(Math.asin(Math.min(1, barTop(G.cut(k - 1).far) / R)));
-  return { st, a, barTop, ang, alpha: Math.atan2(a[2], G.L0 - a[1]) };
-}
-/** 座板坐标里的一点（x, y, z = 床板平面坐标）→ 世界 */
-const seatPt = (p, st) => xf(p, 'seat', st);
-/** 板条上的一点：先绕骨盆外缘那条纵线（x = −B_HIP，z = 转轴那一层）转 th，再随座板 */
-function slatPt(p, th, st) {
-  const u = -B_HIP - p[0];
-  const w = p[2] - T_MAT;
-  return seatPt([-B_HIP - (u * Math.cos(th) - w * Math.sin(th)), p[1], T_MAT + u * Math.sin(th) + w * Math.cos(th)], st);
-}
+/** 翻 tip 度时（背 30°、腿 10° 已抬好）：背板角在哪（座板坐标：横、往脚、高），直杆的高，各板条转多少 */
+const slatState = (tip, G) => BR.slatState({ back: 30, knee: 10, tip, side: 1 }, G);
+const seatPt = (p, st) => BR.seatPt(p, st, B_HIP);
+const slatPt = (p, th, st) => BR.slatPt(p, th, st, B_HIP);
 /** 这一刻要画的板：{ k, poly(平面), f(3D 点 → 世界), grp（先画 0，再 1，再 2）} */
 function slatPlates(S, G, Y0, Y1, Xb = HALF) {
   const rect = [[-HALF, Y0], [Xb, Y0], [Xb, Y1], [-HALF, Y1]];

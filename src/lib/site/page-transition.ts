@@ -56,7 +56,7 @@ export const PT_COMMIT_TIMEOUT = 2500;
  */
 export const PT_CAPTURE_TIMEOUT = 800;
 
-const LAB_HASH = /^#lab([12]-\d+)(?:-[a-z][a-z0-9]*)?$/;
+const LAB_HASH = /^#lab([123]-\d+)(?:-[a-z][a-z0-9]*)?$/;
 
 /**
  * 把站内地址读成路由类别。`hash` 应是已规整过的（旧台架编号由调用方先换成新号）。

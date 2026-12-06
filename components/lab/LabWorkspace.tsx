@@ -29,7 +29,7 @@ export const useLabOpen = () => useContext(Workspace).openBench;
 const BENCH_NOS = new Set(LAB_BENCHES.map(b => b.no));
 /** 哈希里指的是哪一台（旧编号先换成新号；带编制的 #lab2-16-tea 也认） */
 export function benchOfHash(hash: string): string | null {
-  const no = /^#lab([12]-\d+)(?:-[a-z][a-z0-9]*)?$/.exec(normalizedLabHash(hash))?.[1];
+  const no = /^#lab([123]-\d+)(?:-[a-z][a-z0-9]*)?$/.exec(normalizedLabHash(hash))?.[1];
   return no && BENCH_NOS.has(no) ? no : null;
 }
 /**

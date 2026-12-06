@@ -37,6 +37,7 @@ const LOADERS: Record<string, () => Promise<ComponentType<PreviewProps>>> = {
     return <m.CohabitSpaceBench {...p} vignette />;
   }),
   '2-17': () => import('../lab/SenseBench').then(m => m.SenseBench),
+  '3-1': () => import('../lab/BackrestBench').then(m => m.BackrestBench),
 };
 const PREVIEWS: Record<string, ComponentType<PreviewProps>> = Object.fromEntries(
   Object.entries(LOADERS).map(([no, load]) => [no, dynamic(load, { loading })]),

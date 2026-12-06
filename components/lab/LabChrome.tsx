@@ -12,7 +12,8 @@ import { useLabText } from './LabLanguage';
  * LabWorkspace / LabPanel；这里只管稿里的「页面级」那一圈，数据全部来自 lab-index。
  */
 
-const PROJECT_TITLE = ['Reincarnation Machine', 'Letting Agent'] as const;
+// 项目三没有名字（2026-12-02），用日志与首页同一个桶名
+const PROJECT_TITLE = ['Reincarnation Machine', 'Letting Agent', 'Sleep research'] as const;
 const countOf = (n: number, zh: boolean) => (zh ? `${n} 项实验` : `${n} ${n === 1 ? 'bench' : 'benches'}`);
 
 const benchCount = (g: (typeof LAB_INDEX)[number]) => g.segments.reduce((a, s) => a + s.benches.length, 0);
@@ -29,13 +30,11 @@ export function LabIntro() {
     ['drag', 'Works straight away: orbit, pull a joint, move a person.'],
     ['expand ↗', 'Gives one bench the screen. The wheel then zooms; Esc restores.'],
   ];
-  const chips = [
-    ...LAB_INDEX.map((g, i) => ({
-      n: String(i + 1).padStart(2, '0'), kicker: g.label.split(' — ')[0], title: PROJECT_TITLE[i],
-      ink: projectAccent(i), count: countOf(benchCount(g), zh), href: `#${projectAnchor(i)}`, dim: false,
-    })),
-    { n: '03', kicker: 'Project III', title: 'Benches to come', ink: projectAccent(LAB_INDEX.length), count: tx('in progress'), href: `#${projectAnchor(LAB_INDEX.length)}`, dim: true },
-  ];
+  // 2026-12-06 起三个项目都有台架，「项目三 · 实验待建」那枚虚芯片撤掉
+  const chips = LAB_INDEX.map((g, i) => ({
+    n: String(i + 1).padStart(2, '0'), kicker: g.label.split(' — ')[0], title: PROJECT_TITLE[i],
+    ink: projectAccent(i), count: countOf(benchCount(g), zh), href: `#${projectAnchor(i)}`, dim: false,
+  }));
   return (
     <section className="ld-intro" aria-label={tx('The lab')}>
       <div className="ld-intro__top">
@@ -60,10 +59,10 @@ export function LabIntro() {
   );
 }
 
-const PROJECT_SLUG = ['reincarnation-machine', 'letting-agent'] as const;
+const PROJECT_SLUG = ['reincarnation-machine', 'letting-agent', 'project-iii'] as const;
 
 /** 项目分组头（稿：2px 墨线 + 编号 + 标题 + 副题 ‖ 台数 + 案例链接）。 */
-export function LabProjectRule({ i }: { i: 0 | 1 }) {
+export function LabProjectRule({ i }: { i: 0 | 1 | 2 }) {
   const tx = useLabText();
   const { lang } = useCaseLangControl();
   const g = LAB_INDEX[i];
@@ -96,22 +95,5 @@ export function LabScaleRule({ i }: { i: number }) {
       <span className="ld-seg__rule" />
       <span className="ld-seg__n">{countOf(s.benches.length, lang === 'zh')}</span>
     </p>
-  );
-}
-
-/** 项目三：只有占位头，台架待建。 */
-export function LabProjectEmpty() {
-  const tx = useLabText();
-  return (
-    <div className="ld-proj ld-proj--empty" id={projectAnchor(LAB_INDEX.length)}>
-      <div className="ld-proj__head">
-        <span className="ld-proj__id">
-          <span className="ld-proj__n">03</span>
-          <span className="ld-proj__title">{tx('Project III')}</span>
-        </span>
-        <span className="ld-proj__aside">{tx('In progress')}</span>
-      </div>
-      <p className="ld-empty">{tx('No benches yet. They will appear here, in build order, as the project takes shape.')}</p>
-    </div>
   );
 }

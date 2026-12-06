@@ -6,7 +6,7 @@
  * `no=` 都登记在此、此处每条都在页面里」）。
  *
  * 结构 = 项目 → 段 → 台架，与页面上的 ProjectRule / ScaleRule 一一对应：
- * 项目一没有段（六台直接挂项目下，segment 只有一条、不出段头）；项目二按尺度六段
+ * 项目一、项目三没有段（六台直接挂项目下，segment 只有一条、不出段头）；项目二按尺度六段
  * （2026-09-03 收纳 + 09-03/09-04 追加的 Ⅴ Ⅵ + 09-17/09-20 的 Ⅶ 单元组合）。编号按项目（2026-09-13 拍板）。
  *
  * kernel：'2d' = 2D 内核 · '3d' = 3D 内核；Lab 2-10 / 2-11 是 2D canvas 平面，按 2D 记。
@@ -41,7 +41,7 @@ export interface LabSegment {
 
 export interface LabGroup {
   /** 项目 slug；目录里作分组键 */
-  key: "project-i" | "project-ii";
+  key: "project-i" | "project-ii" | "project-iii";
   label: string;
   /** 项目头右侧副题（页面 ProjectRule 的 sub） */
   sub: string;
@@ -142,6 +142,23 @@ export const LAB_INDEX: readonly LabGroup[] = [
           { no: "2-16", title: "Small studies, 2×2 and 3×3", kernel: "3d", description: 'Small patches of the Lab 2-15 room, each staging one thing the room does: a cat drawn up from the floor to a seat, a coffee table with a cat shelf, a shared cavity, a shelf under a counter, a low then high step, giving way. Each unit’s shape comes from the earlier labs, named in the legend.', meta: '6 studies · scripted · WebGL', kind: 'WebGL · scripted', verb: 'drag to orbit' },
           // 2026-11-19：感知层（项目二_感知层.md）——作者「把它做立体的：一些平面视图，旁边生成一个用点抽象的立体模型」
           { no: "2-17", title: "How the space knows where people and cats are", kernel: "2d", description: 'Left, what the cameras in the upper corners see, drawn as points and lines; right, the 3D model rebuilt from them, with people as point skeletons and cats as a few points, and what each is read to be doing. Ordinary or depth cameras; scheme B solves each body from its distances to four fixed points.', meta: '3 ways to read · 4 camera layouts · canvas', kind: 'Canvas · sensing', verb: 'drag to orbit' },
+        ],
+      },
+    ],
+  },
+  {
+    // 2026-12-06 作者「新开一个项目 3 的 lab，讨论背板抬起的问题，这次要立体的」：项目三第一台。
+    // 几何与出图脚本共用 src/lib/sleep/backrest.ts（项目三_背板分块设计.md）；项目没有名字，用桶名「睡眠研究」。
+    key: "project-iii",
+    label: "Project III — Sleep research",
+    sub: "Lab 3-1 · how the backrest lifts",
+    segments: [
+      {
+        n: "",
+        label: "",
+        sub: "",
+        benches: [
+          { no: "3-1", title: "How the backrest lifts", kernel: "3d", description: 'The back lifts, then the bed tips toward the exit: boards, mattress and a person in 3D, with three ways of dividing the backrest.', meta: '3 schemes · 2 exits · WebGL', kind: 'WebGL · bed geometry', verb: 'drag to orbit' },
         ],
       },
     ],

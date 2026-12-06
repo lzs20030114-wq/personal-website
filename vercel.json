@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "claude/happy-planck-0imeex": false,
       "claude/relaxed-einstein-f2nlno": false,
       "claude/bold-franklin-iwgyht": false,
       "claude/sleepy-lovelace-0f3rj4": false,

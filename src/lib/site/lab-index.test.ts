@@ -10,11 +10,11 @@ describe("lab-index", () => {
   it("编号唯一、按「项目-序号」格式、页序连续", () => {
     const nos = LAB_BENCHES.map((b) => b.no);
     expect(new Set(nos).size).toBe(nos.length);
-    for (const no of nos) expect(no).toMatch(/^[12]-\d{1,2}$/);
-    const byProject = { 1: [] as number[], 2: [] as number[] };
+    for (const no of nos) expect(no).toMatch(/^[123]-\d{1,2}$/);
+    const byProject = { 1: [] as number[], 2: [] as number[], 3: [] as number[] };
     for (const no of nos) {
       const [p, i] = no.split("-").map(Number);
-      byProject[p as 1 | 2].push(i);
+      byProject[p as 1 | 2 | 3].push(i);
     }
     for (const list of Object.values(byProject)) {
       expect(list).toEqual(list.map((_, k) => k + 1));
@@ -26,17 +26,20 @@ describe("lab-index", () => {
       for (const s of g.segments) for (const b of s.benches) expect(labAccent(b.no)).toBe(projectAccent(i));
     });
     expect(projectAccent(0)).not.toBe(projectAccent(1));
-    // 两个项目里都同时有 2D 与 3D 台架——若颜色还跟内核走，这条会把同项目拆成两色
-    for (const g of LAB_INDEX) {
+    expect(projectAccent(2)).not.toBe(projectAccent(1));
+    // 项目一、二里都同时有 2D 与 3D 台架——若颜色还跟内核走，这条会把同项目拆成两色（项目三目前只有一台）
+    for (const g of LAB_INDEX.slice(0, 2)) {
       const kernels = new Set(g.segments.flatMap((s) => s.benches.map((b) => b.kernel)));
       expect(kernels.size).toBe(2);
     }
   });
 
-  it("项目一没有段头（唯一一段 n 为空），项目二每段都有段头且不为空", () => {
-    const [p1, p2] = LAB_INDEX;
-    expect(p1.segments).toHaveLength(1);
-    expect(p1.segments[0].n).toBe("");
+  it("项目一、项目三没有段头（唯一一段 n 为空），项目二每段都有段头且不为空", () => {
+    const [p1, p2, p3] = LAB_INDEX;
+    for (const g of [p1, p3]) {
+      expect(g.segments).toHaveLength(1);
+      expect(g.segments[0].n).toBe("");
+    }
     for (const s of p2.segments) {
       expect(s.n).not.toBe("");
       expect(s.label).not.toBe("");
@@ -50,7 +53,7 @@ describe("lab-index", () => {
       "utf8",
     );
     const inPage = Array.from(
-      src.matchAll(/\bno="([12]-\d{1,2})"/g),
+      src.matchAll(/\bno="([123]-\d{1,2})"/g),
       (m) => m[1],
     );
     expect(inPage.length).toBeGreaterThan(0);

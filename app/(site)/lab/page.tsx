@@ -3,7 +3,7 @@ import { LabPanel, LabWorkspace, type LabAttachments } from '../../../components
 import { LAB_1_6_TABLES } from '../../../src/lib/site/lab-1-6-tables';
 import './workspace.css';
 import './lab-dark.css';
-import { LabIntro, LabProjectRule, LabProjectEmpty, LabScaleRule } from '../../../components/lab/LabChrome';
+import { LabIntro, LabProjectRule, LabScaleRule } from '../../../components/lab/LabChrome';
 import { LegacyLabHash } from '../../../components/lab/LegacyLabHash';
 import { LabIndex } from '../../../components/lab/LabIndex';
 import { labAccent, labBench } from '../../../src/lib/site/lab-index';
@@ -28,6 +28,7 @@ import { CohabitBench, CohabitNotes } from '../../../components/lab/CohabitBench
 import { CohabitSpaceBench } from '../../../components/lab/CohabitSpaceBench';
 import { SkinComboBench } from '../../../components/lab/SkinComboBench';
 import { SenseBench } from '../../../components/lab/SenseBench';
+import { BackrestBench } from '../../../components/lab/BackrestBench';
 
 export const metadata = { title: 'The lab' };
 
@@ -500,7 +501,24 @@ export default function LabPage() {
           <SenseBench workspace />
         </Bench>
 
-        <LabProjectEmpty />
+        {/* 项目三（2026-12-06 起有台架）：几何与出图脚本共用 src/lib/sleep/backrest.ts，方案见 项目三_背板分块设计.md */}
+        <LabProjectRule i={2} />
+
+        <Bench
+          no="3-1"
+          lede="How the backrest of the Project III bed lifts. Getting up takes three moves: the legs lift 10°, the back lifts 30°, then the bed tips 20° toward the side the person gets out on. The backrest is cut along two diagonals, so only the head triangle and the far side piece tip. Three ways of cutting it can be compared: the first draft; the pelvis-edge version, where the piece under the pelvis rises with the back and never tips; and the pelvis-edge version with the far side of the seat also cut into slats that step down to the knee. The shapes show where things go; the boards and the mattress are drawn as blocks."
+          specs={[
+            ['Bed', '1200 × 2000 mm (suggested width) · mattress 220 mm · boards drawn 25 mm thick · hip line 935 mm and knee line 1334 mm from the head end, the same values as the case study figures · the person is the middle reference figure, drawn flat on the mattress'],
+            ['Getting up', 'Legs 10° → back 30° → tip 20° toward the exit, held, then back the same way · the timing is for display · the three sliders set any pose and stop the playback'],
+            ['Schemes', 'First draft: both diagonals start at the middle of the hip line and run to 340 mm either side of the centre at the head end · Pelvis edge: they start 180 mm either side of the centre and cross 611 mm from the head end, leaving a triangle under the pelvis; across the hip line the far side piece stands 0 mm above the seat inside the pelvis and 126 mm at the far edge · Slats: the far side of the seat between the hip and the knee is cut into 6, 8 or 10 slats on one long hinge along the pelvis edge; with six, their far ends stand 89, 74, 60, 45, 30 and 15 mm up when the bed has tipped 20°'],
+            ['Bar', 'A sketch, not decided: a straight bar outside the far edge, pivoted at the knee end; a pin on the corner of the back piece runs in a slot in the bar and carries it, and each slat rests its far end on it, so the steps stay equal through the whole tip · drawn only with the pivots on the boards'],
+            ['Pivots', 'On the boards (default): the boards are hinged to each other directly, and the mattress blocks overlap where a fold closes · At the mattress top (the design draft’s setting): the top of the mattress is not squeezed, the boards turn about a line 220 mm above them and gaps open underneath · the motion at the pivot layer is the same in both'],
+            ['Readout', 'First draft and pelvis edge: how far the far hip corner of the back piece has risen and moved toward the feet · slats: the far-end height of each slat, how far the back corner still is from the first slat while tipping, and how much longer the continuous top layer is than a straight run from the back corner to the knee (76 mm at 20°, which no way of cutting the boards removes)'],
+            ['Limit', 'Geometry only: no loads, no motors, no hinge hardware. The mattress is cut into the same blocks as the boards and its continuous top layer is not drawn, so where it is squeezed or stretched is shown by overlaps and gaps, not solved. The scheme is the 12-04 draft with the 12-06 slats; the author has not chosen one'],
+          ]}
+        >
+          <BackrestBench />
+        </Bench>
         </LabWorkspace>
       </div>
     </>

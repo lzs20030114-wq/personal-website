@@ -255,16 +255,18 @@ export interface HomeLabGroup {
 }
 
 /** 稿内各项目默认预览位（Hook 之外 Lab 区的初始选中）。 */
-const COVERS: Record<string, string> = { 'project-i': '1-4', 'project-ii': '2-9' };
+const COVERS: Record<string, string> = { 'project-i': '1-4', 'project-ii': '2-9', 'project-iii': '3-1' };
 
 /** lab-index 的分组 key（project-i）→ 项目路由 slug（/work/[slug]）。 */
 const GROUP_SLUG: Record<string, string> = {
   'project-i': 'reincarnation-machine',
   'project-ii': 'letting-agent',
+  'project-iii': 'project-iii',
 };
 
 /**
- * Lab 区分组 = LAB_INDEX（与 /lab 同一份台架清单）+ 项目三的「台架待补」占位组。
+ * Lab 区分组 = LAB_INDEX（与 /lab 同一份台架清单）；还没有台架的主项目补一个「台架待补」占位组
+ * （2026-12-06 起项目三有了 Lab 3-1，三个主项目都有台架，占位分支暂时用不到）。
  * 台架编号 / 标题 / 说明 / 元数据全部来自 lab-index，这里不留平行数组。
  */
 export function buildLabGroups(cards: HomeCard[]): HomeLabGroup[] {
