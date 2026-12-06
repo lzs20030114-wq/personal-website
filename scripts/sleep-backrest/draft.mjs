@@ -5,14 +5,18 @@
 //   shear  髋线上的错台：第一版与「斜线从骨盆外缘出发」对比（平面 + 沿髋线的剖面）
 //   axo    同一个对比的轴测说明图（12-05 作者要的立体图，只给作者看，不上站）
 //   edge   远侧床边的侧立面：硬板为什么不能让错台一点点归零（12-05 作者问座板和腿横向切开行不行）
+//   slats  座板远侧切成板条、往膝一级级降到 0（12-06 作者提）：平面、远侧床边立面、从脚那头看、床垫上面那层的账
+//   slats-3d 与 slats-move.gif  同一件事的轴测（12-06 作者要看板条立体地怎么抬）：四个时刻 + 20° 放大标零件；动图翻 0 → 20 → 0（要 ffmpeg）
 // 另有五张 fold-*：reports/刚性折纸与板材变形研究.md 的说明图（折痕交点的规矩 · 厚床垫的折 · 横向分段对斜线 · 多出的 76 mm · 七条路）
-// 只用正投影、平涂、黑白加一种颜色（出图原则，CLAUDE.md，用户 2026-11-26）。颜色 = 项目三的石板蓝，只给斜折线与正在转的那几块。
+// 只用正投影、平涂、黑白加一种颜色（出图原则，CLAUDE.md，用户 2026-11-26）；axo、slats-3d 与动图是作者点名要的立体说明图，平行投影、平涂、不画明暗。颜色 = 项目三的石板蓝，只给斜折线与正在转的那几块。
 // 床与人体的数取 src/lib/site/case-sleep.ts（BED、BODY_POINTS，照 2607《折线位置表》），不另抄。
 // 分块的几何（斜线的端点 340、床宽 1200）、肩宽、转轴高度、角度、上身质心的位置是本稿的设定或估算，见 项目三_背板分块设计.md。
 // 人在剖面里按「跟着板转」画，是示意：真人躺在 220 mm 的床垫上会转得少一些。
 //
 // 用法：node scripts/sleep-backrest/draft.mjs [输出目录=项目三_背板分块]
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -728,10 +732,20 @@ function clipPoly(subject, clip) {
   }
   return out;
 }
+/** 轴测相机：c = 从场景指向相机的方向；Z 朝上 */
+const camera = (c) => { const cv = norm(c); const R = norm(cross(mul(cv, -1), [0, 0, 1])); const U = cross(R, mul(cv, -1)); return { cv, pr: (p) => [dot(p, R), -dot(p, U)] }; };
+/** 把一组 3D 点按相机放进屏幕上的框里 */
+function fit(pts, x, y, w, h, pr) {
+  let minX = Infinity; let maxX = -Infinity; let minY = Infinity; let maxY = -Infinity;
+  for (const p of pts) { const q = pr(p); minX = Math.min(minX, q[0]); maxX = Math.max(maxX, q[0]); minY = Math.min(minY, q[1]); maxY = Math.max(maxY, q[1]); }
+  const s = Math.min(w / (maxX - minX), h / (maxY - minY));
+  const ox = x + (w - (maxX - minX) * s) / 2 - minX * s;
+  const oy = y + (h - (maxY - minY) * s) / 2 - minY * s;
+  return { s, S: (p) => { const q = pr(p); return [ox + q[0] * s, oy + q[1] * s]; } };
+}
 function sheetAxo() {
   const keep = B_HIP;
   const st = { tip: 20, side: 1 };
-  const camera = (c) => { const cv = norm(c); const R = norm(cross(mul(cv, -1), [0, 0, 1])); const U = cross(R, mul(cv, -1)); return { cv, pr: (p) => [dot(p, R), -dot(p, U)] }; };
   const CAM1 = camera([0.8, 0.9, 1.6]); // 整张床：从出口那边、脚那头、偏上方看
   const CAM2 = camera([0.35, 1.2, 1.0]); // 髋那一段：从脚那头、稍偏出口那边看，髋线差不多横着
   const cols = [
@@ -793,14 +807,6 @@ function sheetAxo() {
     g += P([S(a1), S(add(a1, mul(u, 330)))], { stroke: ACC, w: 1, dash: '10 3 2 3' });
     g += P([S(a0), S(a1)], { stroke: ACC, w: o.axisW ?? 3.2 });
     return { g, a0, a1, u };
-  }
-  function fit(pts, x, y, w, h, pr) {
-    let minX = Infinity; let maxX = -Infinity; let minY = Infinity; let maxY = -Infinity;
-    for (const p of pts) { const q = pr(p); minX = Math.min(minX, q[0]); maxX = Math.max(maxX, q[0]); minY = Math.min(minY, q[1]); maxY = Math.max(maxY, q[1]); }
-    const s = Math.min(w / (maxX - minX), h / (maxY - minY));
-    const ox = x + (w - (maxX - minX) * s) / 2 - minX * s;
-    const oy = y + (h - (maxY - minY) * s) / 2 - minY * s;
-    return { s, S: (p) => { const q = pr(p); return [ox + q[0] * s, oy + q[1] * s]; } };
   }
 
   let g = '';
@@ -1040,7 +1046,7 @@ function sheetSlats() {
   const ox = 40;
   let g = HATCH;
   g += T(ox, 34, '座板远侧切成板条，往膝一级级降到 0', { size: 17, bold: true });
-  g += legendRow(ox, 62, [['fill', '翻起的背板'], ['fold', '板条的铰'], ['cut', '缝'], ['slat', '板条缝'], ['hatch', '背板盖住的三角，不动']]);
+  g += legendRow(ox, 62, [['fill', '翻起的背板'], ['fold', '铰'], ['cut', '缝'], ['slat', '板条缝'], ['hatch', '背板盖住的三角，不动']]);
   // ① 平面
   const s = 0.44;
   const Y0 = 700;
@@ -1060,7 +1066,7 @@ function sheetSlats() {
   g += P([X(B_HIP, HIP), X(B_HIP, KNEE)], { w: 0.8, stroke: MUTE });
   for (const sd of [1, -1]) g += crease(X(-sd * B_HIP, HIP), X(sd * A_HEAD, 0), 'fold');
   g += crease(X(-HALF, HIP), X(-B_HIP, HIP), 'cut');
-  g += P([X(B_HIP, HIP), X(HALF, HIP)], { w: 0.8, stroke: MUTE });
+  g += P([X(-B_HIP, HIP), X(HALF, HIP)], { w: 1 }); // 髋线：骨盆下那块和近侧侧板跟着背板抬，这一段是折（12-06 作者指出首版漏画）
   g += '</g>';
   g += box([[-HALF, Y0], [HALF, Y0], [HALF, Y1], [-HALF, Y1]], { w: 1.2 });
   g += P([X(-HALF, KNEE), X(HALF, KNEE)], { w: 1 });
@@ -1176,6 +1182,234 @@ function sheetSlats() {
   }
   B_HIP = keep;
   return { W: rx + 560, H: 960, body: g };
+}
+
+// ── 板条怎么抬：立体（12-06 作者：要看板子抬起来具体怎么动、怎么抬，这关系到背板的结构怎么做）
+//   轴测平涂，从远侧、脚那头、偏上方看；时间从左往右。只画板，床垫不画；板画在转轴那一层（之前的转轴都取在床垫顶面）。
+//   直杆的做法是示意（作者没定）：杆在远侧床边外面，膝那头一个支点；背板角上一根销插在杆的长槽里，翻身时带着杆转；
+//   每根板条远端伸出一根小销搭在杆上。
+const PLATE = 25; // 板厚（画图用）
+const BAR_OUT = 16; // 直杆在远侧床边外面多远
+const SLAT_CAM = camera([-0.42, 1.0, 0.62]); // 从远侧、脚那头、偏上方看：长铰差不多朝里，板条绕它转看得清
+const SLAT_VIEW = { Y0: HIP - 160, Y1: KNEE + 150, Xb: 100 }; // 只取远侧那半边、髋到膝那一段
+/** 翻 tip 度时：背板角在哪（座板坐标：横、往脚、高），直杆的高，各板条转多少 */
+function slatState(tip, G) {
+  const st = { back: 30, knee: 10, tip, side: 1 };
+  const a = G.toSeat(xf([-HALF, HIP, T_MAT], 'Pm', st));
+  const barTop = (fwd) => (a[2] <= 1e-9 ? 0 : (a[2] * (G.L0 - fwd)) / (G.L0 - a[1]));
+  const R = HALF - B_HIP;
+  const ang = [];
+  for (let k = 1; k <= SLAT_N; k++) ang.push(Math.asin(Math.min(1, barTop(G.cut(k - 1).far) / R)));
+  return { st, a, barTop, ang, alpha: Math.atan2(a[2], G.L0 - a[1]) };
+}
+/** 座板坐标里的一点（x, y, z = 床板平面坐标）→ 世界 */
+const seatPt = (p, st) => xf(p, 'seat', st);
+/** 板条上的一点：先绕骨盆外缘那条纵线（x = −B_HIP，z = 转轴那一层）转 th，再随座板 */
+function slatPt(p, th, st) {
+  const u = -B_HIP - p[0];
+  const w = p[2] - T_MAT;
+  return seatPt([-B_HIP - (u * Math.cos(th) - w * Math.sin(th)), p[1], T_MAT + u * Math.sin(th) + w * Math.cos(th)], st);
+}
+/** 这一刻要画的板：{ k, poly(平面), f(3D 点 → 世界), grp（先画 0，再 1，再 2）} */
+function slatPlates(S, G, Y0, Y1, Xb = HALF) {
+  const rect = [[-HALF, Y0], [Xb, Y0], [Xb, Y1], [-HALF, Y1]];
+  const out = [];
+  const PC = pieces();
+  out.push({ k: 'seat', poly: clipPoly([[-B_HIP, HIP], [HALF, HIP], [HALF, KNEE], [-B_HIP, KNEE]], rect), f: (p) => seatPt(p, S.st), grp: 0 });
+  out.push({ k: 'lip', poly: [[-HALF, HIP], [-B_HIP, HIP], [-HALF, HIP + G.F]], f: (p) => seatPt(p, S.st), grp: 0 });
+  out.push({ k: 'leg', poly: clipPoly([[-HALF, KNEE], [HALF, KNEE], [HALF, Y1], [-HALF, Y1]], rect), f: (p) => xf(p, 'leg', S.st), grp: 0 });
+  for (const k of ['Pp', 'B', 'T', 'Pm']) {
+    const poly = clipPoly(PC[k], rect);
+    if (poly.length > 2) out.push({ k, poly, f: (p) => xf(p, k, S.st), grp: 1, mv: moving(k, 1) });
+  }
+  for (let k = 1; k <= SLAT_N; k++) {
+    const c0 = G.cut(k - 1);
+    const c1 = G.cut(k);
+    const th = S.ang[k - 1];
+    out.push({ k: `s${k}`, poly: [[-B_HIP, HIP + c0.near], [-B_HIP, HIP + c1.near], [-HALF, HIP + c1.far], [-HALF, HIP + c0.far]], f: (p) => slatPt(p, th, S.st), grp: 2, slat: k, th });
+  }
+  return out;
+}
+/** 画一刻：板按组、组内按远近；返回 g 和几个要标注的点 */
+function slatScene(tip, Sx, G, o = {}) {
+  const { cv } = SLAT_CAM;
+  const S = slatState(tip, G);
+  const Y0 = o.Y0 ?? SLAT_VIEW.Y0;
+  const Y1 = o.Y1 ?? SLAT_VIEW.Y1;
+  const Xb = o.Xb ?? SLAT_VIEW.Xb;
+  const plates = slatPlates(S, G, Y0, Y1, Xb);
+  const avg = (ps) => mul(ps.reduce((a, b) => add(a, b), [0, 0, 0]), 1 / ps.length);
+  const depth = (pl) => dot(avg(pl.poly.map((p) => pl.f([p[0], p[1], T_MAT]))), cv);
+  plates.sort((a, b) => a.grp - b.grp || depth(a) - depth(b));
+  const body = o.body === false ? [] : bodyPolys();
+  let g = '';
+  for (const pl of plates) {
+    const n = pl.poly.length;
+    const top = pl.poly.map((p) => pl.f([p[0], p[1], T_MAT]));
+    const bot = pl.poly.map((p) => pl.f([p[0], p[1], T_MAT - PLATE]));
+    const cen = avg([...top, ...bot]);
+    for (let i = 0; i < n; i++) {
+      const quad = [top[i], top[(i + 1) % n], bot[(i + 1) % n], bot[i]];
+      const nrm = cross(sub(quad[1], quad[0]), sub(quad[3], quad[0]));
+      const outN = dot(nrm, sub(avg(quad), cen)) > 0 ? nrm : mul(nrm, -1);
+      if (dot(outN, cv) <= 0) continue;
+      g += P(quad.map(Sx), { close: true, fill: SOFT, stroke: INK, w: 0.7 });
+    }
+    const fill = pl.mv ? ACC_L : pl.slat ? '#ffffff' : '#ffffff';
+    g += P(top.map(Sx), { close: true, fill, stroke: 'none' });
+    for (const bp of body) {
+      const cl = clipPoly(bp, pl.poly);
+      if (cl.length > 2) g += `<g opacity="0.55">${P(cl.map((p) => Sx(pl.f([p[0], p[1], T_MAT]))), { close: true, fill: BODY, stroke: BODY, w: 0.5 })}</g>`;
+    }
+    if (pl.k === 'seat' && Xb > B_HIP) for (let j = 0; j <= SLAT_N; j++) { const c = G.cut(j); const tt = Math.min(1, (Xb - B_HIP) / (HALF - B_HIP)); g += P([Sx(pl.f([B_HIP, HIP + c.near, T_MAT])), Sx(pl.f([B_HIP + (HALF - B_HIP) * tt, HIP + c.near + (c.far - c.near) * tt, T_MAT]))], { stroke: MUTE, w: 0.7 }); }
+    g += P(top.map(Sx), { close: true, stroke: pl.slat ? ACC : INK, w: pl.slat ? 1.4 : 0.9 });
+  }
+  // 翻身的转轴（不动）与板条的长铰
+  {
+    const q = clipPoly([[-B_HIP, HIP], [A_HEAD, 0], [A_HEAD + 1, 0], [-B_HIP + 1, HIP]], [[-HALF, Y0], [Xb, Y0], [Xb, Y1], [-HALF, Y1]]);
+    const ys = q.map((p) => p[1]);
+    const ya = Math.min(...ys);
+    const p0 = xf([-B_HIP, HIP, T_MAT], 'B', S.st);
+    const p1 = xf([lineX(ya, 1), ya, T_MAT], 'B', S.st);
+    g += P([Sx(p0), Sx(p1)], { stroke: ACC, w: 2.2 });
+  }
+  const h0 = seatPt([-B_HIP, HIP, T_MAT], S.st);
+  const h1 = seatPt([-B_HIP, KNEE, T_MAT], S.st);
+  g += P([Sx(h0), Sx(h1)], { stroke: ACC, w: o.hingeW ?? 3.4 });
+  // 放平时板条远端在哪
+  g += P([Sx(seatPt([-HALF, HIP + G.F, T_MAT], S.st)), Sx(seatPt([-HALF, KNEE, T_MAT], S.st))], { stroke: MUTE, w: 1, dash: '4 3' });
+  // 直杆（远侧床边外面）、膝那头的支点、背板角上的销、各板条搭在杆上的小销
+  const xb = -HALF - BAR_OUT;
+  const barPt = (fwd) => seatPt([xb, HIP + fwd, T_MAT - PLATE + S.barTop(fwd)], S.st);
+  const kneeP = barPt(G.L0);
+  const Lb = G.L0 + 22;
+  const endF = G.L0 - Lb * Math.cos(S.alpha);
+  const endP = seatPt([xb, HIP + endF, T_MAT - PLATE + Lb * Math.sin(S.alpha)], S.st);
+  const tailP = seatPt([xb, HIP + G.L0 + 18 * Math.cos(S.alpha), T_MAT - PLATE - 18 * Math.sin(S.alpha)], S.st);
+  for (let k = 1; k <= SLAT_N; k++) {
+    const fwd = G.cut(k - 1).far;
+    const pl = plates.find((q) => q.slat === k);
+    const c = pl.f([-HALF, HIP + fwd + 8, T_MAT - PLATE]);
+    g += P([Sx(c), Sx(barPt(fwd + 8))], { stroke: INK, w: 1.6 });
+  }
+  const corner = xf([-HALF, HIP, T_MAT - PLATE], 'Pm', S.st);
+  const pinP = barPt(S.a[1]);
+  g += P([Sx(corner), Sx(pinP)], { stroke: INK, w: 1.6 });
+  g += P([Sx(endP), Sx(tailP)], { stroke: ACC, w: o.barW ?? 4.2, cap: 'round' });
+  for (let k = 1; k <= SLAT_N; k++) g += C(...Sx(barPt(G.cut(k - 1).far + 8)), 2.2, { fill: PAPER, stroke: INK, w: 1 });
+  g += C(...Sx(pinP), 3.4, { fill: PAPER, stroke: INK, w: 1.4 });
+  g += C(...Sx(kneeP), 3.6, { fill: INK, stroke: INK });
+  return { g, S, plates, pts: { h0, h1, kneeP, pinP, corner, endP, barPt } };
+}
+/** 这几刻里所有会出现的点，好让每一格用同一个比例 */
+function slatExtent(G, tips, o = {}) {
+  const pts = [];
+  for (const t of tips) {
+    const S = slatState(t, G);
+    for (const pl of slatPlates(S, G, o.Y0 ?? SLAT_VIEW.Y0, o.Y1 ?? SLAT_VIEW.Y1, o.Xb ?? SLAT_VIEW.Xb)) for (const p of pl.poly) for (const z of [T_MAT, T_MAT - PLATE]) pts.push(pl.f([p[0], p[1], z]));
+    pts.push(seatPt([-HALF - BAR_OUT, HIP - 30, T_MAT + 120], S.st));
+  }
+  return pts;
+}
+/** 各板条远端抬多高，写在远端旁边 */
+function slatHeights(sc, Sx, G) {
+  let g = '';
+  for (let k = 1; k <= SLAT_N; k++) {
+    const pl = sc.plates.find((q) => q.slat === k);
+    const fwd = (G.cut(k - 1).far + G.cut(k).far) / 2;
+    const q = Sx(pl.f([-HALF, HIP + fwd, T_MAT]));
+    g += T(q[0] - 6, q[1] - 8, `${r0((HALF - B_HIP) * Math.sin(sc.S.ang[k - 1]))}`, { size: 12, bold: true, anchor: 'end', halo: true });
+  }
+  return g;
+}
+/** 动图：同一个机位，翻 0 → 20 → 0，每半度一帧 */
+function slatsAnimFrames() {
+  const keep = B_HIP;
+  B_HIP = 180;
+  const G = slatGeom();
+  const w = 900;
+  const h = 620;
+  const F = fit(slatExtent(G, [0, 20]), 30, 80, w - 60, h - 110, SLAT_CAM.pr);
+  const frames = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 2;
+    const sc = slatScene(t, F.S, G);
+    let g = T(30, 38, `往出口那边翻 ${t % 1 ? t.toFixed(1) : t}°`, { size: 17, bold: true });
+    g += T(30, 62, '板条绕一根长铰转，远端搭在直杆上；直杆跟着背板角抬起 · 只画板 · 示意', { size: 12, fill: MUTE });
+    g += sc.g + (t ? slatHeights(sc, F.S, G) : '');
+    frames.push(sheet(w, h, g));
+  }
+  B_HIP = keep;
+  return { w, h, frames };
+}
+function sheetSlats3d() {
+  const keep = B_HIP;
+  B_HIP = 180;
+  const G = slatGeom();
+  const ox = 40;
+  let g = '';
+  g += T(ox, 34, '板条怎么抬：往出口那边翻的过程（轴测，从远侧、脚那头看）', { size: 17, bold: true });
+  g += legendRow(ox, 62, [['fill', '翻起的背板'], ['fold', '铰 · 直杆'], ['slat', '板条']]);
+  g += T(ox + 330, 62, '只画板，床垫不画 · 背 30°、腿 10° 已经抬好 · 直杆与销是示意', { size: 12, fill: MUTE });
+  // ① 四个时刻
+  const tips = [0, 7, 14, 20];
+  const fw = 330;
+  const fh = 230;
+  const fy = 112;
+  const ext = slatExtent(G, tips);
+  // 时间箭头
+  g += L(ox, fy - 14, ox + tips.length * fw - 40, fy - 14, { stroke: MUTE, w: 1 });
+  g += P([[ox + tips.length * fw - 48, fy - 18], [ox + tips.length * fw - 40, fy - 14], [ox + tips.length * fw - 48, fy - 10]], { close: true, fill: MUTE, stroke: MUTE });
+  g += T(ox + tips.length * fw - 40, fy - 22, '翻的过程', { size: 12, fill: MUTE, anchor: 'end' });
+  tips.forEach((t, i) => {
+    const x0 = ox + i * fw;
+    const F = fit(ext, x0, fy, fw - 20, fh, SLAT_CAM.pr);
+    const sc = slatScene(t, F.S, G, { hingeW: 2.6, barW: 3.2 });
+    g += sc.g;
+    g += T(x0 + 4, fy + fh + 26, `翻 ${t}°`, { size: 14, bold: true });
+    const hs = sc.S.ang.map((th) => (HALF - B_HIP) * Math.sin(th));
+    g += T(x0 + 64, fy + fh + 26, t ? `远端 ${hs.map(r0).join(' · ')}` : '全平', { size: 12, fill: MUTE });
+  });
+  // ② 翻到 20° 放大，标出零件
+  const by = fy + fh + 50;
+  const bw = 900;
+  const bh = 560;
+  const F = fit(slatExtent(G, [20]), ox, by, bw, bh, SLAT_CAM.pr);
+  const sc = slatScene(20, F.S, G);
+  g += sc.g;
+  const st = sc.S.st;
+  // 零件名：大块直接写在板上；小零件排在右边一列，引线尽量短
+  const on = (p, s, o = {}) => { const q = F.S(p); return T(q[0] + (o.dx ?? 0), q[1] + (o.dy ?? 0), s, { size: 12, anchor: 'middle', halo: true, fill: o.fill ?? INK }); };
+  g += on(xf([-400, HIP - 90, T_MAT], 'Pm', st), '背板（翻起）');
+  g += on(xf([0, HIP - 70, T_MAT], 'B', st), '骨盆下那块，不翻');
+  g += on(seatPt([-40, HIP + 250, T_MAT], st), '大腿下面，平');
+  {
+    const q0 = F.S(sc.pts.h0);
+    const q1 = F.S(sc.pts.h1);
+    const m = [q0[0] * 0.35 + q1[0] * 0.65, q0[1] * 0.35 + q1[1] * 0.65];
+    const ang = (Math.atan2(q1[1] - q0[1], q1[0] - q0[0]) * 180) / Math.PI + 180;
+    g += `<g transform="translate(${f1(m[0] - 14)},${f1(m[1] + 6)}) rotate(${f1(ang)})">${T(0, 0, '一根长铰，六根板条共用', { size: 12, anchor: 'middle', halo: true, fill: ACC })}</g>`;
+  }
+  const s3 = sc.plates.find((q) => q.slat === 3);
+  const col = [
+    [sc.pts.pinP, '背板角上的销，插在杆的长槽里'],
+    [seatPt([-585, HIP + G.F * 0.4, T_MAT], st), '被背板盖住的三角，不动'],
+    [s3.f([-HALF, HIP + G.cut(2).far + 8, T_MAT - PLATE]), '每根板条伸出一根小销，搭在杆上'],
+    [seatPt([-HALF, (HIP + G.F + KNEE) / 2, T_MAT], st), '放平时的远端（虚线）'],
+    [sc.pts.barPt(G.L0 - 60), '直杆，在床边外面'],
+    [sc.pts.kneeP, '膝那头的支点'],
+  ].map(([p, s]) => ({ q: F.S(p), s })).sort((a, b) => a.q[1] - b.q[1]);
+  const colX = Math.max(...col.map((c) => c.q[0])) + 70;
+  let yPrev = -Infinity;
+  for (const c of col) {
+    const ty = Math.max(c.q[1] + 4, yPrev + 26);
+    yPrev = ty;
+    g += L(c.q[0], c.q[1], colX - 6, ty - 4, { stroke: INK, w: 0.7 }) + C(c.q[0], c.q[1], 2, { fill: INK, stroke: INK });
+    g += T(colX, ty, c.s, { size: 12, halo: true });
+  }
+  g += slatHeights(sc, F.S, G);
+  B_HIP = keep;
+  return { W: Math.max(ox + tips.length * fw, colX + 220), H: by + bh + 30, body: g };
 }
 
 // ───────────────────────── 研究报告的说明图（12-05 作者：报告读不懂，画成图） ─────────────────────────
@@ -1696,7 +1930,7 @@ for (const b of [0, 180]) {
   B_HIP = keep;
 }
 
-const sheets = [['backrest-plan', sheetPlan()], ['backrest-tip', sheetTip()], ['backrest-getup', sheetGetup()], ['backrest-shear', sheetShear()], ['backrest-axo', sheetAxo()], ['backrest-edge', sheetEdge()], ['backrest-slats', sheetSlats()],
+const sheets = [['backrest-plan', sheetPlan()], ['backrest-tip', sheetTip()], ['backrest-getup', sheetGetup()], ['backrest-shear', sheetShear()], ['backrest-axo', sheetAxo()], ['backrest-edge', sheetEdge()], ['backrest-slats', sheetSlats()], ['backrest-slats-3d', sheetSlats3d()],
   ['fold-vertex', sheetVertex()], ['fold-hinge', sheetHinge()], ['fold-hillrom', sheetHillRom()], ['fold-surplus', sheetSurplus()], ['fold-options', sheetOptions()]];
 const files = sheets.map(([name, p]) => [name, { W: Math.ceil(p.W), H: Math.ceil(p.H), svg: sheet(Math.ceil(p.W), Math.ceil(p.H), p.body) }]);
 for (const [name, p] of files) writeFileSync(join(OUT, `${name}.svg`), p.svg);
@@ -1709,6 +1943,23 @@ try {
     await pg.setContent(`<html><body style="margin:0">${p.svg}</body></html>`);
     await pg.screenshot({ path: join(OUT, `${name}.png`), clip: { x: 0, y: 0, width: p.W, height: p.H } });
     await pg.close();
+  }
+  // 动图：板条怎么抬（12-06）
+  {
+    const A = slatsAnimFrames();
+    const dir = join(tmpdir(), `slats-anim-${process.pid}`);
+    mkdirSync(dir, { recursive: true });
+    const pg = await b.newPage({ viewport: { width: A.w, height: A.h }, deviceScaleFactor: 1 });
+    const bufs = [];
+    for (const svg of A.frames) { await pg.setContent(`<html><body style="margin:0">${svg}</body></html>`); bufs.push(await pg.screenshot({ clip: { x: 0, y: 0, width: A.w, height: A.h } })); }
+    await pg.close();
+    const n = bufs.length - 1;
+    const seq = [...Array(10).fill(0), ...bufs.map((_, i) => i), ...Array(16).fill(n), ...bufs.map((_, i) => n - i), ...Array(6).fill(0)];
+    seq.forEach((i, j) => writeFileSync(join(dir, `f${String(j).padStart(4, '0')}.png`), bufs[i]));
+    const gif = join(OUT, 'backrest-slats-move.gif');
+    const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', '12', '-i', join(dir, 'f%04d.png'), '-vf', 'split[a][b];[a]palettegen=max_colors=64:stats_mode=diff[p];[b][p]paletteuse=dither=none', '-loop', '0', gif]);
+    rmSync(dir, { recursive: true, force: true });
+    if (r.status !== 0) console.log('（没有 ffmpeg，动图没出）', String(r.stderr ?? r.error));
   }
   await b.close();
 } catch (e) {
