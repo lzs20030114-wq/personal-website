@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  A_HEAD, GETUP, HALF, HIP, KNEE, PELVIS_EDGE, T_MAT,
+  A_HEAD, GETUP, HALF, HIP, KNEE, LEN, PELVIS_EDGE, T_MAT,
   hipStep, lineX, pieces, slatGeom, slatPoly, slatPt, slatState, xf, yCross, type V2, type V3,
 } from './backrest';
 
@@ -53,6 +53,37 @@ describe('背板分块', () => {
     expect(deck[0]).toBeCloseTo(top[0], 9);
     expect(deck[1]).toBeCloseTo(top[1], 9);
     expect(deck[2]).toBeCloseTo(top[2] - T_MAT, 9);
+  });
+});
+
+describe('腿：膝往上拱，小腿板落回床架（设计稿 §7、§9，案例页 FIG.05）', () => {
+  const d = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  for (const Z of [T_MAT, 0]) {
+    it(`转轴在${Z ? '床垫顶面' : '床板面'}：腿 10° 时床尾不翘、膝最高、小腿板长度不变`, () => {
+      const st = { back: 30, knee: 10, tip: 20, side: 1 as const };
+      for (const x of [-HALF, 0, 300]) {
+        const kneeSeat = xf([x, KNEE, 0], 'seat', st, PELVIS_EDGE, Z);
+        const kneeLeg = xf([x, KNEE, 0], 'leg', st, PELVIS_EDGE, Z);
+        const foot = xf([x, LEN, 0], 'leg', st, PELVIS_EDGE, Z);
+        // 膝处的铰：座板与小腿板共用
+        expect(d(kneeLeg, kneeSeat)).toBeLessThan(1e-9);
+        // 床尾那头落在床架上
+        expect(foot[2]).toBeCloseTo(0, 9);
+        expect(d(foot, kneeLeg)).toBeCloseTo(LEN - KNEE, 9);
+        // 膝抬起约 69（399·sin10°），床尾那头比膝低：膝往上拱，不是和背板成 V
+        expect(kneeLeg[2]).toBeGreaterThan(60);
+        expect(foot[2]).toBeLessThan(kneeLeg[2]);
+        // 床垫顶面在膝处连着；床尾那头顶面仍在小腿板上方 T_MAT
+        expect(d(xf([x, KNEE, T_MAT], 'leg', st, PELVIS_EDGE, Z), xf([x, KNEE, T_MAT], 'seat', st, PELVIS_EDGE, Z))).toBeLessThan(1e-9);
+        expect(d(xf([x, LEN, T_MAT], 'leg', st, PELVIS_EDGE, Z), foot)).toBeCloseTo(T_MAT, 9);
+      }
+    });
+  }
+  it('腿不抬时小腿板一点不动', () => {
+    for (const p of [[-300, 1500, 0], [200, LEN, T_MAT], [0, KNEE + 10, -25]] as V3[]) {
+      const q = xf(p, 'leg', { back: 30, tip: 20, side: 1 }, PELVIS_EDGE);
+      expect(d(q, p)).toBeLessThan(1e-9);
+    }
   });
 });
 

@@ -14,9 +14,11 @@ import { BED, BODY_POINTS } from '../site/case-sleep';
  * bHip = 0 是 12-04 第一版（两条线都从髋的中点出发）；bHip = 180（骨盆外缘）时两条线在下背交叉，
  * 背板分四块：床头三角 T、骨盆下的三角 B（永远不翻）、两侧侧板 Pm（−X）与 Pp（+X）。
  *
- * 动作（按起身的顺序）：腿 knee°（座板连腿绕髋线抬起）→ 背 back°（背板绕髋线抬起）
+ * 动作（按起身的顺序）：腿 knee°（座板，即大腿那一段，绕髋线抬起；膝那道往上拱，小腿板在膝处和座板铰在
+ * 床板面、床尾那头落在床架上滑，设计稿 §7、§9，站上案例页 FIG.05 的画法）→ 背 back°（背板绕髋线抬起）
  * → 翻 tip°（往 side 那边：side 那侧的侧板不动，三角板和另一侧的侧板绕 side 那条斜线抬起）。
- * 转轴都取在床垫顶面（本稿的设定，见设计稿 §10）。
+ * 髋与翻身的转轴都取在床垫顶面（本稿的设定，见设计稿 §5、§10）。
+ * 2026-12-06 更正：此前 xf 把小腿板当成座板的一部分，腿一抬床尾整个翘起来，和背板成 V，不是设计的动作。
  */
 
 export type V3 = [number, number, number];
@@ -25,7 +27,7 @@ export type PieceKey = 'T' | 'Pp' | 'Pm' | 'B' | 'seat' | 'leg';
 export interface BedPose {
   /** 背板抬起的角度（°） */
   back?: number;
-  /** 座板连腿抬起的角度（°） */
+  /** 座板（大腿那一段）绕髋线抬起的角度（°）；膝往上拱，小腿板落回床架 */
   knee?: number;
   /** 翻身的角度（°） */
   tip?: number;
@@ -102,7 +104,8 @@ export const moving = (piece: string, side: number) => piece === 'T' || (side > 
 /** 床板坐标里的一点，按状态变到世界（仍以床板面为 Z=0，Y 不变方向） */
 export function xf(p: V3, piece: string, st: BedPose, bHip: number, zAxis: number = Z_HIP): V3 {
   let q = p;
-  if (piece === 'seat' || piece === 'leg') {
+  if (piece === 'leg') return legXf(p, st, bHip, zAxis);
+  if (piece === 'seat') {
     if (st.knee) q = rot(q, [0, HIP, zAxis], [1, 0, 0], deg(st.knee)); // 绕 X 正向：Y>HIP 的点抬起
     return q;
   }
@@ -112,6 +115,27 @@ export function xf(p: V3, piece: string, st: BedPose, bHip: number, zAxis: numbe
   }
   if (st.back) q = rot(q, [0, HIP, zAxis], [1, 0, 0], -deg(st.back)); // Y<HIP 的点抬起
   return q;
+}
+
+/** 小腿板：床板面这一层是刚体——在膝处和座板铰在床板面，床尾那头落在床架上（z = 0），随膝抬起沿床架滑。
+ *  床垫顶面（z > 0）在膝处和座板那块连着：顶面从座板在膝处的顶边，到床尾渐渐过渡回小腿板自己的顶面
+ *  （膝那道是峰折，底面不切，设计稿 §9；顶面这样画是示意，不算泡沫怎么被拉长）。 */
+export function legXf(p: V3, st: BedPose, bHip: number, zAxis: number = Z_HIP): V3 {
+  const K = xf([p[0], KNEE, 0], 'seat', st, bHip, zAxis); // 膝处的铰（床板面）
+  const L = LEN - KNEE;
+  const s = Math.max(-1, Math.min(1, K[2] / L)); // 小腿板往床尾斜下的角的正弦
+  const c = Math.sqrt(1 - s * s);
+  const rigid = (y: number, z: number): V3 => {
+    const dy = y - KNEE;
+    return [p[0], K[1] + dy * c + z * s, K[2] - dy * s + z * c];
+  };
+  const q = rigid(p[1], p[2]);
+  if (p[2] <= 0) return q;
+  const seatTop = xf([p[0], KNEE, T_MAT], 'seat', st, bHip, zAxis);
+  const own = rigid(KNEE, T_MAT);
+  const u = Math.max(0, Math.min(1, (p[1] - KNEE) / L));
+  const w = (1 - u) * Math.min(1, p[2] / T_MAT);
+  return [q[0], q[1] + (seatTop[1] - own[1]) * w, q[2] + (seatTop[2] - own[2]) * w];
 }
 
 /** 背板这一侧、紧贴髋线的床垫顶面，翻身后比座板顶面高多少（只看翻身，背与腿都放平） */

@@ -45,33 +45,52 @@ const SLAT_COUNTS = [6, 8, 10] as const;
 const PLATE = 25; // 床板厚（画图用）
 const BAR_OUT = 16; // 直杆在床边外面多远
 
-/** 起身过程：腿 → 背 → 翻 → 停一会儿 → 原路放回（设计稿 §7 的顺序与角度；快慢是演示值） */
-const SEQ: { to: Partial<Pose>; dur: number; zh: string; en: string }[] = [
-  { to: { knee: GETUP.knee }, dur: 1.8, zh: '腿抬起', en: 'Legs up' },
-  { to: { back: GETUP.back }, dur: 2.6, zh: '背抬起', en: 'Back up' },
-  { to: { tip: GETUP.tip }, dur: 2.8, zh: '往出口那边翻', en: 'Tip toward the exit' },
-  { to: {}, dur: 2.4, zh: '停住', en: 'Hold' },
-  { to: { tip: 0 }, dur: 2.2, zh: '翻回', en: 'Tip back' },
-  { to: { back: 0 }, dur: 2.2, zh: '背放下', en: 'Back down' },
-  { to: { knee: 0 }, dur: 1.6, zh: '腿放下', en: 'Legs down' },
-  { to: {}, dur: 1.4, zh: '平躺', en: 'Flat' },
+/**
+ * 一遍起身（设计稿 §7 的顺序与角度、§8 到点前的三小步）。
+ * 起身那三步（腿 · 背 · 翻）按设计稿的目标时长放；到点前十分钟、离床后放平约 60 s，这两段快放。
+ * gone = 人在不在床上（0 在 · 1 已下床）：设计稿里各段是人离床以后才放平的。
+ */
+type Step = { to: Partial<Pose>; gone?: number; dur: number; zh: string; en: string };
+const PRE = 3.3; // §8：到点前 −9、−6、−3 分钟各抬一次背，每次约 3.3°、约 1 秒
+const SEQ: Step[] = [
+  { to: {}, dur: 1.6, zh: '睡着 · 平躺', en: 'Asleep · flat' },
+  { to: { back: PRE }, dur: 0.9, zh: '到点前 9 分钟 · 背抬一小下（假设，快放）', en: '9 min before · back up a step (assumed, sped up)' },
+  { to: {}, dur: 0.8, zh: '到点前 9 分钟 · 背抬一小下（假设，快放）', en: '9 min before · back up a step (assumed, sped up)' },
+  { to: { back: 2 * PRE }, dur: 0.9, zh: '到点前 6 分钟 · 再一小下', en: '6 min before · another step' },
+  { to: {}, dur: 0.8, zh: '到点前 6 分钟 · 再一小下', en: '6 min before · another step' },
+  { to: { back: GETUP.back / 3 }, dur: 0.9, zh: '到点前 3 分钟 · 背停在约 10°', en: '3 min before · back at about 10°' },
+  { to: {}, dur: 1.4, zh: '到点 · 人按键起身', en: 'Wake time · the person presses the key' },
+  { to: { knee: GETUP.knee }, dur: 5, zh: '1 · 腿抬 10°（约 5 秒）', en: '1 · Legs 10° (about 5 s)' },
+  { to: { back: GETUP.back }, dur: 7, zh: '2 · 背 10° → 30°（约 7 秒）', en: '2 · Back 10° → 30° (about 7 s)' },
+  { to: { tip: GETUP.tip }, dur: 7, zh: '3 · 往出口那边翻 20°（约 7 秒）', en: '3 · Tip 20° to the exit (about 7 s)' },
+  { to: {}, dur: 1.6, zh: '停住', en: 'Hold' },
+  { to: {}, gone: 1, dur: 1.8, zh: '4 · 人自己下床', en: '4 · The person gets off' },
+  { to: { knee: 0, back: 0, tip: 0 }, gone: 1, dur: 6, zh: '5 · 离床后各段放平（约 60 秒，快放）', en: '5 · Off the bed, all lower (about 60 s, sped up)' },
+  { to: {}, gone: 0, dur: 1.2, zh: '平躺', en: 'Flat' },
 ];
 const SEQ_T = SEQ.reduce((a, s) => a + s.dur, 0);
 const ease = (u: number) => u * u * (3 - 2 * u);
-function poseAt(t: number): { pose: Pose; stage: number } {
+function poseAt(t: number): { pose: Pose; gone: number; stage: number } {
   let p: Pose = { knee: 0, back: 0, tip: 0 };
+  let g = 0;
   let rest = ((t % SEQ_T) + SEQ_T) % SEQ_T;
   for (let i = 0; i < SEQ.length; i++) {
     const s = SEQ[i];
     const end: Pose = { ...p, ...s.to };
+    const g1 = s.gone ?? g;
     if (rest <= s.dur) {
       const e = ease(Math.min(1, rest / s.dur));
-      return { pose: { knee: p.knee + (end.knee - p.knee) * e, back: p.back + (end.back - p.back) * e, tip: p.tip + (end.tip - p.tip) * e }, stage: i };
+      return {
+        pose: { knee: p.knee + (end.knee - p.knee) * e, back: p.back + (end.back - p.back) * e, tip: p.tip + (end.tip - p.tip) * e },
+        gone: g + (g1 - g) * e,
+        stage: i,
+      };
     }
     rest -= s.dur;
     p = end;
+    g = g1;
   }
-  return { pose: p, stage: SEQ.length - 1 };
+  return { pose: p, gone: g, stage: SEQ.length - 1 };
 }
 
 // 转盘（Z 朝上）的姿态：环绕角 yaw、俯仰 pitch（负 = 从上往下看）。渲染系里 x 已取反，见文件头。
@@ -105,7 +124,7 @@ const C_FLOOR: RGB = [0.3, 0.32, 0.34];
 /** 平面上的一块：role 决定它怎么动 */
 interface PlanPiece {
   key: string;
-  role: 'tip' | 'back' | 'seat' | 'slat';
+  role: 'tip' | 'back' | 'seat' | 'leg' | 'slat';
   poly: V2[];
   slat?: number;
   /** 贴在这块床垫顶面上的人（已按这块裁好的凸多边形） */
@@ -162,7 +181,7 @@ function planPieces(scheme: SchemeKey, G: SlatGeom | null): PlanPiece[] {
   } else {
     out.push({ key: 'seat', role: 'seat', poly: [[-HALF, HIP], [HALF, HIP], [HALF, KNEE], [-HALF, KNEE]] });
   }
-  out.push({ key: 'leg', role: 'seat', poly: [[-HALF, KNEE], [HALF, KNEE], [HALF, LEN], [-HALF, LEN]] });
+  out.push({ key: 'leg', role: 'leg', poly: [[-HALF, KNEE], [HALF, KNEE], [HALF, LEN], [-HALF, LEN]] });
   const tris = bodyTris();
   return out.map((pc) => ({
     ...pc,
@@ -212,7 +231,7 @@ class Tris {
 
 const COPY = {
   zh: {
-    aria: '项目三背板怎么抬：床板、床垫与人的立体模型；按起身的顺序腿抬起、背抬起、往出口那边翻；可切方案、出口在哪边、板条数、转轴放在哪一层，可拖拽旋转',
+    aria: '项目三背板怎么抬：床板、床垫与人的立体模型；按起身的顺序到点前背抬到约 10°、腿抬起（膝往上拱）、背抬到 30°、往出口那边翻，人下床后各段放平；可切方案、出口在哪边、板条数、转轴放在哪一层，可拖拽旋转',
     kicker: '实验 3-1 / 项目三',
     title: '背板怎么抬',
     sub: { mid: '第一版 · 两条斜线从髋的中点出发', edge: '两条斜线从骨盆外缘出发，在下背交叉', slats: '骨盆外缘 · 座板远侧切成板条，往膝一级级降到 0' },
@@ -228,7 +247,7 @@ const COPY = {
     noGl: '这台机器跑不了 3D',
   },
   en: {
-    aria: 'Project III, how the backrest lifts: a 3D model of the bed boards, mattress and a person; in getting-up order the legs lift, the back lifts and the bed tips toward the exit; scheme, exit side, number of slats and the layer the pivots sit on can be switched; drag to orbit',
+    aria: 'Project III, how the backrest lifts: a 3D model of the bed boards, mattress and a person; in getting-up order the back is at about 10° by wake time, the thighs lift with the knee rising, the back lifts to 30° and the bed tips toward the exit, then everything lowers once the person is off; scheme, exit side, number of slats and the layer the pivots sit on can be switched; drag to orbit',
     kicker: 'Lab 3-1 / Project III',
     title: 'How the backrest lifts',
     sub: { mid: 'First draft · both diagonals start at the middle of the hip line', edge: 'Both diagonals start at the pelvis edges and cross at the lower back', slats: 'Pelvis edge · the far side of the seat cut into slats that step down to the knee' },
@@ -262,7 +281,7 @@ export function BackrestBench({
   const [scheme, setScheme] = useState<SchemeKey>('slats');
   const [side, setSide] = useState<1 | -1>(1);
   const [slatN, setSlatN] = useState<(typeof SLAT_COUNTS)[number]>(6);
-  const [axis, setAxis] = useState<AxisKey>('deck');
+  const [axis, setAxis] = useState<AxisKey>('top');
   const [paused, setPaused] = useState(false);
   const [pose, setPose] = useState<Pose>({ knee: 0, back: 0, tip: 0 });
   const [stage, setStage] = useState(0);
@@ -321,7 +340,7 @@ export function BackrestBench({
     let lastPose = '';
     let lastRead = '';
 
-    const draw = (P: Pose): void => {
+    const draw = (P: Pose, gone = 0): void => {
       const c = cfg.current;
       const sch = BACKREST_SCHEMES.find((s) => s.key === c.scheme)!;
       const b = sch.bHip;
@@ -338,6 +357,7 @@ export function BackrestBench({
       const mapOf = (pc: PlanPiece) => {
         if (pc.role === 'slat') { const th = S.ang[(pc.slat ?? 1) - 1]; return (p: V3) => slatPt(p, th, st, b, Z); }
         if (pc.role === 'seat') return (p: V3) => xf(p, 'seat', st, b, Z);
+        if (pc.role === 'leg') return (p: V3) => xf(p, 'leg', st, b, Z);
         return (p: V3) => xf(p, pc.key, st, b, Z);
       };
 
@@ -379,7 +399,9 @@ export function BackrestBench({
       renderer.drawDynamicMesh(groups.board.f32(), BOARD[0], BOARD[1]);
       renderer.drawDynamicMesh(groups.tip.f32(), TIP[0], TIP[1]);
       renderer.drawDynamicMesh(groups.slat.f32(), SLAT[0], SLAT[1]);
-      if (c.showBody) renderer.drawDynamicMesh(groups.body.f32(), FIG[0], FIG[1]);
+      // 人：下床那一段淡出（设计稿 §7 第 4–5 步：人离床以后各段才放平）
+      const bodyA = c.showBody ? 1 - gone : 0;
+      if (bodyA > 0.985) renderer.drawDynamicMesh(groups.body.f32(), FIG[0], FIG[1]);
       renderer.drawLines(edges, C_EDGE, 0.006);
       // 地面上放平时的床边（参照）
       const fz = -PLATE - 4;
@@ -388,6 +410,7 @@ export function BackrestBench({
       if (c.showAxes) {
         const ax: { a: Vec3; b: Vec3 }[] = [];
         ax.push({ a: vec(xf([-HALF - 40, HIP, Z], 'seat', st, b, Z)), b: vec(xf([HALF + 40, HIP, Z], 'seat', st, b, Z)) });
+        ax.push({ a: vec(xf([-HALF - 40, KNEE, 0], 'seat', st, b, Z)), b: vec(xf([HALF + 40, KNEE, 0], 'seat', st, b, Z)) }); // 膝：座板与小腿板的铰，在床板面
         ax.push({ a: vec(xf([-b, HIP, Z], 'Pp', st, b, Z)), b: vec(xf([A_HEAD, 0, Z], 'Pp', st, b, Z)) });
         if (c.scheme === 'slats') ax.push({ a: vec(xf([-b, HIP, Z], 'seat', st, b, Z)), b: vec(xf([-b, KNEE, Z], 'seat', st, b, Z)) });
         renderer.drawLines(ax, C_AXIS, 0.012);
@@ -409,6 +432,7 @@ export function BackrestBench({
         renderer.drawLines(segs, C_AXIS, 0.012);
         renderer.drawDots([vec(bar(G.L0))], 5, C_AXIS);
       }
+      if (bodyA > 0.02 && bodyA <= 0.985) renderer.drawDynamicMesh(groups.body.f32(), FIG[0], FIG[1], bodyA);
       // 半透明床垫最后画，从远到近
       if (c.matt > 0.02) {
         renderer.drawLines(medges, C_MEDGE, 0.006);
@@ -437,16 +461,18 @@ export function BackrestBench({
         if (viewAnim.u >= 1) viewAnim = null;
       }
       let P: Pose;
+      let gone = 0;
       if (manualRef.current) P = manualRef.current;
       else {
         if (!cfg.current.paused) t += dt;
         const at = poseAt(t);
         P = at.pose;
+        gone = at.gone;
         setStage((s) => (s === at.stage ? s : at.stage));
       }
       const pk = `${P.knee.toFixed(1)}/${P.back.toFixed(1)}/${P.tip.toFixed(1)}`;
       if (pk !== lastPose) { lastPose = pk; setPose(P); }
-      draw(P);
+      draw(P, gone);
     };
 
     apiRef.current = {
@@ -537,7 +563,7 @@ export function BackrestBench({
           <div className="dim">{L.sub[scheme]}</div>
           <div className="dim">{L.exit[side]} · {L.axis[axis]}</div>
         </div>
-        <div className="lab-hud br">
+        <div className="lab-hud br" style={{ maxWidth: '48%' }}>
           <div className="num">
             {tx2('腿', 'Legs')} {pose.knee.toFixed(0)}° · {tx2('背', 'Back')} {pose.back.toFixed(0)}° · {tx2('翻', 'Tip')} {pose.tip.toFixed(0)}°
           </div>
@@ -576,10 +602,10 @@ export function BackrestBench({
               {seg(slatN, SLAT_COUNTS.map((n) => ({ key: n, label: String(n), disabled: scheme !== 'slats' })), (k) => setSlatN(k))}
             </div>
             <div className="grp">
-              <LabControlLabel help={['转轴放在床板面：板直接用铰连起来，床垫在折处被挤（半透明的块会叠在一起）。放在床垫顶面（设计稿的设定）：床垫顶面不挤，板在下面绕一条看不见的轴转、底下张开缝。两种情况下转轴那一层的动作完全一样。', 'Pivots on the boards: the boards are hinged directly and the mattress is squeezed at the folds (the translucent blocks overlap). Pivots at the mattress top (the design draft’s setting): the top is not squeezed, and the boards turn about a pivot above them, opening gaps underneath. The motion at the pivot layer is the same either way.']} lang={lang}>
+              <LabControlLabel help={['髋与翻身的转轴放在床垫顶面（设计稿的设定，默认）：床垫顶面不挤，板在下面绕一条看不见的轴转、底下张开缝。放在床板面：板直接用铰连起来，床垫在折处被挤（半透明的块会叠在一起）。两种情况下转轴那一层的动作完全一样。膝那道铰两种都在床板面。', 'Hip and tipping pivots at the mattress top (the design draft’s setting, the default): the top is not squeezed, and the boards turn about a pivot above them, opening gaps underneath. Pivots on the boards: the boards are hinged directly and the mattress is squeezed at the folds (the translucent blocks overlap). The motion at the pivot layer is the same either way. The knee hinge is on the boards in both.']} lang={lang}>
                 {tx2('转轴在', 'Pivots')}
               </LabControlLabel>
-              {seg(axis, [{ key: 'deck' as const, label: tx2('床板面', 'Boards') }, { key: 'top' as const, label: tx2('床垫顶面', 'Mattress top') }], (k) => setAxis(k))}
+              {seg(axis, [{ key: 'top' as const, label: tx2('床垫顶面', 'Mattress top') }, { key: 'deck' as const, label: tx2('床板面', 'Boards') }], (k) => setAxis(k))}
             </div>
           </div>
           <div className="lab-ctl__row">
@@ -589,7 +615,7 @@ export function BackrestBench({
                 {tx2('从头起身', 'Get up again')}
               </button>
             </div>
-            {slider('knee', '腿', 'Legs', 20, ['座板连腿绕髋线抬起的角度；起身时先抬到 10°。拖动即停下自动播放。', 'Angle the seat and legs lift about the hip line; getting up starts at 10°. Dragging stops the playback.'])}
+            {slider('knee', '腿', 'Legs', 20, ['大腿那一段（座板）绕髋线抬起的角度，膝往上拱，小腿板在膝处铰着、床尾那头落在床架上滑；起身时先抬到 10°，人不往床尾滑。拖动即停下自动播放。', 'Angle the thigh section (the seat) lifts about the hip line: the knee rises, and the calf board, hinged at the knee, rests on the frame at the foot end and slides. Getting up starts at 10° so the person does not slide down. Dragging stops the playback.'])}
             {slider('back', '背', 'Back', 50, ['背板绕髋线抬起的角度；起身时抬到 30°。', 'Angle the backrest lifts about the hip line; 30° when getting up.'])}
             {slider('tip', '翻', 'Tip', 30, ['往出口那边翻的角度；起身时翻到 20°。板条的切法按 30° / 10° / 20° 这个姿态定，停在别的角度时可以看对不对得上。', 'Angle the bed tips toward the exit; 20° when getting up. The slat cuts are set for the 30° / 10° / 20° pose, so other angles show how far they drift.'])}
             <LabFold>
@@ -602,7 +628,7 @@ export function BackrestBench({
               <div className="grp">
                 <label><input type="checkbox" checked={showBody} onChange={(e) => setShowBody(e.target.checked)} />{tx2('人', 'Person')}</label>
                 <label><input type="checkbox" checked={showAxes} onChange={(e) => setShowAxes(e.target.checked)} />{tx2('转轴', 'Pivots')}</label>
-                <label title={tx2('示意：直杆在远侧床边外面，膝那头一个支点，背板角上一根销插在杆的长槽里带着杆转；只在转轴放在床板面时画', 'Sketch: a bar outside the far edge, pivoted at the knee end and carried by a pin on the back corner in a slot; drawn only with the pivots on the boards')}>
+                <label title={tx2('示意：直杆在远侧床边外面，膝那头一个支点，背板角上一根销插在杆的长槽里带着杆转；只在转轴放在床板面时画（这根杆是按板那一层的转轴算的）', 'Sketch: a bar outside the far edge, pivoted at the knee end and carried by a pin on the back corner in a slot; drawn only with the pivots on the boards (it is worked out for pivots at the board layer)')}>
                   <input type="checkbox" checked={showBar} disabled={scheme !== 'slats'} onChange={(e) => setShowBar(e.target.checked)} />{tx2('直杆', 'Bar')}
                 </label>
                 <label><input type="checkbox" checked={persp} onChange={(e) => { setPersp(e.target.checked); apiRef.current?.setPersp(e.target.checked); }} />{tx2('透视', 'Perspective')}</label>
