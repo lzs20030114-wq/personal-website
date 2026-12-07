@@ -158,7 +158,7 @@ export const LAB_INDEX: readonly LabGroup[] = [
         label: "",
         sub: "",
         benches: [
-          { no: "3-1", title: "How the backrest lifts", kernel: "3d", description: 'The back lifts, then the bed tips toward the exit: boards, mattress and a person in 3D, with three ways of dividing the backrest.', meta: '3 schemes · 2 exits · WebGL', kind: 'WebGL · bed geometry', verb: 'drag to orbit' },
+          { no: "3-1", title: "How the backrest lifts", kernel: "3d", description: 'The legs lift, then the upper body, and the bed tilts to one side: boards, mattress and a person in 3D, with three ways of cutting the backrest.', meta: '3 schemes · 2 directions · WebGL', kind: 'WebGL · bed geometry', verb: 'drag to orbit' },
         ],
       },
     ],

@@ -4,7 +4,7 @@ slug: project-iii
 date: 2026-08
 selected: true
 order: 3
-summary: 'A bed that gets people who find it hard to get up out of bed. Light, vibration, sound and one bed movement run in sequence. Concept design in progress.'
+summary: 'A bed for people who have difficulty getting up. Light, vibration, sound and one bed movement wake them in sequence. Concept design in progress.'
 role:
   - Research
   - Concept design
@@ -19,7 +19,7 @@ progress:
 # 中文侧元数据（案例页有中英切换，published 条目必填）；中文正文见同目录 index.zh.mdx
 zh:
   title: Project III
-  summary: 一张只做一件事的床，帮起床困难的人起床。光、振动、声音和一次床体动作按先后配合，由床自己执行。概念设计进行中。
+  summary: 为起床困难的人设计的床，用灯光、振动、声音和一次床体动作按先后顺序唤醒。概念设计进行中。
   role:
     - 研究
     - 概念设计
@@ -34,144 +34,166 @@ zh:
 status: published
 ---
 
-{/* 2026-12-02, third version. Order set by the author: the person and the moment → the idea → one night → hardware →
-    app → where it stands. Show the design first, then how it is used, then how each part is designed; the basis and
-    the references sit in a collapsed block at the end.
-    Content comes from the author's documents in the 2607 repository (purpose statement of 1 December, hardware scope
-    v1.2, timing table v0.2, fold-position table); the app section uses the two jobs that remain from the function
-    list of 20 November. Hardware figures are schematics of position, app figures are wireframes drawn by the site;
-    both wait for the author's model and screens. On 3 December, after the author's read: the first section has a
-    plain title, opens with the study the project grew out of, then the survey group and the chosen situation, and
-    takes in the note on where the survey comes from. After a self-review on 2 December: the lead is gone (it repeated the
-    header summary and the idea); the first section says who the survey group is and that living alone in a rented
-    room is the situation the design chose; the prose under the night strip keeps only the rules the figure cannot
-    show; the backrest section shows how it moves (FIG.05); the note on where the survey comes from moved to the last
-    section. Drafted by the site, awaiting the author's read-through.
-    Written independently of the Chinese side, but the number of h2 sections and the slot ids must match index.zh.mdx
-    (content.test.ts checks both). */}
+{/* 2026-12-07: the rewritten text, reviewed by the author round by round. Figures are numbered in page order, and every
+    screenshot is replaced by a figure drawn for the page or by a live bench (design-ref/MAPPING.md §94).
+    Slot ids, their order and the number of h2 sections must match the other language (content.test.ts). */}
 
-## Where it comes from, and who it is for
+## Survey findings and target group
 
-This project grew out of user research. From May 2026 the author was an intern at Tsinghua University's Future Lab, on a study the lab ran with DeRucci, a Chinese mattress brand. The study looked at smart sleep products around 2030. The author worked on the part about people and their needs: literature review, survey, interviews and personas.
+This project developed from a user research study. From May 2026, the author interned at Tsinghua University's Future Lab and joined a study of smart sleep products for around 2030, run jointly with the Chinese mattress brand DeRucci. The author was responsible for the work on user needs, which comprised a literature review, a survey, interviews and personas.
 
-The research group ran a sleep survey and collected 634 responses. In it, 150 people list difficulty getting up as a main problem after sleep. Of these, 84.7% wake but do not want to get up, and 46.0% set several alarms. Seven in ten of this group are under 30, nearly six in ten are students, and more than three quarters sleep alone at night. Within the study the author wrote a persona for this group. [→ log 2026-07-21](/archive#log-2026-07-21-182294923021093)
+The research team ran a sleep survey with 634 respondents, 150 of whom listed difficulty getting up as a main problem after waking. Of these 150 people, 84.7% did not want to get up after waking, and 46.0% needed to set several alarms.
 
-From August the author started a project of their own from this group, and in November settled on a bed as its form. [→ log 2026-08-14](/archive#log-2026-08-14-2) [→ log 2026-11-23](/archive#log-2026-11-23-1232607003)
+The proportion of this group sleeping less than 7 hours on weekdays was the same as across all responses, but the group went to bed later. In this group, 60.7% went to bed after midnight, compared with 41.0% across all responses. [→ log 2026-07-21](/archive#log-2026-07-21-182294923021093)
 
-From this group the design takes one situation, a person living alone in a rented room. Nobody wakes them in the morning and nobody objects when they stay in bed. The room is rented and cannot be altered. This situation is a choice made by the design. The survey did not ask whether people rent.
+Seven in ten people in this group were under 30, and nearly six in ten were students. More than three-quarters slept alone at night.
 
-What the bed deals with is one stretch of the morning, from the person still asleep to the person out of bed.
+In August, the author began an individual project for this group. The initial scheme chose the moment of waking according to sleep depth. After calculations on public sleep recordings and a review of the literature, the author found no benefit in choosing the moment this way. In November, this scheme was replaced by one that uses several waking methods in sequence. [→ log 2026-08-14](/archive#log-2026-08-14-2) [→ log 2026-11-23](/archive#log-2026-11-23-1232607003)
 
-## The idea
+The target group was defined as people who have difficulty getting up and live alone in rented accommodation. No one reminds them to get up in the morning, and their rooms cannot easily be altered, so all the waking components are built into the bed itself.
 
-The bed does one thing: it gets the person up.
+## Leaving the bed as the end of the wake-up
 
-Light, vibration, sound and the movement of the bed are all built into the bed and work in sequence. The bed needs one power cord and nothing from the room's ceiling light, curtains or air conditioner.
+The morning process has two steps, waking and leaving the bed. Waking relies on light, vibration, sound and one bed movement. Leaving the bed relies on one rule. A person who has woken can snooze at most once, the bed has no off key, and the wake-up ends only when they leave the bed.
 
-A controller inside the bed runs the whole sequence. Everything the person does at night and in the morning is done at the bedside, with no phone, and it works when the network is down.
+A light is fixed to the headboard, and a speaker is built into the bed. Under the mattress are a sensor strip and a haptic layer that vibrates. The board under the back is called the backrest, and both the backrest and the board under the legs can rise.
 
-There is no temperature control, no air cells and no movement of the bed during sleep. Comfort through the night is left to the mattress materials. [→ log 2026-11-27](/archive#log-2026-11-27-1272607004)
+The whole bed needs only one power cord, and the wake-up does not depend on the room's lights, curtains or air conditioning. The bed's own controller runs every action without a network connection, and no phone is needed at night or in the morning.
 
-## One night, from the evening to the morning
+The bed does not regulate temperature or use air bladders, and comfort through the night relies on the mattress. [→ log 2026-11-27](/archive#log-2026-11-27-1272607004)
+
+## User flow from setup to leaving the bed
+
+During the day, a person uses the app to set the get-up time, how long beforehand the wake-up begins, and the longest snooze allowed in the morning. This last setting is called the snooze limit and can be 0, 10, 20 or 30 minutes.
 
 <NightStrip id="FIG.02" />
 
-During the day, the person sets three things in the app: the latest time to be up, how long before that the wake-up starts, and how much margin there is for staying in bed. For the night and the morning that follow, the bed works from these three.
+The backrest and the headboard light are also used before sleep. After getting into bed, a person can raise the backrest and sit against it. When ready to fall asleep, they press a bedside key, and the headboard light slowly dims as the backrest returns to flat.
 
-From the moment the person is judged asleep until the wake window opens, the bed starts nothing by itself. The light under the bed, when the person gets up in the night, is the exception.
+From the moment a person falls asleep until the wake-up begins in the morning, the bed produces no movement, sound or light, with three exceptions. The headboard light gradually fades out after they fall asleep. When they get up in the night, a dim amber light under the bed shines towards the floor. If they fall asleep half sitting up, the backrest lowers to flat once, slowly enough not to wake them.
 
-In the morning the person can press snooze. When the margin runs out the bed calls once more, and after that it cannot be postponed again. A wake-up ends only when the person leaves the bed. [→ log 2026-12-01](/archive#log-2026-12-01-1212607006)
-
-### Thirty minutes in the morning
+### Thirty-minute wake-up sequence
 
 <WakeSteps id="FIG.03" />
 
-The window is 30 minutes by default. The headboard light starts on time: about 1 lux after 5 minutes, about 13 lux after 15, about 78 lux after 24, and 250–300 lux at 30 minutes, while its colour temperature goes from about 1100 K to about 2750 K. Light comes first because it is the best studied of the four means. Weak vibration from under the mattress comes at intervals over the same stretch.
+By default, the wake-up begins 30 minutes before the get-up time. The light starts brightening at the set time, while sound and bed movement are added according to the person's response.
 
-Sound and the movement of the bed do not follow the clock. They wait until the person stirs. If the person is still asleep at the set time, a fallback tone and strong vibration are added.
+The light brightens from fully dark, slowly at first and then faster. Over the 30 minutes, the illuminance at the eyes of a person lying on their back rises to 250–300 lux, and the light changes from dim and reddish to warm in colour.
 
-The snooze margin can be none, 10, 20 or 30 minutes. In the figure the moments of movement and of pressing snooze are examples, and the margin is drawn as 10 minutes.
+As the light brightens, the haptic layer under the mattress vibrates weakly at intervals. While the sensor strip indicates that the person is in deep sleep and not responding, the bed continues in this way and adds no other stimulus.
 
-## Hardware
+When the sensor strip detects body movement or a rise in heart rate, the bed plays a low-volume melody and makes one bed movement at the same time. If neither sign is detected, the melody and the bed movement begin at the get-up time.
+
+If the person has still not woken by the get-up time, the bed adds a louder fallback tone and strong vibration at the same time.
+
+### Snooze and completion rules
+
+When the snooze limit is 0, a person cannot snooze. At any other value, snoozing becomes possible once the sound begins. Pressing the Snooze key stops the sound and vibration, while the light stays on and the bed stays flat. If the key is not pressed, the sound continues until the person leaves the bed.
+
+The snooze is timed from the moment the key is pressed. If the key is pressed after the get-up time, the snooze is timed from the get-up time instead. For example, with a get-up time of 7:30 and a snooze limit of 10 minutes, a snooze started at 7:33 ends at 7:40.
+
+When the snooze ends, the sound and strong vibration start again, and the bed makes one more movement. No further snooze is possible after this, and the wake-up stops only when the person leaves the bed. The sensor strip beneath the mattress detects whether they have left the bed. [→ log 2026-12-01](/archive#log-2026-12-01-1212607006)
+
+## Hardware integrated into the bed
 
 <BedParts id="FIG.04" />
 
-Of the nine parts, the three below carry most of the design. The others are not expanded here.
+All nine hardware components are built into the bed. The sections below describe the headboard light, the backrest and the bedside keys.
 
-### The backrest
+### Headboard light for waking and before sleep
 
-The mattress is one piece from head to foot, and the frame under it is sectioned. When the back rises the legs rise with it, so a person sitting up does not slide down. There are no fixed positions, and at its highest the backrest is close to sitting on a sofa.
+The light is fixed to the headboard above pillow height and does not move with the backrest. For the morning wake-up, it shines from above the head onto the eyes of a person lying flat. After they wake up, the light stays on until they leave the bed. When they raise the backrest before sleep and sit against it, the backrest stands in front of the light. The light then shines past the top and both sides of the backrest onto the wall and ceiling as indirect lighting.
 
-<BackMove id="FIG.05" />
+<LampTwoUse id="FIG.05" />
 
-The backrest moves at three times only. Before sleep the person raises it to sit up. During the wind-down it returns from sitting to flat and finishes before the person falls asleep. In the morning it makes one movement and returns to flat, and makes it once more when the margin runs out. The morning movement is there to shift the person's weight or posture. It does not have to bring them up to sitting, and its shape is not decided.
+### Shifting backrest and cut mattress
 
-What the person feels is the pressure on the body changing and being lifted. They do not feel the backrest pushing, and they do not feel the folds. The movement starts and stops softly, and the person can stop or reverse it from the controls at any time.
+When the backrest rises, the board under the legs also lifts slightly to reduce sliding towards the foot of the bed. The backrest angle has no fixed steps, and the highest position gives a posture close to leaning back on a sofa. The backrest starts and stops slowly, and a person can halt or reverse it at any time.
 
-One backrest, with no length adjustment, has to fit people from 1499 to 1837 mm tall, so the folds are set from the hip joint.
+<BackMove id="FIG.06" />
 
-<BodyRule id="FIG.06" />
+The bends are aligned with the body's large joints so that they are hard to feel. One backrest must fit people from about 1.50 m to 1.84 m in height. Joint positions differ with height, so the design takes the hip joint as its reference.
 
-Three reference bodies lie on their backs with hip joints aligned. Between the shortest and the tallest, the shoulder joints are 133 mm apart, the cervicale points 140 mm and the knee joints 58 mm. The fold lines of the backrest and the leg section have to be placed within these differences. [→ log 2026-11-30](/archive#log-2026-11-30-1302607005)
+<BodyRule id="FIG.07" />
 
-### One lamp, two uses
+The mattress is 220 mm thick, and simply raising the backrest would compress its upper surface at the hip. As in medical beds, the whole backrest slides towards the head of the bed as it rises, so that the upper surface is not squeezed.
 
-<LampTwoUse id="FIG.07" />
+This shift in turn stretches the lower surface at the hip, so the mattress is divided into two layers. The upper layer is a single piece from head to foot. The lower layer rests on the bed boards and is cut at the hip. The cut is closed when the bed is flat and opens when the bed bends.
 
-The lamp is fixed to the headboard and does not move with the backrest. When the person lies flat it faces the eyes and is used to wake them. When the person sits up it is behind the backrest, out of view, and gives indirect light before sleep. One lamp provides two kinds of light at two times of day.
+### Bed movement for waking
 
-### The bedside controls
+The bed movement is used to wake the person. It starts at the same time as the low-volume melody and changes the person's posture and the parts of the body that bear weight. The bed then returns to flat.
 
-Everything the person does at night and in the morning is done on a set of physical controls beside the bed. They have to work for someone lying down with eyes closed and one hand free, be found by position and touch, and answer by touch or sound, never by light.
+In an early version, the backrest rose and stayed up to keep the person from going back to sleep. In late November, this was changed to a single movement, after which the bed returns to flat. The snooze rules now determine whether the person can stay lying down. [→ log 2026-11-30](/archive#log-2026-11-30-1302607005)
 
-| Function | When it is used | How the bed responds |
-|---|---|---|
-| Raise or lower the backrest | Sitting up before sleep | The backrest stays where it is set |
-| Start winding down | Before sleep | The light dims and the backrest returns to flat |
-| Undo | After the bed has done something automatically | One step back. When the person has just operated something by hand, the bed gives way |
-| Call the bed during the night | During sleep | What it gives is not decided yet |
-| Snooze | After the sound has started in the morning | The sound stops and the light stays on. When the margin runs out the bed calls once more |
+People do not always lie on their backs in the morning. The movement must therefore cause no discomfort to a person lying on their back or on either side. The candidate movements are raising the legs, raising the upper body and tilting to one side. One of the options being compared combines all three in sequence. It raises the legs by 10°, then raises the upper body by 30°, and finally tilts 20° to one side.
 
-The controls have no off key. A wake-up ends only when the person leaves the bed.
+For the tilt, the backrest in this option is cut along two diagonal lines. They run from the hip towards the head of the bed and pass beneath the shoulders. Lab 3-1 on this website is a three-dimensional model of the movement, in which the cut pattern and direction can be changed.
 
-## The app
+<InteractiveSlot side id="LAB.3-1" lab="3-1" status="可现产" verb="drag to rotate the view" caption="Model of the bed boards, mattress and person, moving in the order legs, upper body, sideways tilt">
+  <BackrestFigure />
+</InteractiveSlot>
+
+For a person lying on their back, one such tilt is estimated to shift the centre of mass by only a few centimetres. The orientation of the shoulders changes more.
+
+As one panel tilts, a height difference opens between it and the non-tilting panel below the hip, and this pulls on the mattress. Moving the start of the diagonal lines to the outer edge of the pelvis removes the height difference beneath the body, but the person then turns through a smaller angle. Ways to bridge the remaining height difference at the edge of the bed are still being compared.
+
+### Bedside keys operated by touch
+
+All operations at night and in the morning use a set of physical bedside keys. A person lying down with their eyes closed must be able to find the keys with one hand, by position and feel. Turning over in bed must not press them by accident. The keys emit no light and give tactile or audible feedback when pressed.
+
+The keys adjust the backrest angle before sleep, lower the backrest when the person is ready to fall asleep, and start a snooze in the morning. The set also includes an Undo key, which is active only before sleep. The backrest can be scheduled to lower automatically at a chosen time before sleep, and pressing the Undo key reverses automatic actions of this kind. It cannot stop the wake-up in the morning. When a person has just adjusted a part by hand, the bed temporarily makes no automatic changes to it.
+
+## Plans and logs in the app
+
+The app is used for setup during the day, for a check before sleep and for review after leaving the bed. Before sleep, one screen lets a person view and edit the plan for the next morning. Another screen, for use after leaving the bed, shows the previous night's log, which lists each action of the bed and the reason for it.
 
 <AppScreens id="FIG.08" />
 
-The app does two things. Before sleep, the person sees here what the bed will do in the morning, and can change it. After getting up, the person sees here what the bed did last night, with a reason beside each entry.
+## Design progress and open questions
 
-The rules are stored in the bed. At night and in the morning the bed does not go through the phone, and it works with the app closed.
+The outputs to date are presentation boards and an interactive three-dimensional model. No working prototype has been built, and no studies with human participants have been carried out. Tests have yet to show whether a person feels the bends, whether the bed movement wakes them, and whether they can find the bedside keys with their eyes closed.
 
-## Where it stands
+Three parts of the design are settled: the flow from setup to leaving the bed, the wake-up sequence, and the construction of the shifting backrest and cut mattress. Most operating rules are also settled, but the response to a person who lies down again soon after leaving the bed is undecided. Options for the bed movement and for dividing the backrest into panels are still being compared. The shape of the light's emitting surface and the form and position of the bedside keys are also undecided.
 
-This is a concept design, and its output is a set of boards. There is no working prototype and no experiment with people.
+Current home devices do not yet judge sleep depth accurately, so this function of the sensor strip assumes technology from 5 to 10 years ahead. The author found no data on the greatest mattress thickness through which a heartbeat can be measured, or on whether strong vibration is sufficient when felt through a mattress.
 
-The sequence of a night, the order of the wake-up and the rules of operation are fixed. The number of backrest sections, the shape of the bed's morning movement, the form of the headboard light's emitting surface, and the form and position of the controls are still being modelled. The hardware figures above show positions, and the two app screens are wireframes.
+<Fold summary="Design basis and references">
 
-The research group designed the survey together, and the numbers on this page were computed by the author from the responses. The bed is the author's own project and is not part of that study.
+**Survey data.** The research team designed the survey jointly, and the author calculated the proportions in the main text from the responses. Living alone in rented accommodation was chosen as a design condition, and the survey did not ask about housing.
 
-<Fold summary="Basis of the design · why a sequence and not a chosen moment · ratings of control functions · evidence levels · references">
+**Abandoning waking by sleep depth.** In calculations on public sleep recordings, a period of light sleep could be found in most cases, but waking at that point shortened sleep by an average of 21.7 minutes.
 
-**Why a sequence and not a chosen moment.** The first idea was to pick the moment of waking by sleep stage. In November the author tried this rule on public whole-night sleep recordings (Sleep-EDF, the 39 nights of the 20 people under 40). In a 30-minute window, two consecutive minutes of light sleep could be found 93% of the time, at a cost of 21.7 minutes of lost sleep on average. The controlled trial closest to the idea is Campanella et al. (2024): 29 people slept four nights each, and test performance and sleepiness after waking did not differ significantly from an ordinary alarm. Light that brightens over the 30 minutes before rising lowers subjective sleepiness after waking (Van de Werken et al., 2010; Gabel et al., 2013; both studies were funded by a lamp manufacturer). The design therefore moved from when to wake the person to how, and in what order. [→ log 2026-11-20](/archive#log-2026-11-20-1202607002) [→ log 2026-11-23](/archive#log-2026-11-23-1232607003)
+The calculation used 39 nights of public recordings (Sleep-EDF) from 20 people under 40 and treated moments 0 to 90 minutes before natural waking as alarm times. Within the 30 minutes before the alarm, 2 continuous minutes of light sleep counted as suitable for waking, and such a window appeared in 93% of cases. The recordings were scored manually, and the figure would be lower with a device. [→ log 2026-11-20](/archive#log-2026-11-20-1202607002)
 
-**Where undo and giving way come from.** Version B of the survey asked respondents to rate 64 future functions out of 5. The two items that the 87 people with difficulty getting up rated furthest above the other 237 are both about control. One of them is that the system gives its reason before changing a setting and lets the person accept, modify or undo the change, rated 0.48 higher. This group rates almost every item higher, by 0.22 on average. Each difference is one group mean minus the other, with no significance test.
+The closest study to this idea is a 2024 trial by Campanella et al., in which 29 participants each slept for 4 nights. A light began to brighten once an under-mattress sensor detected light sleep, while room temperature adjustment and sound started at preset times. Reaction test scores and sleepiness ratings after waking showed no significant difference from those with a conventional alarm. Waking during light sleep reduces sleep time and showed no benefit in the trial, so this scheme was abandoned.
+
+**Gradually brightening light.** In Campanella's trial, the light began to brighten only after light sleep was detected. In two other trials, it always began 30 minutes before the get-up time. In a 2010 trial by Van de Werken et al., self-rated sleepiness after waking was lower, whereas reaction tests showed no difference. In a 2013 trial by Gabel et al., with sleep equally restricted, participants had better mood and well-being on mornings with gradually brightening light. Both studies were funded by lighting manufacturers.
+
+The focus therefore shifted from choosing a moment to waking a person with several methods in sequence. The combination in Campanella's trial did not outperform a conventional alarm, and the author found no trials on whether several methods together outperform each one alone. The combination in this bed is therefore a design assumption.
+
+**Body dimensions.** The height range is taken from the Chinese national standard GB/T 10000-2023. The standard does not give the position of the hip joint, which is estimated here at 0.51 times body height.
+
+**The Undo key.** The survey was divided into Forms A and B, and Form B asked respondents to rate 64 features out of 5. Among the Form B respondents, 87 reported difficulty getting up, and their scores were compared with those of the other 237.
+
+The two features that the 87 respondents rated furthest above the others both concerned control. In one, the system states its reason before an adjustment, and the person can accept, modify or undo the change. Their ratings for this feature were 0.48 points higher. This group gave higher ratings on almost every item, by 0.22 points on average, and these differences were not tested for significance.
 
 <GapStrip id="FIG.09" />
 
-**Evidence levels.** Every hardware action carries a level. The way the table sorts them is not final.
+**Evidence levels.** The classification in the table below is not yet final. Adjacent evidence refers to items tested in other populations or settings, or only in very small trials.
 
-| Level | Hardware action |
+| Level | Hardware actions |
 |---|---|
-| Controlled evidence | Headboard light brightening over 30 minutes and staying on after waking · low light before sleep · fallback tone |
-| Adjacent evidence | Weak vibration · strong vibration · melodic tone · under-bed night light · sensor strip and haptic layer placed under the mattress |
-| Design assumption | The bed's morning movement · the headboard light becoming indirect light behind the backrest · the backrest going from sitting to flat before sleep · the physical controls |
+| Controlled evidence | Headboard light brightening over 30 minutes and staying on after waking · Lowered illuminance before sleep · Fallback tone |
+| Adjacent evidence | Weak vibration · Strong vibration · Melody · Light for getting up in the night · Sensor strip and haptic layer placed under the mattress |
+| Design assumption | Morning bed movement · Headboard light made indirect by the raised backrest while a person sits against it · Backrest lowering from sitting to lying before sleep · Bedside keys |
 
 **References.**
 
 - Campanella, C., Byun, K., Senerat, A., Li, L., Zhang, R., Aristizabal, S., Porter, P., & Bauer, B. (2024). The efficacy of a multimodal bedroom-based 'smart' alarm system on mitigating the effects of sleep inertia. *Clocks & Sleep*, 6(1), 183–199.
 - Gabel, V., Maire, M., Reichert, C. F., Chellappa, S. L., Schmidt, C., Hommes, V., Viola, A. U., & Cajochen, C. (2013). Effects of artificial dawn and morning blue light on daytime cognitive performance, well-being, cortisol and melatonin levels. *Chronobiology International*, 30(8), 988–997.
-- Kemp, B., Zwinderman, A. H., Tuk, B., Kamphuisen, H. A. C., & Oberyé, J. J. L. (2000). Analysis of a sleep-dependent neuronal feedback loop: The slow-wave microcontinuity of the EEG. *IEEE Transactions on Biomedical Engineering*, 47(9), 1185–1194. (Sleep-EDF Expanded dataset, PhysioNet.)
-- Standardization Administration of China. (2023). *GB/T 10000-2023: Human dimensions of Chinese adults*.
+- Kemp, B., Zwinderman, A. H., Tuk, B., Kamphuisen, H. A. C., & Oberyé, J. J. L. (2000). Analysis of a sleep-dependent neuronal feedback loop: The slow-wave microcontinuity of the EEG. *IEEE Transactions on Biomedical Engineering*, 47(9), 1185–1194. (Sleep-EDF Expanded dataset, PhysioNet)
 - Van de Werken, M., Giménez, M. C., de Vries, B., Beersma, D. G. M., van Someren, E. J. W., & Gordijn, M. C. M. (2010). Effects of artificial dawn on sleep inertia, skin temperature, and the awakening cortisol response. *Journal of Sleep Research*, 19(3), 425–435.
+- State Administration for Market Regulation & Standardization Administration of China. (2023). *GB/T 10000-2023: Human dimensions of Chinese adults*.
 
 </Fold>

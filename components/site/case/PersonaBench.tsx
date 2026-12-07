@@ -7,6 +7,7 @@ import {
   INK,
   PERSONAS,
   PERSONA_ROWS,
+  PERSONA_ROWS_MAIN,
   PERSONA_WINDOW,
   PAPER,
   PersonaSim,
@@ -119,12 +120,11 @@ function drawPersona(cv: HTMLCanvasElement, s: PersonaSim, P: Persona, lang: Lan
 }
 
 /**
- * 人格示意台（稿 persona，N06）：同一次触摸，四种回应。
- * 上半是画布——呼吸曲线随选中的人格变周期 / 幅度，「轻触它」按延迟 + 强度给一个回应脉冲；
- * 下半是十二行参数表，选中的那列高亮，表头也可以点来换人格。
- * **示意台，非实测**：呼吸周期与幅度取自表；延迟与强度是按表里的定性描述映射成的示意值
- * （稿的 kicker 与图注都写明了）。
- * 选哪套人格与衰老曲线共用（personaStore）。画布只在可见时逐帧跑；reduced-motion 下不动。
+ * 人格示意台（稿 persona）：同一次触碰，四种回应。
+ * 上半是画布：呼吸曲线随选中的性格变周期与幅度，「轻触它」按延迟和幅度给一个回应脉冲；
+ * 下半是参数表，先露出正文点到的几行，选中的那列高亮，表头也可以点来换性格。
+ * 数都取自行为引擎的人格表，这里只画呼吸，不含受惊与转身。
+ * 选哪种性格与衰老曲线共用（personaStore）。画布只在可见时逐帧跑；reduced-motion 下不动。
  */
 export function PersonaBench({ id = 'N06', lang = 'en' }: { id?: string; lang?: Lang }) {
   const ui = BLOCK_UI[lang];
@@ -138,6 +138,9 @@ export function PersonaBench({ id = 'N06', lang = 'en' }: { id?: string; lang?: 
   const sim = useRef<PersonaSim | null>(null);
   if (!sim.current) sim.current = new PersonaSim();
   const [last, setLast] = useState<{ lat: number; str: number } | null>(null);
+  // 参数表先露出正文点到的几行，其余点开再看（2026-12-07）
+  const [all, setAll] = useState(false);
+  const rows = all ? PERSONA_ROWS : PERSONA_ROWS.filter((r) => PERSONA_ROWS_MAIN.includes(r.k.en));
 
   // 逐帧循环里要读最新的人格 / 语言，但不该因它们变化而重建循环
   const live = useRef({ P, lang });
@@ -148,6 +151,8 @@ export function PersonaBench({ id = 'N06', lang = 'en' }: { id?: string; lang?: 
     const s = sim.current;
     if (!canvas || !s || !inView) return;
     const draw = () => drawPersona(canvas, s, live.current.P, live.current.lang);
+    // 先跑满一个窗口：一进画面就是一整段呼吸，不从空白开始画
+    if (!s.hist.length) for (let i = 0; i < (PERSONA_WINDOW + 1) * 30; i++) s.step(1 / 30, live.current.P);
     if (reduced) {
       s.step(0, live.current.P);
       draw();
@@ -238,7 +243,7 @@ export function PersonaBench({ id = 'N06', lang = 'en' }: { id?: string; lang?: 
               );
             })}
           </div>
-          {PERSONA_ROWS.map((r, ri) => (
+          {rows.map((r, ri) => (
             <div className="cs-table__row" role="row" key={ri}>
               <span role="rowheader">{tx(r.k, lang)}</span>
               {r.cells[zh ? 'zh' : 'en'].map((x, i) => {
@@ -261,6 +266,9 @@ export function PersonaBench({ id = 'N06', lang = 'en' }: { id?: string; lang?: 
           ))}
         </div>
       </div>
+      <button type="button" className="cs-more cs-pz__more" aria-expanded={all} onClick={() => setAll(!all)}>
+        {all ? ui.specsFew : ui.specsAll(PERSONA_ROWS.length)}
+      </button>
     </figure>
   );
 }

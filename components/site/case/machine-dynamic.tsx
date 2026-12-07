@@ -12,8 +12,10 @@ export const LayersToggle = dynamic(() => import('./LayersToggle').then((m) => m
 export const LifeCycle = dynamic(() => import('./LifeCycle').then((m) => m.LifeCycle));
 export const PersonaBench = dynamic(() => import('./PersonaBench').then((m) => m.PersonaBench));
 export const Predictions = dynamic(() => import('./Predictions').then((m) => m.Predictions));
-export const SpecList = dynamic(() => import('./SpecList').then((m) => m.SpecList));
 export const StatCompare = dynamic(() => import('./StatCompare').then((m) => m.StatCompare));
-export const LinkageFigure = dynamic(() => import('../../linkage/LinkageFigure').then((m) => m.LinkageFigure));
+export const HandMeeting = dynamic(() => import('./figs/HandMeeting').then((m) => m.HandMeeting));
+export const StartleStrobe = dynamic(() => import('./figs/StartleStrobe').then((m) => m.StartleStrobe));
+export const BreathStroke = dynamic(() => import('./figs/BreathStroke').then((m) => m.BreathStroke));
+export const FourBarBench = dynamic(() => import('../../lab/FourBarBench').then((m) => m.FourBarBench));
 export const ArchBench = dynamic(() => import('../../lab/ArchBench').then((m) => m.ArchBench));
-export const TentacleBench = dynamic(() => import('../../lab/TentacleBench').then((m) => m.TentacleBench));
+export const ArmLive = dynamic(() => import('./figs/ArmLive').then((m) => m.ArmLive));

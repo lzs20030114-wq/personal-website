@@ -1,0 +1,46 @@
+/* 同一只手，不同的回应：两台机器的俯视图并排，窄容器里上下排 */
+.hm .cf__live { container-type: inline-size; }
+.cf.hm .hm__defs { position: absolute; width: 0; height: 0; }
+.hm__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.hm__p { position: relative; min-width: 0; display: flex; flex-direction: column; }
+.hm__p + .hm__p { box-shadow: -1px 0 0 oklch(0.95 0.032 120 / 0.1); }
+.hm__head { position: absolute; z-index: 1; left: 28px; right: 28px; top: 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; pointer-events: none; }
+.hm__head .cs-seg { pointer-events: auto; }
+.hm__name { font: 600 15px / 32px 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-ink); }
+.hm__stage { position: relative; touch-action: pan-y; }
+.hm__deg { position: absolute; padding: 4px 7px; font: 400 11px / 1 var(--cs-mono); font-variant-numeric: tabular-nums; color: var(--cs-mute); white-space: nowrap; pointer-events: none; }
+.hm__tap { display: none; }
+@media (hover: none) { .hm__how { display: none; } .hm__tap { display: inline; } }
+@media (prefers-reduced-motion: reduce) { .hm__how, .hm__tap { display: none; } }
+@media (hover: hover) and (pointer: fine) { .hm__stage[data-live] { cursor: none; } }
+.cs .hm__word { margin: 0; padding: 12px 28px 14px; border-top: 1px solid oklch(0.95 0.032 120 / 0.1); font: 500 13px / 18px 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-ink); }
+
+/* 线：底座最淡，机身骨架次之，环用绿，臂最重 */
+.cf.hm .hm__base { stroke-width: 0.6; stroke-opacity: 0.4; }
+.cf.hm .hm__deck { fill: oklch(0.2 0.034 212 / 0.9); }
+.cf.hm .hm__frame { stroke-width: 0.6; stroke-opacity: 0.38; }
+.cf.hm .hm__rail { stroke-width: 0.6; stroke-opacity: 0.62; }
+.cf.hm .hm__rings { stroke: var(--cf-a); stroke-width: 1; fill: oklch(0.74 0.1 150 / 0.4); }
+.cf.hm .hm__nose { stroke-width: 0.8; stroke-opacity: 0.7; }
+.cf.hm .hm__from { stroke-width: 0.8; stroke-opacity: 0.55; stroke-dasharray: 4 4; }
+.cf.hm .hm__turn { stroke-width: 1; stroke-opacity: 0.85; }
+.cf.hm .hm__rod { stroke-width: 1.5; }
+.cf.hm .hm__arm { stroke-width: 1.8; fill: oklch(0.175 0.032 220); }
+.cf.hm .hm__hand { opacity: 0; transition: opacity 0.25s; }
+.cf.hm .hm__hand[data-on] { opacity: 1; }
+.cf.hm .hm__hand path { fill: url(#hm-skin); stroke: url(#hm-ink); stroke-width: 1.3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+
+/* 放不下「名字 + 三个按钮」时：按下去的按钮就是名字，题头占一行，不压在臂上 */
+@container (max-width: 860px) {
+  .hm__head { position: static; padding: 18px 20px 0; }
+  .hm__p + .hm__p .hm__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .hm__p + .hm__p .hm__head { justify-content: flex-end; }
+  .cs .hm__word { padding-inline: 20px; }
+}
+@container (max-width: 640px) {
+  .hm__row { grid-template-columns: minmax(0, 1fr); }
+  .hm__p + .hm__p { box-shadow: 0 -1px 0 oklch(0.95 0.032 120 / 0.1); }
+  .hm__head { position: absolute; left: 18px; top: 12px; padding: 0; }
+  .hm__p + .hm__p .hm__head { position: static; justify-content: flex-start; padding: 14px 18px 0; min-height: 0; }
+  .cs .hm__word { padding: 8px 18px 9px; }
+}

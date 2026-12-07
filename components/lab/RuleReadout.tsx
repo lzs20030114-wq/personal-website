@@ -30,20 +30,19 @@ const COPY = {
     scene: '放一场 6 人 4 猫',
     sceneHint: '与 Lab 2-15 同一场，先跑 90 秒',
     legend: [
-      ['rel', '3', '第 4 节'],
+      ['rel', '3', '人猫关系'],
       ['base', '桌', '桌子'],
       ['check', '×', '被拦下'],
     ] as const,
     names: '数字 = 访客，字母 = 猫',
     pick: '点画面里的一台单元，看它为什么落',
-    part: (p: ReadoutPart) => `第 ${p} 节`,
     on: (n: number, of: number) => `${n} / ${of} 成立`,
     more: (n: number) => `另 ${n} 条`,
     total: (n: number) => `累计 ${n} 次`,
     unit: (u: number) => `第 ${u + 1} 台`,
     none: '没有落下的理由',
     close: '关掉这张卡',
-    trace: '这套读数只对「走 · 站 · 坐」规则。「痕迹（旧）」规则按地面痕迹落单元，规则文档第 4 节说的不是它。',
+    trace: '这套读数只对「走 · 站 · 坐」规则。「痕迹（旧）」规则按地面痕迹落单元，不在这里列出。',
     still: '钉死、空房间两档的单元不按规则动，没有读数。切回「会动」就有。',
     spark: '最近 90 秒仿真时间里每秒成立几条',
     feed: '最近触发',
@@ -56,20 +55,19 @@ const COPY = {
     scene: 'Run 6 people, 4 cats',
     sceneHint: 'The Lab 2-15 scene, after 90 s',
     legend: [
-      ['rel', '3', 'Section 4'],
+      ['rel', '3', 'Human–cat'],
       ['base', 'T', 'Table'],
       ['check', '×', 'Held back'],
     ] as const,
     names: 'Numbers are visitors, letters are cats',
     pick: 'Click a unit on the plan to see why it is down',
-    part: (p: ReadoutPart) => `Section ${p}`,
     on: (n: number, of: number) => `${n} / ${of} holding`,
     more: (n: number) => `${n} more`,
     total: (n: number) => `held ${n}×`,
     unit: (u: number) => `Unit ${u + 1}`,
     none: 'No reason to be down',
     close: 'Close this card',
-    trace: 'The readout covers the walk, stand, sit rule only. The earlier trace rule brings units down by floor traces, which section 4 of the rules document does not describe.',
+    trace: 'The readout covers the walk, stand, sit rule only. The earlier trace rule brings units down by floor traces and is not listed here.',
     still: 'In the fixed and empty settings the units do not follow the rules, so there is nothing to read. Switch back to live units.',
     spark: 'How many held at each second over the last 90 s of simulated time',
     feed: 'Just triggered',
@@ -251,9 +249,8 @@ export function RuleReadout({
           {snap && parts.map((p) => {
             const rows = snap.rows.filter((r) => r.def.part === p);
             return (
-              <section key={p} className="rr-part" aria-label={`${t.part(p)} · ${READOUT_PARTS[p][lang]}`}>
+              <section key={p} className="rr-part" aria-label={READOUT_PARTS[p][lang]}>
                 <h4>
-                  <span>{t.part(p)}</span>
                   <b>{READOUT_PARTS[p][lang]}</b>
                   <em>{t.on(snap.partOn[p], rows.length)}</em>
                 </h4>

@@ -67,6 +67,7 @@ export function TentacleBench({
   controls = true,
   onLight = false,
   lang: explicitLang,
+  drive,
 }: {
   spin?: boolean;
   active?: boolean;
@@ -76,7 +77,11 @@ export function TentacleBench({
   lang?: 'en' | 'zh';
   /** true = 置于浅色页（主页舞台）：自带深底与深色 token */
   onLight?: boolean;
+  /** 外部驱动（案例页正文的 ArmLive）：每一步给出三根线要收到多少（0–1）。省略 = 只听自己的滑条 */
+  drive?: (dt: number) => readonly [number, number, number];
 }) {
+  const driveRef = useRef(drive);
+  driveRef.current = drive;
   const lang = useBenchLang(explicitLang);
   const tx = useLabText(lang);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -221,6 +226,8 @@ export function TentacleBench({
       // 暂停：慢转、肌肉、物理一起定格；画面照画（拖动视角仍然可用）
       if (!pausedRef.current) {
         cam.tick(dt);
+        const ext = driveRef.current?.(dt);
+        if (ext) muscles.forEach((m, k) => { m.target = ext[k]; });
         muscles.forEach((m, k) => {
           if (m.update(dt)) applyContraction3(sim.solver, sim.tendons[k], m.value);
         });

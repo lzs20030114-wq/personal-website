@@ -4,7 +4,7 @@ slug: reincarnation-machine
 date: 2026-07
 selected: true
 order: 1
-summary: 'A desk-sized machine that is born, ages and dies, then begins a new life with a different personality. Its body never changes.'
+summary: 'A desk-sized machine that is born, ages and dies, then begins a new life cycle with a different personality. Its body never changes.'
 role:
   - Concept & research design
   - Mechanism design & fabrication
@@ -29,7 +29,7 @@ progress:
 # 中文侧元数据（案例页有中英切换，published 条目必填）；中文正文见同目录 index.zh.mdx
 zh:
   title: 轮回机器
-  summary: 一台会经历出生、衰老和死亡的桌面机器。进入下一世时身体没有变，性格和回应换了一套。
+  summary: 一台会经历出生、衰老和死亡的桌面机器。进入下一个生命周期时，身体没有变，性格和回应换了一套。
   role:
     - 概念与研究设计
     - 机构设计与制造
@@ -53,264 +53,178 @@ zh:
 status: published
 ---
 
-{/* 中英正文各自成文。2026-09-13 起的章节与 N01–N20 图目录；2026-10-01 换「10 Case 01」稿（MAPPING §45）；
-    2026-10-23 改学术体（MAPPING §53）。
-    2026-10-29 按作者要求重构（MAPPING §79）：正文跟上 8–10 月的工作，研究问题的英文这次写出（此前是待补框），
-    结构活件只留 1-2、1-1、1-3 三台，其余改成分镜（FrameStrip）与 N07 五环参数族线稿（RingFamily）。
-    2026-10-29 第二轮（MAPPING §79.1）：主旨与核心在前、构造一节收短，过程细节收进节末默认收起的「Build notes」（<Fold>）；
-    temperament 一律改 personality，不写拟人化的说法（wakes, fear, energy, sees），删去「死亡时刻开场抽定」那句。
-    作者授权站方改写，按去 AI 味规则写；事实与数字出自日志、行为引擎 spec 与交接图册。
-    插槽编号、顺序与 h2 数量必须和中文侧一致。 */}
+{/* 2026-12-07: the rewritten text, reviewed by the author round by round. Figures are numbered in page order, and every
+    screenshot is replaced by a figure drawn for the page or by a live bench (design-ref/MAPPING.md §94).
+    Slot ids, their order and the number of h2 sections must match the other language (content.test.ts). */}
 
-{/* N01 主图不在此处：它是首屏的主图框（渐变媒体块 + 活台架 + 图注），由页面模板渲染，
-    同时充当转场落点。此处再放一次会让主图出现两遍。 */}
+## Research question and experimental design
 
-<Lead>
+On 13 February 2026, GPT-4o was removed from ChatGPT, and some users wrote posts mourning it. They knew it was a model, yet they still felt the loss of a familiar conversational partner.
 
-On 13 February 2026 GPT-4o was retired from ChatGPT (it had been briefly removed once before, in August 2025). Some users wrote mourning posts. They knew they had been talking to a model, but still felt they had lost someone familiar.
+The ChatGPT window stayed the same, and the model answering in it was replaced. This project reproduces that situation with a tabletop machine whose body stays the same while its personality is replaced.
 
-</Lead>
-
-<Accent>
-
-Knowing it is a program and missing it can coexist.
-
-</Accent>
-
-This project gives that experience a physical form. The machine can be touched, its form, materials and mechanism stay the same throughout, and only its personality parameters change from one life to the next.
-
-<FigSlot id="N02" caption="Mourning posts from the February 2026 retirement" desc="The starting event · screenshots to come from the author. If the originals cannot be recovered, the figure is dropped" status="待定" ratio="16/7" size="wide" />
-
-## Research question
+The machine has no face. It responds with sound and by opening and closing, bending and turning its body, and the opening and closing looks like breathing. In one life cycle, the machine opens, interacts with a person, slows down and stops. The same body then takes on another personality and begins the next life cycle.
 
 <ResearchQuestion>
 
-When the body, form and mechanism stay exactly the same and only the personality changes, do people treat each life as a different individual, and does each loss feel different? [→ log 2026-03-20](/archive#log-2026-03-20-1)
+If a machine's body, form and mechanism stay exactly the same and only its personality changes, do people treat it as a different individual in each life cycle, and do they feel differently about each loss?
 
 </ResearchQuestion>
 
-Death and rebirth are the method here. When a life ends, the same body begins the next one with a different personality, so loss happens four times in one session and the feelings that different personalities produce can be compared within the same person. Form, materials and mechanism stay the same across the four lives as the constants of the study, and the personality parameters are the only thing that changes, so differences in how a participant responds to each life can be traced to behaviour. The four personalities are made deliberately unlike each other. The project follows Research through Design (Zimmerman et al. 2007). The question is first built as an interactive machine, then tested in a study. [→ log 2026-09-10](/archive#log-2026-09-10-1)
+In a single session, each participant goes through four life cycles in a row, meets four personalities and experiences four losses. The four personalities are deliberately designed to contrast strongly. The warm type approaches people, the avoidant type moves away from them, the calm type reacts very little, and the random type follows no fixed pattern. Their order rotates across participants so that no personality always appears in the same position. [→ log 2026-09-09](/archive#log-2026-09-09-1)
 
-<ConceptGrid>
-  <ConceptCard
-    zh="同体异魂"
-    en="Same body, different souls"
-    note="The shell and mechanism stay the same in every life, and a different personality changes how the machine responds. The participant faces the same body but has to learn its responses again."
-  />
-  <ConceptCard
-    zh="死亡即安静"
-    en="Death as quiet"
-    note="Its movements weaken until it stops and no longer responds to touch. The intended reading is death. The pilot has to check whether people distinguish it from a fault."
-  />
-  <ConceptCard
-    zh="共情来自行为"
-    en="Empathy from behavior"
-    note="The machine has no face and copies no known animal. This reduces the influence of a familiar pet shape and keeps the focus on how people respond to its behaviour."
-  />
-</ConceptGrid>
+Participants do not know in advance that the machine will stop or that its personality will change afterwards. Whether it is still the same one after the change is for each participant to judge.
 
-<ProcessAside pend="To confirm: which references the author has read and will cite. Bibliography to come.">
+The plan is to recruit 5 to 8 participants, who each take part alone in one session of about 35 minutes. [→ log 2026-04-03](/archive#log-2026-04-03-1) At the start of each cycle, the body slowly opens, and 4 minutes of free interaction follow. During this time, the participant can touch and hold the machine or speak to it. The machine then gradually ages and stops, and after 45 seconds of stillness, the same body starts again with another personality.
 
-People's attachments to machines are the starting point for this project. The references each cover a different part of the question, Heider & Simmel (1944) on attributing life to moving geometric shapes, Kate Darling's Pleo studies on reluctance to hurt an interactive toy robot, and AIBO funerals in Japan on mourning a robot. Tamagotchi includes death and reset on a screen. Sun Yuan & Peng Yu's _Can't Help Myself_ (2016) gives the machine a physical presence, while Ian Cheng's _BOB_ has an evolving personality on screen. This project brings a physical body, changing personalities, death and rebirth into one device.
+<LifeCycle id="FIG.02" />
 
-</ProcessAside>
+Video and skin conductance recordings capture the participant's responses during the session, and a questionnaire and an interview follow. These records are used to judge whether participants treat the machine as a different individual in each cycle and whether they feel differently about each stop.
 
-## Body and form
+Before the main experiment, a pilot with 2 to 3 people will check whether they take a stop for a malfunction and whether they can tell the four personalities apart.
 
-A physical body lets participants confirm with their hands that the body in front of them is the same one, even though its responses have changed. Holding it is also sensed by the machine and becomes one of the inputs it responds to. The size stays at desk scale, and printing and assembly can be done at home. In the August assembly model the body measures 387 × 387 mm without the arm, about 780 mm long with it, and 382 mm high. [→ log 2026-04-03](/archive#log-2026-04-03-1)
+## Physical form and movement
 
-<FigSlot id="N03" caption="Held in two hands" desc="Holding it is also one of its sensing channels" status="待拍摄" ratio="4/3" />
+The Tamagotchi, an electronic pet, dies and is reset on a screen. This machine is a physical object, and participants can touch it in every cycle to confirm that the body is still the same. Holding and stroking are also inputs to the machine.
 
-The form is a low bell of five rings set along the body axis under a fabric skin, with no face and no animal model behind it. A participant's attention then falls on the breathing and the responses to touch, with as little help as possible from familiar animal shapes, and a form that stays the same across four lives does not set up any particular animal-like expectation. On 9 September the planned eye features were dropped as well, so nothing on the body reads as an eye and orientation is shown only by the whole machine turning. [→ log 2026-09-09](/archive#log-2026-09-09-1)
+The therapeutic robot Paro takes the form of an animal. *Can't Help Myself* by Sun Yuan and Peng Yu is an industrial robotic arm with no animal form, which keeps scraping a spreading red liquid back into place until it wears out. This machine likewise imitates no particular animal and has no face, which keeps people's attention on its movements. The original plan included an eye component, which was later removed. [→ log 2026-09-09](/archive#log-2026-09-09-1)
+
+The body is designed to be about 39 cm square and 38 cm high, and the whole machine is about 78 cm long with the arm straight.
+
+<MachineViews id="FIG.03" />
+
+The body has four sets of moving parts. Five arched breathing rings stand one behind another and form a shell. They open and close together in a breathing motion. An arm at the front can bend in any direction and, when bent far enough, can wrap around a hand. Two feelers, one on each side below the body, flick when touched. The whole machine can also turn on its base to face towards or away from a person. Besides moving, it responds with sound.
 
 <PartGrid />
 
-On 1 June the three tentacles became one gripping arm and two feelers. The arm maintains contact with a person, the feelers react through movement and rebound, and each part has a more specific job. [→ log 2026-06-01](/archive#log-2026-06-01-1)
+The model of the whole machine at the top of this page runs in the browser. All the movements described below come from the simulation of the whole machine, which can be operated in Lab 1-6.
 
-<FrameStrip id="N04" set="form-views" lang="en" />
+## Four personalities and their responses to touch
 
-## The course of a session
+The machine has four types of sensor: distance, vibration, sound and capacitive touch. They detect whether a person is present, how close that person is and whether the machine is being touched. In the web simulation, the mouse pointer stands in for the hand.
 
-A session runs four lives, 33 to 37 minutes, during which the participant can touch it, hold it and talk to it. One life lasts eight to nine minutes. Birth takes 1 minute, growth 4 minutes, ageing about 1.5 minutes (half a minute either way), and dying 1 to 2 minutes depending on the personality, followed by 45 seconds of stillness before the next life begins. The four personalities are fixed in advance, and a Latin square balances the order in which participants meet them.
-
-<LifeCycle id="N05" />
-
-If participants read the stop as "it broke", their response would say little about losing a machine they had grown attached to. To make the lead-up gradual, ageing changes several parameters together. Breathing becomes shallower, responses slow and the rhythm grows irregular. The way it dies differs by personality. The warm type's movements weaken until it stops facing the direction where it last detected a person, the calm type slows until it stops, the avoidant type turns away from the person and then gradually stops, and the random type's rhythm falls apart and fades. After that there is no farewell gesture and no response, only 45 seconds of stillness.
-
-<AgeingCurve id="N17" />
-
-How each parameter changes during ageing is still a placeholder linear ramp in the engine, so the curve shows the trend only, and the values will be set when the ageing curve is discussed. The fourth personality originally died by twitching and then stopping. It was changed to a rhythm that becomes irregular and fades, because twitching could suggest a mechanical fault. The pilot has to check how participants interpret the change. [→ log 2026-03-20](/archive#log-2026-03-20-1) [→ log 2026-07-07](/archive#log-2026-07-07-2)
-
-<Todo>
-
-When the next life begins, can the participant see it happen? The record only says 45 seconds of blank.
-
-</Todo>
-
-## Four personalities
-
-Each life brings a new set of personality parameters for how fast and deep it breathes, how quickly and strongly it responds, how often it moves on its own, and whether it turns towards a person. The same stroke gets a different response in a different life. The current four are warm, calm, avoidant and random. The warm type moves fast and faces people most of the time. The calm type moves slowly and steadily, whether or not anyone is beside it. The avoidant type responds quickly, faces away from people most of the time, and closes up more the nearer a person comes. The random type redraws each parameter range with a bias towards both ends, so it is fast one moment and slow the next, and a response the participant learned in one life may be gone in the next.
-
-<PersonaBench id="N06" />
-
-This division dates from 14 October. The first version of 3 April had four types, vital, withdrawn, curious and unstable. Once the behaviour engine ran, measurement showed that the old withdrawn type carried two tendencies at once, slowness and avoiding people, and with someone standing close it still half-faced them on average, so the avoidance did not show. Avoidance was therefore made a type of its own. [→ log 2026-04-03](/archive#log-2026-04-03-1) [→ log 2026-10-14](/archive#log-2026-10-14-238230853288184)
-
-Breathing differs little between the four personalities. It is treated as a physiological signal that stays between 13 and 16 breaths a minute at rest. A touch raises arousal, breathing becomes faster and shallower, and it settles again within some fifteen seconds. After the same three touches the warm type rises to about 25 breaths a minute and the calm type to about 15. [→ log 2026-10-20](/archive#log-2026-10-20-1882092295423488)
-
-The behaviour is designed in five layers. The intended reading is that participants interpret the changes as moods, which the study has yet to test. The relationship layer is not built into the engine, because a life of eight or nine minutes is too short for familiarity to form.
+The machine's movements are designed in five layers, which all four personalities share. The machine keeps moving when no one touches it. The same touch produces a slightly different response each time, and each touch also changes the machine's internal state.
 
 <LayersToggle />
 
-The behaviour engine turns the personality parameters into movements, and the arm shows the differences most clearly. A startle is a reflex. 0.1 s after a strong stimulus the arm flexes quickly away from it and then holds still, identically in all four personalities, and the recovery that follows differs by type. Other responses first pause, then make one movement suited to the kind of stimulus. Movements made when nobody touches it are small and slow. [→ log 2026-10-08](/archive#log-2026-10-08-1)
+Each personality is a set of parameters. They determine how fast and how large a response is, how often the machine moves unprompted, the pitch of its sound and the direction its body faces.
 
-<FrameStrip id="N24" set="startle" lang="en" />
+The warm type makes quick, large movements and faces the person most of the time. The calm type moves slowly and steadily, and it changes very little when someone is nearby. The avoidant type reacts quickly, startles easily and faces away from the person most of the time. The closer a person comes, the more tightly its body contracts.
 
-On the web bench the mouse pointer stands for a person's hand, and the four personalities treat it differently. Once the hand is within 120° either side of where the body faces and one reaction time has passed, the machine reaches towards it, keeps away from it or turns elsewhere, according to its personality. The warm type turns to bring the arm in line with the hand, and the arm follows it. When the hand stops, the arm reaches out, wraps it on contact and holds it. The avoidant type turns about 115° so that the hand is to one side of the body, holds the arm low and bent away from the hand, and swings the arm clear when the hand moves towards it. [→ log 2026-10-07](/archive#log-2026-10-07-2) [→ log 2026-10-15](/archive#log-2026-10-15-515695945063972)
+At intervals, the random type draws new values for its speed, amplitude and orientation, and most of them fall near the maximum or the minimum. What a participant learns from one interaction does not carry over to the next. Below, a personality can be selected, and a click on 'Touch it' shows its response.
 
-<FrameStrip id="N25" set="hand" lang="en" />
+<PersonaBench id="FIG.04" />
 
-Whether these differences can be seen was first tested in simulation. On 19 October many hard-to-notice pauses and small movements during approach and grasp were removed, keeping the main stages of approaching, touching, holding and letting go. Telling the four personalities apart in the simulated pointer scenes from visible measures such as facing and arm position gives a recognition rate of 94%. After the resting breath of all four personalities was brought closer together on 20 October, the random type became harder to pick out by its breathing and the figure fell to 83%. These numbers come from a scripted hand and simulated readings, and whether participants can tell the four personalities apart is for the study to answer. [→ log 2026-10-19](/archive#log-2026-10-19-712004976306508)
+When no one touches the machine, all four personalities breathe 13 to 17 times per minute. After three touches in a row, the rate rises to about 25 for the warm type and about 20 for the avoidant type. Breathing in both types becomes fast and shallow, and the rate falls back after 10 to 20 seconds. The calm type remains almost unchanged. [→ log 2026-10-20](/archive#log-2026-10-20-1882092295423488)
 
-## Method and progress
+With a hand in the same position for each type, the warm type turns towards it and reaches out with its arm. On contact, the arm wraps around the hand and holds it gently. When the hand is withdrawn, the arm follows it once. The avoidant type turns sideways and bends its arm to the other side. If the hand keeps approaching, the arm quickly moves out of the way.
 
-The study compares four losses within the same person. The main physiological measure is event-locked skin conductance, the participant's behaviour is coded in ELAN, and a cued-recall interview follows each session. The sample is five to eight people and the measures were cut to fit it, which is also why the comparison of heart-rate variability around each death was dropped. It needs a much longer window than a death lasts. [→ log 2026-07-07](/archive#log-2026-07-07-2)
+<HandMeeting id="FIG.05" />
 
-<StatusList />
+The calm type usually just turns its body slowly away by a few tens of degrees, and its arm neither pulls back nor tightens.
 
-These predictions were written on 3 April 2026, before any data were collected and while the personalities were still the first four types. They stay on the page so that the results can be compared with them item by item, including where the data disagree. [→ log 2026-04-03](/archive#log-2026-04-03-1)
+A knock startles the avoidant type. The reflex starts after 0.1 seconds. The arm contracts rapidly away from the knock, reaches out and pulls back twice, and is at rest again after about 7 seconds. The same knock does not startle the warm type or the calm type.
 
-<Predictions />
+<StartleStrobe id="FIG.06" />
 
-If the autonomous behaviour is not convincing by the pilot, the fallback is Wizard-of-Oz. The experimenter triggers behaviour from behind the scenes, and the paper discloses it. That would still show how participants interpret the movements, but would not establish that the autonomous behaviour engine works.
+An automated test first checked whether the four personalities can be told apart by their movements. A script moved a simulated hand towards the machine, and a program identified the personality from 15 variables, including orientation, arm position, opening and closing, and sound. Over 16 trials per personality, 83% of classifications were correct, compared with 25% for random guessing. In most errors, the random type was classified as one of the other personalities.
 
-<FigPair>
-  <FigSlot id="N19" caption="Method: event-locked SCR" desc="Four life cycles, 33–37 minutes. Event-locked skin conductance is the primary physiological measure" status="研究期后" ratio="4/3" />
-  <FigSlot id="N20" caption="Key moments (participant and machine)" desc="Study footage" status="研究期后" ratio="4/3" />
-</FigPair>
+The four personalities were revised before they were settled. The first plan, in April, had an energetic, a calm, a curious and an unstable type. At that time, the calm type moved slowly and tended to face away from people, but in the simulation it did not look as if it was facing away. In October, avoidance became a separate personality, and the calm type is now defined mainly by slow, steady movement. [→ log 2026-10-14](/archive#log-2026-10-14-238230853288184)
 
-## Construction of the body
+More than a dozen barely noticeable pauses and small movements were also removed in October, including the motion in which the calm type turns its body away. When the personalities were compared again, the calm type had become similar to the warm type, so this motion was restored. [→ log 2026-10-19](/archive#log-2026-10-19-712004976306508)
 
-The body has to survive dozens of sessions, produce the full range of movement across four personalities, and be built and repaired by one person at home. The exploded view below is rendered from the assembly model of 13 August (815.3dm), and the dimensions in this section come from the same model.
+## Stopping behaviour of the four personalities
 
-<FrameStrip id="N21" set="explode" lang="en" />
+How the machine stops at the end of each cycle also depends on its personality. The warm type's movements become smaller and smaller, and it comes to rest facing the direction in which a person was last detected. The calm type's breathing becomes slower and slower until the machine is still. The avoidant type first turns to face away from the person and then slowly stops. The random type's rhythm first becomes erratic, and its movements then gradually weaken.
 
-### Shell and drive
+<AgeingCurve id="FIG.07" />
 
-The shell is made of five angulated scissor arches, the mechanism used in a Hoberman sphere, kept parametric from modelling through physics simulation. [→ log 2026-04-27](/archive#log-2026-04-27-1) The bare arch has two degrees of freedom, breathing and lateral sway, and a vertical guide rail at the apex removes the sway and makes the motion determinate. [→ log 2026-06-15](/archive#log-2026-06-15-1)
+The random type was first set to twitch a few times and stop abruptly. This ending was changed because it could easily be mistaken for a mechanical fault.
 
-<ClosureCards id="N08–N09" />
+## Structure and fabrication of the breathing rings and arm
 
-The five rings differ in shape. Open, they are 276 to 345 mm wide, and their 66 triangular parts fall into 11 congruence classes. Pushing the two inner feet towards the middle shrinks the arch in height and width together, so the folded apex sits at 53 to 56% of its open height and the whole ring scales down evenly.
+The concept, mechanisms, printing, assembly, simulation and experimental protocol are all the author's own work.
 
-<RingFamily id="N07" />
+The same machine will be used in several experimental sessions. Its mechanisms must produce both slight breathing and rapid contraction, and they must be repairable at home.
 
-One shaft drives all five rings together through five steel gears and steel racks that push and pull each ring's inner feet, with the shaft swinging about 336°. The July crank design jammed from friction when the physical machine was assembled in August and was replaced by the racks, as recorded in the build notes at the end of this section. [→ log 2026-08-23](/archive#log-2026-08-23-1) The page's main image and the strip below come from the full-machine bench (Lab 1-5), which runs the July crank design. The rings open and close the same way under both drives, and the physical machine folds slightly less deeply than the bench.
+<MachineExploded id="FIG.08" />
 
-<FrameStrip id="N22" set="breath" lang="en" />
+Each breathing ring is an arch formed from a scissor linkage, the same class of mechanism as the Hoberman sphere. When the two feet of the arch are pushed towards the centre, the whole arch becomes narrower and lower, and its apex drops to just over half its open height. The five rings differ in size and use 66 triangular parts in total, made to only 11 specifications. A central shaft at the bottom drives gears and racks, which push all five rings at once.
 
-<InteractiveSlot id="LAB.1-2" caption="Single-ring solver, 2026-06 · drag any joint to see the closure rule lock the ring to one degree of freedom" status="可现产" lab="1-2" verb="drag any joint">
+<RingFamily id="FIG.09" />
+
+<InteractiveSlot side id="LAB.1-2" lab="1-2" status="可现产" verb="drag a joint" caption="Solver for one breathing ring, here driven by the July crank.">
   <ArchFigure />
 </InteractiveSlot>
 
-### The arm and the feelers
+<BreathStroke id="FIG.10" />
 
-The arm has six box vertebrae and a tip segment, joined only by a TPU spine rod through their centres. Three tendons are anchored at the tip, each with its own NEMA17. Reeling one in from the base bends the arm towards it, and the difference between the three sets the direction of the bend. Inside each vertebra the tendon crosses the axis into the slot on the opposite side of the central guide and returns to the window on its own side of the next end plate, which gives every vertebra enough lateral push when the tendon tightens.
+Before June, the design had three identical motor-driven tentacles, and each one would have been rather weak. The work was later divided between the parts. The arm wraps and holds, and the two feelers respond when touched. [→ log 2026-06-01](/archive#log-2026-06-01-1) A servo drives the upper segment of each feeler. The lower segment is a small block attached by a flexible rod, and it flicks with the upper segment.
 
-<FrameStrip id="N23" set="tendon-route" lang="en" />
+The arm consists of six square box segments and a tip segment, joined one after another by seven short flexible rods. Three fishing lines run from end to end, each connected to its own motor. When one line tightens, the arm bends towards that side. Inside each segment, every line crosses to the opposite side of the axis and back again, so that tightening it pushes on every segment.
 
-The two feelers are mirrored on either side under the body. An SG90 servo swings the upper segment back and forth, and below it a flexible rod carries a small block that is not driven and swings along as the rod bends. The three-tendon solver on the web does not compute friction between tendon and channel, and its curl starts at the tip, so whether the physical arm bends from the base first has to be checked once it is assembled.
+<ArmTendon id="FIG.11" />
 
-<Todo>
+The solver below computes how the arm bends, and its view can be rotated. With friction neglected, the arm starts to curl at the tip.
 
-Whether all three tendon motors are fitted in the physical machine, and which tendon goes to which motor · how the feeler capacitive electrodes are wired in this structure.
-
-</Todo>
-
-<FigSlot id="N13" caption="The physical arm closing" desc="The real arm closing from base to tip" status="待拍摄" ratio="16/6" size="wide" />
-
-<InteractiveSlot id="LAB.1-3" caption="Three-tendon tentacle solver, 2026-07 · orbit the view to see which way the arm bends as each tendon tightens. The solver does not model tendon friction" status="可现产" lab="1-3" verb="drag to orbit">
+<InteractiveSlot side id="LAB.1-3" lab="1-3" status="可现产" verb="drag to rotate the view, use a slider to tighten a line" caption="Solver for the arm. The three fishing lines tighten in turn, and the arm bends towards the side of the tight line.">
   <TentacleFigure />
 </InteractiveSlot>
 
-### Sensing and the behaviour engine
+<Fold summary="Changes made during fabrication">
 
-The machine uses six inputs, namely feeler capacitance, shell half-ring electrodes, an ultrasonic rangefinder, vibration, sound amplitude and the internal clock. The program converts these into nine event classes, each corresponding to one kind of stimulus that can be detected from a single input, and uses the same events both to control behaviour and to record the session for the study. [→ log 2026-07-07](/archive#log-2026-07-07-2) [→ log 2026-10-07](/archive#log-2026-10-07-1) Grasping has a separate state machine, in which a truth table combines the tension switch and arm electrode to distinguish holding a human, holding an object, closing on nothing and losing grip.
+**From crank and connecting rod to rack and pinion.** The July design used a crank and connecting rod to push the five rings. During trial assembly in August, friction jammed the middle pushrod, so the drive was changed to a rack and pinion. [→ log 2026-08-23](/archive#log-2026-08-23-1) The model of the whole machine on this page still uses the crank version. The rings open and close in the same way, and the physical machine folds over a slightly smaller range.
 
-<SystemLogic id="N18" />
+**Vertical guide rail at the apex.** The June design pushed upwards from the middle with a single rod. Calculations showed that the arch would sway from side to side, so a vertical guide rail was added at the apex. The whole arch can now move in only one way. The planar linkage solver below was written while these mechanisms were being designed, and its linkage can be dragged.
 
-The behaviour engine was written on 7 October. It decides how to respond from the current personality, life stage and arousal, and sends out commands for breathing, the arm, the feelers, turning, sound and light. It does not depend on the web page, its random numbers are seeded, and its event log doubles as the study record. The full-machine bench on the web (Lab 1-6) runs this code, and the firmware will be ported from it. [→ log 2026-10-07](/archive#log-2026-10-07-1)
+<ClosureCards id="FIG.12" />
 
-<Fold summary="Build notes · changing the drive · the yaw platform · tendons and the finger · calculations · a one-person build · self-interference inside the shell">
-
-**Changing the drive.** The July design ran from the shaft through a crank and connecting rod to a slider. The shaft reciprocated through 180°, one pass covering exactly one opening or closing, and the two ends were the slider-crank's dead centres, so the motion slowed naturally at each reversal. [→ log 2026-07-10](/archive#log-2026-07-10-4) When the physical machine was assembled in August, friction jammed the single central rod and the motion fell short, so the drive went back to racks while keeping one shaft to move all five rings together. [→ log 2026-08-23](/archive#log-2026-08-23-1) The gears are module 1 with 32 / 33 / 32 / 29 / 25 teeth. Before the racks were designed, each ring's travel was recorded, between 78.8 and 104.2 mm. [→ log 2026-08-24](/archive#log-2026-08-24-1) Working from the tooth counts, a 336° swing moves each rack through 91 to 94% of that ring's full inner-foot travel.
-
-<Todo>
-
-The date and photographs of the printed rack that lost teeth and its steel replacement · where the resin rod buckled, with date and photographs.
-
-</Todo>
-
-<FigPair>
-  <FigSlot id="N10" caption="Rack and pinion assembly" desc="Shaft → five steel gears → steel racks → inner feet" status="待拍摄" ratio="16/10" />
-  <FigSlot id="N11" caption="Sheared rack teeth and a buckled resin rod, side by side" desc="The damaged teeth and the rod's buckling location" status="待拍摄" ratio="16/10" />
-</FigPair>
-
-<InteractiveSlot id="FIG.12" caption="The solver for the July crank design. Drag any joint. The August machine drives through racks instead, and the solver was not rebuilt" status="可现产" lab="1-1" paper verb="drag any joint">
+<InteractiveSlot side id="LAB.1-1" lab="1-1" status="可现产" verb="drag a joint" caption="Planar linkage solver written while the mechanisms were being designed.">
   <LinkageFigure />
 </InteractiveSlot>
 
-**Correcting the apex search.** The June round that added the guide rail also exposed a bug in how the code located the apex. It chose the highest point, but on one ring that point moved to the shoulder as the arch flattened. Choosing the node nearest the centreline and re-running the optimisation gained 3–26% of travel per ring. [→ log 2026-06-15](/archive#log-2026-06-15-1)
+**Axial clearance in moving joints.** Early print-in-place nylon joints had a clearance of 0.4 mm but still could not turn, because the powder-printed surfaces were rough and powder remained in the gaps. The joints were later changed to metal axles with printed sleeves. Axial clamping jams a joint more easily than a slightly tight bore, so the hub of each rotating part must be 0.2 to 0.5 mm shorter than the unthreaded shoulder of the screw.
 
-**The yaw platform.** Orientation of the whole machine is carried by a second-hand Handebao HDB60XZ45B worm-gear hollow rotary platform (45:1), driven by a TMC2209. The earlier plan used a turntable bearing that needs load to preload it, and this machine is too light, so on 2 August the choice moved to a motorised rotary stage. [→ log 2026-08-02](/archive#log-2026-08-02-1) The X-shaped base and the platform housing stay on the table, and everything above the platform's output plate turns about the vertical axis.
+**Correction to the apex-finding program.** The program that computes the travel of the five rings must first locate each apex. It originally took the highest point, but once the fifth ring flattened, the highest point moved to the shoulders. After the program was changed to take the point closest to the centreline and the rings were optimised again, the travel of the five rings increased by 3% to 26%.
 
-<FigSlot id="N12" caption="Yaw platform and base" desc="Worm-gear hollow rotary platform, 45:1" status="待拍摄" ratio="4/3" />
+**Rib and lip on the foot rail.** Each foot of the arch slides in a guide rail. A hand calculation suggested that the rail was stiff enough, but finite element analysis gave a deflection of 1.55 mm under 20 N, about 4.5 times the hand-calculated figure. The hand calculation assumed that the force passed directly to the supports, but there was nothing beneath the actual load point. After a rib and a lip were added, the deflection dropped to 0.34 mm.
 
-**Tendons and the finger.** The tendon is 0.4–0.5 mm braided PE line, chosen in May for a four-phalanx underactuated finger whose dumbbell-shaped pins slide in from the side, with the slot perpendicular to the tendon pull, so they stay put under tension and can be taken out for repair. [→ log 2026-05-08](/archive#log-2026-05-08-1) In the finger simulation of 26 April, friction made the joints close one after another. Sequential closure looks more alive than simultaneous closure, and that judgement carried over to the movements designed later. [→ log 2026-04-26](/archive#log-2026-04-26-1) Each tendon's spool is a GT2 20T pulley that can take up to 44 mm. The first 12 mm is slack left at rest, because pulling one tendon lengthens the paths of the other two.
-
-**Calculations.** The rail hand calculation was about 4.5× optimistic. It assumed the load reached a support, but the real back strip had no support directly under the load point. Adding an 8 × 3 mm rib on the back and a 4 × 2.5 mm lip on the front reduced deflection from 1.55 to 0.34 mm and raised ultimate capacity from 19 to 54 N, with little added weight. [→ log 2026-07-18](/archive#log-2026-07-18-1)
+**Chassis weight reduction based on tabletop support.** Only a small fraction of the chassis strength is used, and how much it can be thinned depends on how it is supported on the table. Supported only at the four corners, it sags by 4.8 mm over the long term. On two full-length rails, it sags by 0.02 mm. Calculations for the second arrangement show that each part can be reduced from 104 g to 44 g.
 
 <StatCompare />
 
-The chassis truss had more strength than it needed. Only 5% of capacity was used, and the X-braces added little. The limit was the 0.56 mm shaft-alignment budget between adjacent frames, and the support from the plinth decided it. On four corners the truss sagged 4.8 mm, on two full-length rails 0.02 mm. The members were reduced from 104 g to 44 g. [→ log 2026-07-31](/archive#log-2026-07-31-1)
+<ChassisSupport id="FIG.13" />
 
-<FigSlot id="N14" caption="Chassis truss: the same frame on three kinds of support" desc="Four corners sag 4.8 mm, full-length rails 0.02 mm" status="可现产" ratio="1600/620" size="wide" src="/log/2026-07-31-chassis-support-modes.webp" alt="Deflection curves and per-station misalignment of the same truss under three ways of supporting it" />
+**Replacement of the rotating base.** A turntable bearing relies on weight to stay steady, and this machine was not heavy enough, so the base was changed to a motorised rotary table in August.
 
-<FigSlot id="N15" caption="Base tip-over FEA" desc="Tipping angle about 42°, 2.3× margin · figure and date to come" status="待定" ratio="4/3" />
-
-**A one-person build.** All parts were made by the author at home with one 3D printer, standard hardware and tools available to an individual. That ruled out several options early, among them a sea-anemone sculpture driven by 120 industrial linear actuators, injection-moulded silicone skins, and parts that needed a lathe or a five-axis machine. SLS nylon joints printed with 0.4 mm clearance would not turn, because the sintered surface and powder trapped in narrow gaps left too little room for movement. A metal axle in a printed sleeve brought the clearance requirement down to 0.2–0.4 mm. Axial binding was the bigger problem, and the rotating hub had to be 0.2–0.5 mm shorter than the screw barrel. [→ log 2026-06-04](/archive#log-2026-06-04-1) The pivot is a Chicago screw. Its ⌀4 unthreaded shoulder before the M3 thread provides the bearing surface and sets the gap between plates. [→ log 2026-06-03](/archive#log-2026-06-03-1) The material budget was about ¥300, and the purchases came to ¥216. [→ log 2026-07-09](/archive#log-2026-07-09-1)
-
-<FigSlot id="N16" caption="The printed parts, and the assembly bench" desc="One printer plus standard hardware" status="待拍摄" ratio="16/9" size="wide" />
-
-**Self-interference inside the shell.** Once the sensors are inside the enclosure, four sources of self-interference need attention. Testing sensors separately on the bench does not catch all of these problems.
+**Interference among sensors inside the shell.** Once the sensors are mounted inside the shell, four sets of interference need to be resolved. For example, ultrasonic distance sensing fails when a hand is very close to the shell.
 
 <Interference />
 
 </Fold>
 
-## Reflection
+## Research progress and next steps
 
-Two things were removed from the design. The eye features were dropped from the planned presentation on 9 September, taking with them the eye stalk that used to handle orientation, which is now done entirely by the whole machine turning. The other is an experimental mechanism from the original plan, kept unpublished before the pilot, which was shelved on 6 October.
+The program that controls movement is called the behaviour engine and was completed in October. It takes six input signals: feeler capacitive touch, shell capacitive touch, distance, vibration, sound and an internal clock. These signals are organised into nine types of event, from which the engine decides the movements. [→ log 2026-10-07](/archive#log-2026-10-07-1)
 
-<Todo>
+<SystemLogic id="FIG.14" />
 
-The reasons for both changes, in a sentence or two.
+The behaviour engine currently runs in the web simulation of the whole machine and has not yet been transferred to the machine's controller board. Of the five layers, the fourth, the relationship layer, has not been built. The fifth, the initiative layer, so far only records which side of the machine a person is usually on. The drive in the body is not yet fully assembled, and the skin has not been made. The experiment has not begun, and the parameters for the changes in the ageing phase have not been set.
 
-</Todo>
+<StatusList />
 
-Building the machine exposed specific problems. The printed rack teeth failed under cyclic load, friction jammed the central rod, and the rail hand calculation differed from FEA by 4.5×. In the behaviour, the differences between personalities have to come down to a few actions an observer can see, such as whom it turns to, where the arm is held and how fast it breathes, and both the cuts and the reclassification were made by that standard. Two risks remain untested, whether a rhythm that falls apart and fades can be told from a fault, and whether eight or nine minutes is long enough for someone to feel "it knows me". Compressing a life makes repeated loss possible within a session, but leaves less time for a relationship to develop.
+Predictions of how participants would respond in the four cycles were written down in April. They were based on the first four personalities, which differ from the current ones. The predicted changes in touch and skin conductance can be compared with the results after the experiment. [→ log 2026-04-03](/archive#log-2026-04-03-1)
 
-<Todo>
+<Fold summary="Predictions written before the experiment">
 
-A sentence or two from the author about rebuilding it.
+<Predictions />
 
-</Todo>
+</Fold>
 
-<Accent>
+Each cycle lasts about 8 to 9 minutes, including 4 minutes of interaction. It is not yet known whether this is enough for a person to become familiar with the machine. A possible next study would place two machines together. After one stopped, the behaviour of the other would also gradually decline, and the study would observe how people understand the one left behind.
 
-With more resources, a two-device version would follow. Participants would see the relationship between two machines and watch the survivor's behaviour deteriorate after the other dies. The question would then be how they interpret the machine left behind.
-
-</Accent>
-
-## Specifications
+<Fold summary="Technical specifications">
 
 <SpecList />
+
+</Fold>

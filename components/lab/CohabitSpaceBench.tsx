@@ -262,6 +262,25 @@ const MOVING = { person: 0.15, cat: 0.06 } as const;
 /** 速度平滑的时间常数（s）：等让路时一停一走，不让小人在走 / 站之间闪 */
 const SPEED_TAU = 0.25;
 
+/**
+ * 小样放进案例页正文时用（components/site/case/figs/CloseupsLive，2026-12-07）：只出画布与台上的字母，
+ * 放哪一个、从第几秒起、多快、停不停、镜头取哪一段都由外层给。不给 = 实验室里原来的样子，逐位不变。
+ */
+export interface VignetteEmbed {
+  scene: VignetteKey;
+  label: string;
+  /** 从脚本的第几秒开始 */
+  from?: number;
+  speed?: number;
+  /** 停在 from 那一刻（减弱动态效果） */
+  still?: boolean;
+  /** 镜头：画面中心离地几米；每米多少逻辑像素（画布逻辑尺寸 700 × 520）；从哪个方向看（弧度，不给 = 轴测那个角） */
+  aim?: { h: number; px: number; yaw?: number };
+  onTime?: (t: number, duration: number) => void;
+  /** 放完一遍 */
+  onEnd?: () => void;
+}
+
 interface Api {
   step: (dt: number) => void;
   redraw: () => void;
@@ -279,7 +298,10 @@ export function CohabitSpaceBench({
   workspace = false,
   lang: explicitLang,
   vignette = false,
+  embed,
 }: {
+  /** 小样放进正文时由外层驱动，见 VignetteEmbed；只和 vignette 一起用 */
+  embed?: VignetteEmbed;
   /** 小样模式（Lab 2-16，2026-11-09）：不跑仿真，按 cohabit-vignette 的脚本演 2×2 / 3×3 的小场地；画法与 2-15 一行不改 */
   vignette?: boolean;
   active?: boolean;
@@ -315,6 +337,8 @@ export function CohabitSpaceBench({
   hasReadoutRef.current = readoutSlot !== undefined && !vignette;
   const langRef = useRef(lang);
   langRef.current = lang;
+  const embedRef = useRef(embed);
+  embedRef.current = embed;
   const ruleTagsRef = useRef<HTMLDivElement | null>(null);
   const focusRowRef = useRef<RuleRow | null>(null);
   const pinnedRowRef = useRef<RuleRow | null>(null);
@@ -347,24 +371,34 @@ export function CohabitSpaceBench({
     const preset = vignette ? null : (planFromHash('2-15', SPACE_MODES.map((m) => m.key)) as SpaceMode | null);
     let spaceKey: SpaceMode = preset ?? 'live';
     if (preset) setSpace(preset);
-    const vigPreset = vignette ? (planFromHash('2-16', [...VIGNETTES, ...STILL_SCENES].map((v) => v.key)) as VignetteKey | null) : null;
+    const vigPreset = embedRef.current ? embedRef.current.scene : vignette ? (planFromHash('2-16', [...VIGNETTES, ...STILL_SCENES].map((v) => v.key)) as VignetteKey | null) : null;
     let vigKeyNow: VignetteKey = vigPreset ?? 'guide';
     if (vigPreset) setVigKey(vigPreset);
     let seed = SCENE.seed;
     // 小样：按脚本演（VignetteSim），读数与 CohabitSim 同一个形状
     const newSim = (): SpaceSimLike => (vignette ? new VignetteSim(vigKeyNow) : makeSim(spaceKey, seed));
     let sim: SpaceSimLike = newSim();
+    /** 正文里的小样从 from 那一秒开始放 */
+    const seek = (): void => {
+      const at = embedRef.current?.from ?? 0;
+      if (at > 0 && sim instanceof VignetteSim) sim.step(at);
+    };
+    seek();
     let layout = sim.layout;
     let roomM = layout.roomM;
 
     let viewKey: ViewKey = 'axon';
+    /** 镜头对准哪里：正文里由外层给，其余照房间大小取 */
+    const aim = (): { pivot: Vec3; scale: number } => {
+      const a = embedRef.current?.aim;
+      return a ? { pivot: { x: 0, y: ROOM.FLOOR_Y - a.h * UNITS_PER_M, z: 0 }, scale: a.px / UNITS_PER_M } : { pivot: COHABIT_PIVOT, scale: cohabitCamScale(roomM, viewKey as RingGridView) };
+    };
     const cam = new OrbitCamera({
       cx: 350,
       cy: 260,
-      pivot: COHABIT_PIVOT,
-      scale: cohabitCamScale(roomM, 'axon'),
+      ...aim(),
       pitch0: RING_GRID_AXON.pitch,
-      yaw0: RING_GRID_AXON.yaw,
+      yaw0: embedRef.current?.aim?.yaw ?? RING_GRID_AXON.yaw,
       zoomMin: 0.5,
       zoomMax: 3,
       autoYaw: 0,
@@ -729,7 +763,10 @@ export function CohabitSpaceBench({
       orders = layout.units.map(() => UNIT_ORDER);
       bakeRoom();
       bakePlates();
-      cam.retarget(COHABIT_PIVOT, cohabitCamScale(roomM, viewKey as RingGridView));
+      {
+        const a = aim();
+        cam.retarget(a.pivot, a.scale);
+      }
       setHud((h) => ({ ...h, side: platformSide(rig), total: U, field: roomM }));
     };
     let roofed = 0;
@@ -1206,12 +1243,20 @@ export function CohabitSpaceBench({
 
     const step = (dt: number): void => {
       // 小样要两组轨迹都烘完才开演（茶几、腔、有顶的台都是两层的）
-      if (trajs && (!vignette || dualReady) && runningRef.current) {
-        let left = Math.min(MAX_SIM_DT, dt) * timeRef.current;
+      const em = embedRef.current;
+      if (trajs && (!vignette || dualReady) && runningRef.current && !em?.still) {
+        let left = Math.min(MAX_SIM_DT, dt) * (em?.speed ?? timeRef.current);
         while (left > 1e-9) {
           const h = Math.min(MAX_SIM_DT, left);
           sim.step(h);
           left -= h;
+        }
+      }
+      if (em && sim instanceof VignetteSim) {
+        em.onTime?.(sim.t, sim.script.duration);
+        if (sim.loops > 0) {
+          sim.loops = 0;
+          em.onEnd?.();
         }
       }
       cam.tick(dt);
@@ -1254,6 +1299,15 @@ export function CohabitSpaceBench({
       setVignette: (k) => {
         vigKeyNow = k;
         rebuild();
+        if (embedRef.current) {
+          // 每个小样有自己的视角：换的时候转回去
+          const y = embedRef.current.aim?.yaw ?? RING_GRID_AXON.yaw;
+          const [c, s, C, S] = [Math.cos(RING_GRID_AXON.pitch), Math.sin(RING_GRID_AXON.pitch), Math.cos(y), Math.sin(y)];
+          cam.reset();
+          cam.setOrientation([C, 0, S, s * S, c, -s * C, -c * S, s, c * C]);
+          seek();
+          render();
+        }
       },
       viewTo: (k) => {
         viewKey = k;
@@ -1280,7 +1334,8 @@ export function CohabitSpaceBench({
     };
     const onMove = (ev: PointerEvent): void => cam.pointerMove(ev.pointerId, ev.clientX, ev.clientY);
     const onUp = (ev: PointerEvent): void => cam.pointerUp(ev.pointerId);
-    const detachCamera = attachLabCamera(canvas, { wheel: (delta) => cam.wheel(delta), home: () => { setView('axon'); apiRef.current?.viewHome(); } });
+    // 正文里不接滚轮：页面照常滚
+    const detachCamera = embedRef.current ? () => undefined : attachLabCamera(canvas, { wheel: (delta) => cam.wheel(delta), home: () => { setView('axon'); apiRef.current?.viewHome(); } });
     canvas.addEventListener('contextmenu', onCtx);
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointermove', onMove);
@@ -1332,6 +1387,15 @@ export function CohabitSpaceBench({
     apiRef.current?.setVignette(vigKey);
   }, [vigKey, vignette]);
 
+  // 正文里换一个小样：外层换 scene
+  const embedScene = embed?.scene;
+  const embedSceneRef = useRef(embedScene);
+  useEffect(() => {
+    if (embedScene === undefined || embedSceneRef.current === embedScene) return;
+    embedSceneRef.current = embedScene;
+    setVigKey(embedScene);
+  }, [embedScene]);
+
   const goView = useCallback((k: ViewKey) => {
     setView(k);
     apiRef.current?.viewTo(k);
@@ -1354,8 +1418,21 @@ export function CohabitSpaceBench({
     return rows.sort((a, b) => a.tag.localeCompare(b.tag));
   }, [vignette, vigKey]);
   const srcLine = (k: Source): string => `${SOURCES[k].lab} · ${lang === 'zh' ? SOURCES[k].zh : SOURCES[k].en}`;
-  const canvas = <canvas ref={canvasRef} width={1400} height={1040} aria-label={vignette ? vt.aria : t.aria} />;
+  const canvas = <canvas ref={canvasRef} width={1400} height={1040} aria-label={embed ? embed.label : vignette ? vt.aria : t.aria} role={embed ? 'img' : undefined} />;
   const kicker = tx(vignette ? 'Lab 2-16 / Project II' : 'Lab 2-15 / Project II');
+  if (embed)
+    return (
+      <div className="vig-embed">
+        {canvas}
+        <div ref={tagsRef} className="vig-embed__tags" aria-hidden="true">
+          {vigTags.map((r) => (
+            <span key={`${vigKey}-${r.u}`} data-u={r.u} data-above={r.above.toFixed(3)} style={{ opacity: 0 }}>
+              {r.tag}
+            </span>
+          ))}
+        </div>
+      </div>
+    );
   return (
     <div className={`lab-wrap${onLight ? ' on-light' : ''}${workspace && controls ? ' solid-workbench' : ''}`}>
       {!vignette && (

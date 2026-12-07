@@ -1,23 +1,29 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   APP_COPY,
   BED,
-  BED_COPY,
   BODY_BED,
   BODY_POINTS,
+  BODY_STATURES,
   DRAW_COPY,
   GAP_NOTED,
   NIGHT,
-  NIGHT_ROWS,
   PARTS,
   SLEEP,
   WAKE,
   WAKE_COPY,
+  bodyAt,
   bodySpread,
+  clock,
   gapOf,
+  snoozeEnd,
 } from './case-sleep';
 
 const CJK = /[一-鿿]/;
+/** 中英正文里写到的某一类数。改写句子不受影响，数和图对不上才报错 */
+const inText = (re: RegExp) => ['index.mdx', 'index.zh.mdx'].flatMap((f) => readFileSync(join(process.cwd(), 'content/work/project-iii', f), 'utf8').match(re) ?? []);
 
 /**
  * 项目三案例页的图用的汇总数（2026-12-02）。数由 scripts/sleep-survey/aggregate.py 从答卷算出，
@@ -40,31 +46,30 @@ describe('项目三问卷汇总（case-sleep）', () => {
     expect(+(SLEEP.gapBase.wake - SLEEP.gapBase.rest).toFixed(2)).toBe(0.22);
   });
 
-  it('起床困难组是些什么人：正文写的「七成不到 30 岁、近六成是学生、四分之三以上夜里一个人睡、独居 26 人」', () => {
+  it('起床困难组是些什么人：正文写的「七成不到 30 岁、近六成是学生、四分之三以上夜里独自睡」', () => {
     const w = SLEEP.who;
     expect(w.under30).toBeGreaterThanOrEqual(70);
     expect(w.under30).toBeLessThan(75);
     expect(w.student).toBeGreaterThan(55);
     expect(w.student).toBeLessThan(60);
     expect(w.sleepAlone).toBeGreaterThan(75);
-    expect(w.liveAlone).toBe(26);
   });
 
-  it('差值图：64 项按差值从大到小，项目色标出的正是差值最大的两项', () => {
+  it('差值图：64 项按差值从大到小，写出名字的正是差值最大的两项', () => {
     expect(SLEEP.gaps).toHaveLength(64);
     const ds = SLEEP.gaps.map((g) => g.delta);
     expect(ds).toEqual([...ds].sort((a, b) => b - a));
-    expect(GAP_NOTED.filter((g) => g.marked).map((g) => g.key)).toEqual(SLEEP.gaps.slice(0, 2).map((g) => g.key));
+    expect(GAP_NOTED.map((g) => g.key)).toEqual(SLEEP.gaps.slice(0, 2).map((g) => g.key));
   });
 });
 
 /**
- * 床的方案：数照 2607 仓库 2026-12-01 的几份表抄录。这里卡抄录没有走样、图里举例的时刻互相说得通、
- * 图上的字中英两份都有。
+ * 床的方案（2026-12-07 随正文重写）：数照 2607 仓库 2026-12-01 的几份表抄录，规则照正文
+ * 「从设定到离床的使用流程」「三十分钟内的唤醒顺序」「推迟与结束的规则」三节。
  */
 describe('项目三床的方案（case-sleep）', () => {
-  it('唤醒过程：渐亮曲线是抄录的那几个点，举例的时刻合乎推迟规则', () => {
-    expect(WAKE.window).toBe(30);
+  it('唤醒：提前 30 分钟，渐亮曲线是抄录的那几个点', () => {
+    expect(WAKE.lead).toBe(30);
     expect(WAKE.ramp.map((p) => [p.min, p.lux])).toEqual([
       [0, 0],
       [5, 1],
@@ -72,69 +77,82 @@ describe('项目三床的方案（case-sleep）', () => {
       [24, 78],
       [30, 250],
     ]);
-    // 体动在窗口里、且在三个标数的点之后；按推迟在到点之后，所以赖床到「到点 + 余地」；离床在再启动之后
-    expect(WAKE.stirAt).toBeGreaterThan(24 - WAKE.window);
-    expect(WAKE.stirAt).toBeLessThan(0);
-    expect(WAKE.snoozeAt).toBeGreaterThan(0);
-    expect([10, 20, 30]).toContain(WAKE.margin);
-    expect(WAKE.leaveAt).toBeGreaterThan(WAKE.margin);
+    expect(WAKE.peak).toBe('250–300');
+    inText(/[\d–]+ lux/g).forEach((l) => expect(l).toBe(`${WAKE.peak} lux`));
   });
 
-  it('一晚到早上：十格、两排各五格；睡中只有传感在工作，起夜只有床下的光，床体动作只在收束和早上两次', () => {
-    expect(NIGHT).toHaveLength(10);
-    expect(NIGHT.filter((f) => f.row === 0)).toHaveLength(5);
-    expect(NIGHT.map((f) => f.row)).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 1, 1]);
-    const at = (k: string) => NIGHT.find((f) => f.key === k)!.state;
+  it('推迟从按键时起算，过了起床时间才按键则从起床时间起算；举例的早上与正文同一个', () => {
+    const day = [clock(0), clock(WAKE.keyAt), clock(snoozeEnd(WAKE.keyAt, WAKE.limit))];
+    expect(day).toEqual(['7:30', '7:33', '7:40']);
+    inText(/\b\d{1,2}:\d{2}\b/g).forEach((t) => expect(day).toContain(t));
+    // 起床时间前两分钟按键：7:28 + 10 分钟
+    expect(clock(snoozeEnd(-2, 10))).toBe('7:38');
+    // 最晚也不过起床时间加推迟时间，所以计划那一屏写「最晚 7:40」
+    [-20, -1, 0, 5, 9].forEach((k) => expect(snoozeEnd(k, WAKE.limit)).toBeLessThanOrEqual(WAKE.limit));
+    // 体动在 30 分钟以内，声音响起以后才能推迟，推迟结束以后才离开床
+    expect(WAKE.stirAt).toBeGreaterThan(-WAKE.lead);
+    expect(WAKE.stirAt).toBeLessThan(0);
+    expect(WAKE.keyAt).toBeGreaterThan(WAKE.stirAt);
+    expect(WAKE.leaveAt).toBeGreaterThan(snoozeEnd(WAKE.keyAt, WAKE.limit));
+  });
+
+  it('从设定到离床：十格，每一格在工作的正是正文写的那几样', () => {
+    expect(NIGHT.map((f) => f.key)).toEqual(['plan', 'sit', 'ready', 'asleep', 'up', 'begin', 'stir', 'snooze', 'again', 'leave']);
+    const at = (k: string) => NIGHT.find((f) => f.key === k)!;
+    const having = (m: (typeof NIGHT)[number]['on'][number]) => NIGHT.filter((f) => f.on.includes(m)).map((f) => f.key);
+    // 睡着以后不动、不发声、不发光，起夜只有床下的光，离开床以后全停
     expect(at('asleep').on).toEqual(['sensor']);
     expect(at('up').on).toEqual(['floor']);
-    expect(NIGHT.filter((f) => f.state.on.includes('move')).map((f) => f.key)).toEqual(['wind', 'active', 'again']);
-    // 靠坐时灯在背板后面（lampBack），平躺的早上它对着眼睛（lamp）；人不在床上的三格背板是平的
-    expect(at('sit').on).toContain('lampBack');
-    ['weak', 'active', 'snooze', 'again'].forEach((k) => expect(at(k).on, k).toContain('lamp'));
-    NIGHT.filter((f) => f.state.pose !== 'sit').forEach((f) => expect(f.state.back, f.key).toBe(0));
-    // 强振动只在再启动那一格；推迟的操作件在赖床那一格亮着
-    expect(NIGHT.filter((f) => f.state.on.includes('hapticStrong')).map((f) => f.key)).toEqual(['again']);
-    expect(at('leave').on).toEqual([]);
+    expect(at('leave').on).toEqual(['sensor']);
+    // 旋律和床体动作同时开始，推迟结束以后再来一次；强振动只在推迟结束以后
+    expect(having('sound')).toEqual(['stir', 'again']);
+    expect(having('move')).toEqual(['stir', 'again']);
+    expect(having('strong')).toEqual(['again']);
+    expect(having('weak')).toEqual(['begin', 'stir']);
+    // 按键两次：准备入睡、推迟。推迟时灯保持点亮，床保持平放
+    expect(having('key')).toEqual(['ready', 'snooze']);
+    expect(at('snooze').on).toContain('lamp');
+    expect(at('snooze').back).toBe(0);
+    // 靠坐时灯在背板后面；人不在床上、睡着、刚开始唤醒时床是平的
+    expect(at('sit').on).toEqual(['lampBack']);
+    ['plan', 'asleep', 'up', 'begin', 'leave'].forEach((k) => expect(at(k).back, k).toBe(0));
+    // 早上五格的钟点由举例的那个早上推出
+    expect(NIGHT.slice(5).map((f) => f.time.zh)).toEqual([-WAKE.lead, WAKE.stirAt, WAKE.keyAt, WAKE.limit, WAKE.leaveAt].map(clock));
+    NIGHT.slice(1).forEach((f) => expect(f.time.en, f.key).toBe(f.time.zh));
   });
 
-  it('九件硬件各在床的范围里；App 的两屏：余地四档、举例的钟点前后一致', () => {
-    expect(PARTS).toHaveLength(9);
-    PARTS.forEach((p) => {
-      expect(p.at[0]).toBeGreaterThanOrEqual(0);
-      expect(p.at[0]).toBeLessThanOrEqual(BED.length);
-      expect(p.at[1]).toBeLessThanOrEqual(BED.headboardTop);
-    });
+  it('九件硬件，用于唤醒的是灯光、声音、振动、床体动作那四件；床垫写明两层', () => {
+    expect(Object.keys(PARTS)).toHaveLength(9);
+    expect(Object.keys(PARTS).filter((k) => PARTS[k].wakes)).toEqual(['light', 'speaker', 'haptic', 'boards']);
+    expect(PARTS.mattress.does.zh.join('')).toBe('上层是完整的一块，下层在髋部切开');
+  });
+
+  it('App 两屏：推迟时间四档，7:30 那一条含旋律和床体动作，记录的九条就是十格里后面的九格', () => {
     (['en', 'zh'] as const).forEach((l) => {
-      const a = APP_COPY[l];
-      expect(a.plan.marginOpts).toHaveLength(4);
-      expect(a.plan.marginOpts.slice(1)).toEqual(['10', '20', '30']);
-      expect(a.plan.list).toHaveLength(4);
-      // 回放按钟点先后排（跨过零点：23 点那一条在最前）
-      const mins = a.replay.list.map(([t]) => {
-        const [h, m] = t.split(':').map(Number);
-        return ((h + 24 - 12) % 24) * 60 + m;
-      });
-      expect(mins).toEqual([...mins].sort((x, y) => x - y));
+      const { plan, log } = APP_COPY[l];
+      expect(plan.opts).toEqual([0, 10, 20, 30]);
+      expect(plan.opts).toContain(WAKE.limit);
+      expect(plan.list).toHaveLength(4);
+      expect(plan.getUp[1]).toBe('7:30');
+      expect(plan.list[3][0]).toContain('7:40');
+      expect(log.list).toHaveLength(NIGHT.length - 1);
     });
-    // 两种语言的屏是同一屏：条数相同、钟点相同
-    expect(APP_COPY.en.replay.list.map((r) => r[0])).toEqual(APP_COPY.zh.replay.list.map((r) => r[0]));
-    // 举例：最晚 07:30、窗口 30 分钟、余地 10 分钟 ⇒ 07:00 开始、最晚 07:40 再叫
-    expect(JSON.stringify(APP_COPY.zh.plan)).toContain('07:00');
-    expect(JSON.stringify(APP_COPY.zh.plan)).toContain('07:40');
-    // 回放和唤醒先后那张图是同一个早上：到点 07:30，体动、推迟、再叫、离床的钟点由 WAKE 的举例推出
-    const clock = (m: number) => `07:${String(30 + m).padStart(2, '0')}`;
-    expect(APP_COPY.zh.replay.list.slice(-4).map((r) => r[0])).toEqual(
-      [WAKE.stirAt, WAKE.snoozeAt, WAKE.margin, WAKE.leaveAt].map(clock),
-    );
-    expect(APP_COPY.zh.replay.foot[1]).toContain(String(WAKE.leaveAt - WAKE.stirAt));
+    const half = (l: 'en' | 'zh') => APP_COPY[l].plan.list[2];
+    expect(half('zh')[0]).toBe('7:30');
+    ['旋律', '床体动作', '保底铃声', '强振动'].forEach((w) => expect(half('zh')[1].join(''), w).toContain(w));
+    ['Melody', 'bed movement', 'Fallback tone', 'strong vibration'].forEach((w) => expect(half('en')[1].join(' '), w).toContain(w));
   });
 
-  it('参照人体：髋关节对齐，正文引用的三个差值与表一致', () => {
+  it('参照人体：髋关节对齐，图上标的两个差值与表一致', () => {
     const hip = BODY_POINTS.find((p) => p.key === 'hip')!;
     expect(hip.at).toEqual([BODY_BED.hip, BODY_BED.hip, BODY_BED.hip]);
     expect(BED.fold).toBe(BODY_BED.hip);
-    expect([bodySpread('shoulder'), bodySpread('neck'), bodySpread('knee')]).toEqual([133, 140, 58]);
-    expect(BODY_POINTS.filter((p) => p.noted).map((p) => p.key)).toEqual(['neck', 'shoulder', 'knee']);
+    expect(BODY_STATURES.map((h) => (h / 1000).toFixed(2))).toEqual(['1.50', '1.67', '1.84']);
+    expect(BODY_POINTS.filter((p) => p.noted).map((p) => [p.key, bodySpread(p.key)])).toEqual([
+      ['shoulder', 133],
+      ['knee', 58],
+    ]);
+    expect(bodyAt('knee', 1)).toBe(BED.knee);
     // 「两端相差」照原表抄；位置取整后相减最多差 1
     BODY_POINTS.forEach((p) => expect(Math.abs(Math.abs(p.at[2] - p.at[0]) - p.spread), p.key).toBeLessThanOrEqual(1));
     [0, 1, 2].forEach((k) => {
@@ -145,22 +163,22 @@ describe('项目三床的方案（case-sleep）', () => {
     });
   });
 
-  it('图上的字中英两份都有，英文一侧不混中文', () => {
-    [
-      ...GAP_NOTED.map((g) => g.label),
-      ...BODY_POINTS.map((p) => p.label),
-      ...NIGHT.flatMap((f) => [f.title, f.note]),
-      ...NIGHT_ROWS,
-      ...PARTS.flatMap((p) => [p.name, p.does]),
-    ].forEach((l) => {
+  it('图上的字中英两份都有，英文一侧不混中文，不再出现改掉的旧词', () => {
+    [...GAP_NOTED.map((g) => g.label), ...BODY_POINTS.map((p) => p.label), ...NIGHT.flatMap((f) => [f.time, f.title, f.note]), ...Object.values(PARTS).map((p) => p.name)].forEach((l) => {
       expect(l.en).toBeTruthy();
       expect(l.zh).toBeTruthy();
       expect(l.en).not.toMatch(CJK);
     });
-    expect(
-      JSON.stringify([WAKE_COPY.en, BED_COPY.body.en, APP_COPY.en, ...Object.values(DRAW_COPY).map((d) => d.en)]),
-    ).not.toMatch(CJK);
-    (['rows', 'events', 'phases'] as const).forEach((k) => expect(WAKE_COPY.en[k]).toHaveLength(WAKE_COPY.zh[k].length));
+    Object.values(PARTS).forEach((p) => {
+      expect(p.does.en.length).toBeGreaterThan(0);
+      expect(p.does.zh.length).toBeGreaterThan(0);
+    });
+    const en = JSON.stringify([WAKE_COPY.en, APP_COPY.en, Object.values(PARTS).map((p) => p.does.en), Object.values(DRAW_COPY).map((d) => d.en)]);
+    const zh = JSON.stringify([WAKE_COPY.zh, APP_COPY.zh, Object.values(PARTS).map((p) => [p.name.zh, p.does.zh]), Object.values(DRAW_COPY).map((d) => d.zh), NIGHT.map((f) => [f.title.zh, f.note.zh])]);
+    expect(en).not.toMatch(CJK);
+    expect(en).not.toMatch(/margin|latest time up|alarm|—|;/i);
+    expect(zh).not.toMatch(/余地|最晚起床|窗口|收束|到点|赖床|旋律音|保底音|再启动|再叫|——|；/);
+    (['rows', 'kinds', 'set', 'person'] as const).forEach((k) => expect(WAKE_COPY.en[k]).toHaveLength(WAKE_COPY.zh[k].length));
     expect(DRAW_COPY.hero.en.labels).toHaveLength(DRAW_COPY.hero.zh.labels.length);
   });
 });

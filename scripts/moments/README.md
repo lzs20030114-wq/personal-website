@@ -6,7 +6,9 @@
 
 1. `capture.mjs`：先起生产服务（`npm run build && npx next start -p 3100`），打开 `/lab#lab2-16-<场景键>`，用假时钟快进到某一秒，在 WebGL 这一层把这一帧画的三角形（世界坐标）与每次绘制的颜色抄下来。
    `node scripts/moments/capture.mjs <几何目录> <场景键> <秒> [秒 …]`
-2. `line.py`：用交接图册的线稿渲染器（`scripts/handover/render.py` + `raster.c`，要先编出 `raster.so`，见 `scripts/handover/README.md`）找线，合成黑白线稿。同名 `.json` 写出排版要用的数据：平面小图的东西、投影（正轴测，是仿射的）、人 / 猫 / 每台单元的包围盒。
+   服务不在 3100 端口时设 `BASE`，浏览器不在默认位置时设 `CHROME`。开发服务也能用，Windows 本机是 `BASE=http://localhost:3000 CHROME="C:/Program Files/Google/Chrome/Application/chrome.exe"`。
+   访客的穿着每次打开页面随机发，同一组图的几个时刻要在一次运行里取完。取到的时刻与给的秒最多差 1 s，以打印出来的读数为准。
+2. `line.py`：用交接图册的线稿渲染器（`scripts/handover/render.py` + `raster.c`，见 `scripts/handover/README.md`；没有 C 编译器时用里面的 numpy 版，结果相同，一格约 14 s）找线，合成黑白线稿。同名 `.json` 写出排版要用的数据：平面小图的东西、投影（正轴测，是仿射的）、人 / 猫 / 每台单元的包围盒。
    `python scripts/moments/line.py --plate scripts/moments/rows/letting-agent.json <几何目录> <线稿目录>`（按图版里每格的 `geo` / `opt` 一次出完 26 格，约 1 分钟）；单出一格：`python scripts/moments/line.py <几何前缀> <out.png> '<json 选项>'`
 3. `sheet.mjs`：按 `rows/letting-agent.json` 排成图版，并把每格的 `notes` 画成线稿上的记号。
    `node scripts/moments/sheet.mjs scripts/moments/rows/letting-agent.json <线稿目录> <out.png> [宽] [带记号的单格出到哪个目录]`
@@ -64,7 +66,7 @@
 
 顺序的理由：01、02 是读后面每一行都要用的两条（单元能做什么 · 猫的目标台先落、在的台保持）；之后按人的状态排，行走不落台、站着落一台、坐着落一串，每章先讲「不妨碍人」再讲「落下的台」；05 的一台是 08 那一串的单步。相遇（§4 ④）是「不再落新台」，不单画一行，作为 08 的最后一格（11-25 作者：没变的不用单独画，只把要变的讲明白）。07 的例子是猫沿台朝坐着的人靠近、到旁边那台为止（11-25 作者指出原例子说不通后改）。
 
-`stillguide` 等四个是只用于出静帧的场景（`src/lib/space/cohabit-vignette.ts` 的 `STILL_SCENES`，不进 Lab 2-16 的按钮与差分清单，时刻照规则排）。除 01 外各格统一用 `"w":1400,"h":1773,"crop":[0,0.365,1,1]`。R5（任何人到任何门始终有路）没画：八场实跑里一次没触发。图版的字、每格取哪一帧（`geo`）、line.py 选项（`opt`）与记号（`notes`）都在 `rows/letting-agent.json`。
+`still` 开头的是只用于出静帧的场景（`src/lib/space/cohabit-vignette.ts` 的 `STILL_SCENES`，不进 Lab 2-16 的按钮与差分清单，时刻照规则排）。图版用其中四个，`stillsit`、`stillunit` 给案例页用，见最后一节。除 01 外各格统一用 `"w":1400,"h":1773,"crop":[0,0.365,1,1]`。R5（任何人到任何门始终有路）没画：八场实跑里一次没触发。图版的字、每格取哪一帧（`geo`）、line.py 选项（`opt`）与记号（`notes`）都在 `rows/letting-agent.json`。
 
 ## 图标（2026-11-26）
 
@@ -77,16 +79,53 @@
 
 ## 放进案例页（2026-11-28 作者「放进方法节」；11-29 重做：作者「硬截的图有点不合适，拿它再重新单独画一组」）
 
-案例页「方法」节的 FIG.02–04 是图版里的三行，按人的状态各取一行：03 行走让路 · 05 站着注视 · 08 坐着引猫到相遇。换下了原来那组 2-14 平面截图（`plan-sit`）。
+案例页的六张规则图是图版里的六行：FIG.02 单元的动作（01）· FIG.03 行走让路（03）· FIG.04 站着注视（05）· FIG.05 坐下时的桌子（06）· FIG.06 坐着引猫到相遇（08）· FIG.08 猫换位（02）。11-28 先放 03、05、08 三行，换下了原来那组 2-14 平面截图（`plan-sit`），12-07 补到六行。
 
 11-28 的做法是把带记号的单格截下来贴进页面，11-29 改成页面里现画：
 
 - `draw.mjs`：画记号与平面图的那几样（`geom` / `overlay` / `keyplan` / `glyph` / `icon`）从 `sheet.mjs` 抽出来，图版与案例页共用。颜色从参数来，图版用默认的黑白，案例页传 CSS 变量。抽出前后图版的整页 HTML 逐字节相同。
 - `sheet.mjs` 第三个参数以 `.html` 结尾时只写出这一页，不栅格化、不需要 playwright（核对改动前后的输出用的就是它）。
-- `node scripts/moments/web.mjs [线稿目录]`：把三行每格的线稿原图（不带记号）存成 `public/work/letting-agent/rules/NN-k.webp`，记号与平面图各出一段 SVG，写进 `src/lib/site/rule-figures.data.json`。线稿目录里的文件按 `NN-k.png / .json` 命名（`项目二_决定性瞬间/panels`）。
-- 页面上的字（题头、每格的阶段与一句说明、图例、图注，中英两份）在 `src/lib/site/rule-figures.ts`；组件 `components/site/case/RuleFigure.tsx`，样式在 `case-dark.css` 的 `.cs-rule`。一张图 = 纸面底的一整张：题头（人的状态 · 情形 · 理解 · 30 分钟落几次）→ 几格（线稿 + 叠在上面的矢量记号，下面是平面图和说明）→ 只列这张图用到的记号的图例。
+- `node scripts/moments/web.mjs`：把六行每格的线稿原图（不带记号）存成 `public/work/letting-agent/rules/NN-k.webp`，记号与平面图各出一段 SVG，写进 `src/lib/site/rule-figures.data.json`。线稿按 `NN-k.png / .json` 命名，先在 `项目二_决定性瞬间/panels-web` 里找，没有的用图版那份 `panels`。
+- 页面上的字（题头、每格的阶段与一句说明、图例、图注，中英两份）在 `src/lib/site/rule-figures.ts`；组件 `components/site/case/RuleFigure.tsx`，样式在 `case-dark.css` 的 `.cs-rule`。一张图 = 纸面底的一整张：题头（人的状态 · 情形 · 理解）→ 几格（线稿 + 叠在上面的矢量记号，下面是平面图和说明）→ 图例，只列、并且列全这张图用到的记号。
 - 图上只有记号和数，没有句子，所以英文页不出现中文图。守门 `src/lib/site/rule-figures.test.ts`。
 - 两种底色（11-30 作者「试试深色底」）：`tone="night"`（现行）画在页面的夜色上，`tone="paper"` 是纸面底、黑线，与图版一样。两种只差 `.cs-rule` 上那组 `--rf-*` 变量；深色底下线稿用 CSS 反相后以 screen 叠上去，不另存一份图。作者 11-30 定深色底。
-- 版头那张关系图没有放。没放的五行（01 单元的动作 · 02 猫的落脚处 · 04 台角 · 06 桌子 · 07 头顶）与整张图版留给实验页的附件和 PDF。
+- 版头那张关系图没有放。没放的两行（04 台角 · 07 头顶）与整张图版留给实验页的附件和 PDF。
 - 「30 分钟」的次数按 2026-11-28 的规则重跑了（`rows/letting-agent.json` 的 `count` 已改），`图版.png` 还是 11-26 出的，行标题里的次数是旧的。
-- 重出线稿要 `capture.mjs` + `line.py`（这台 Windows 机器上没有 playwright 与 `raster.so`，线稿用的是 11-26 出的那批）。
+- 图版用的线稿是 11-26 出的那批（`panels`）。把图版栅格化成 PNG 要 playwright，这台 Windows 机器上没有。
+
+## 案例页另画的格（2026-12-08）
+
+图版作者定过，不动。案例页与它不同的地方写在 `rows/letting-agent.json` 那一格的 `web` 里，`sheet.mjs` 不读这一项。
+
+| 行 | 案例页 | 场景键 | 取的秒 | 与图版不同的地方 |
+|---|---|---|---|---|
+| 01 | FIG.02 | `stillunit` | 1.5 · 5.2 · 13 · 20 | 九台都画，只有 (2,2) 动，其余八台收在天花板下 |
+| 06 | FIG.05 | `stillsit` | 6.8 · 10 · 14.9 | 桌子是 (2,1)，猫和猫身边那台不画 |
+| 08 | FIG.06 | `stillsit` | 6.8 · 10 · 20.5 · 47 | 路上的台是 1.05 m 的平台，座位前方那台两层（图版里是小样的斜台，规则里没有）；不画视线；距离只标在平面图里 |
+| 02 · 03 · 05 | FIG.08 · 03 · 04 | 线稿用图版那份 | | 个别记号换了位置 |
+
+`stillsit` 里每台成什么形由仿真的 `unitFormPlan` 给。同样的椅子、坐着的人和地上的猫放进 8×8 的仿真，桌子、路线与每台的形都相同（守门在 `cohabit-vignette.test.ts`）。
+
+重出这几格：
+
+```bash
+node scripts/moments/capture.mjs <几何目录> stillunit 1.5 5.2 13 20
+node scripts/moments/capture.mjs <几何目录> stillsit 6.8 10 14.9 20.5 47
+python scripts/moments/line.py --web scripts/moments/rows/letting-agent.json <几何目录> 项目二_决定性瞬间/panels-web   # Windows 上先设 PYTHONUTF8=1
+node scripts/moments/web.mjs
+```
+
+`web` 里可以写：
+
+- `geo` / `opt`：另取的几何与 `line.py` 选项，不写就用图版那份线稿。
+- `notes`：整组换掉这一格的记号。
+- `where`：平面图里人和猫的位置，`{p0:[行,列], c0:[行,列]}`。线稿里坐着的人中心偏到膝前、猫偏到台边，要量距离的格改用仿真里的位置（人 = 座位点，台上的猫 = 台心）。
+
+案例页的记号另有几处画法（`draw.mjs` 的 `page`，图版不受影响）：
+
+- 窗口宽 1440 px 时，图上的字都不小于 10 px。
+- 平面图里的落下 / 收回是与图例一样的小箭头，放在台面的一角，`pc` 选哪个角（`tl` `tr` `bl` `br`，不写是 `br`）。步数在左上角。
+- `planOnly: 1` 的记号只画在平面图里，`plan: {dx, dy, anchor}` 是平面图里尺寸数字的位置。
+- 通向人或猫的路线停在图标前面，箭头才看得见。
+
+改了 `draw.mjs` 或 `rows/letting-agent.json`，用 `sheet.mjs` 出一份 `.html`，与改之前的比一遍，应当逐字节相同。

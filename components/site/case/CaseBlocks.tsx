@@ -53,14 +53,16 @@ export function PartGrid({ lang = 'en' }: { lang?: Lang }) {
   );
 }
 
-/** 闭合规则 + 自由度（稿 closure，即 N08 / N09）：公式当主角。 */
-export function ClosureCards({ lang = 'en' }: { id?: string; lang?: Lang }) {
+/** 闭合条件 + 自由度（稿 closure）：公式当主角；编号 = 页面给的图号加 a / b。 */
+export function ClosureCards({ id = 'FIG', lang = 'en' }: { id?: string; lang?: Lang }) {
   return (
     <div className="cs-cells cs-cells--closure">
       {CLOSURE.map((c) => (
         <div className="cs-cell cs-cell--closure" key={c.id}>
           <span className="cs-cell__row">
-            <span>{c.id}</span>
+            <span>
+              {id} {c.id}
+            </span>
             <span>{tx(c.k, lang)}</span>
           </span>
           <span className="cs-formula">{c.f}</span>

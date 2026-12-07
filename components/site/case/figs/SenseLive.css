@@ -1,0 +1,21 @@
+/* 传感器的读数（实验 2-17）：四格加一间房画在同一块画布上（SenseLive.paint.ts），切换钮放在房间的右上角，一句说明在左下角 */
+.sns { position: relative; padding: 28px; font: 400 12.5px / 1.5 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-mute); }
+.sns canvas { display: block; width: 100%; aspect-ratio: 716 / 514; touch-action: pan-y; opacity: 0; transition: opacity 0.3s; }
+.sns[data-ready] canvas { opacity: 1; }
+.sns .sns__ctl { position: absolute; z-index: 1; top: 28px; right: 28px; display: flex; font: 500 12px var(--cs-mono); }
+.sns .sns__ctl button { padding: 6px 12px; border: 1px solid var(--ld-control); color: var(--cs-ink); white-space: nowrap; }
+.sns .sns__ctl button + button { margin-left: -1px; }
+.sns .sns__ctl button:hover { border-color: var(--ld-control-hi); }
+.sns .sns__ctl button:focus-visible { outline: 2px solid var(--cs-fa); outline-offset: 2px; }
+.sns .sns__ctl button[aria-pressed='true'] { background: var(--cs-ink); color: var(--cs-paper); }
+/* 房间那块从画布宽度的 25.8% 起 */
+.sns .sns__say { position: absolute; left: calc(28px + (100% - 56px) * 0.258); bottom: 28px; width: 232px; pointer-events: none; line-height: 1.55; text-wrap: pretty; }
+
+@media (max-width: 1100px) and (min-width: 901px) { .sns { padding: 24px; } .sns .sns__ctl { top: 24px; right: 24px; } }
+/* 画布窄的时候（左右两栏而窗口不到 1200，或一栏而不到 800）说明挪到画布下面，再窄切换钮也挪到画布上面，都不碰着房间 */
+@media (max-width: 1200px) and (min-width: 901px), (max-width: 800px) { .sns .sns__say { position: static; width: auto; margin-top: 10px; } }
+@media (max-width: 1000px) and (min-width: 901px), (max-width: 700px) { .sns .sns__ctl { position: static; margin-bottom: 12px; } }
+@media (max-width: 560px) {
+  .sns { padding: 16px 12px 18px; }
+  .sns canvas { aspect-ratio: 1 / 1.6; }
+}

@@ -7,8 +7,10 @@ export const PLATE = { INK: '#181818', MID: '#929292', PALE: '#c9c9c9', TONE: '#
 
 export const f1 = (v) => Math.round(v * 10) / 10;
 
-/** C = 颜色；idp = 平面图里 clipPath / pattern 的 id 前缀（同一页放几组时各用各的） */
-export function makeDraw(C = PLATE, idp = 'kp') {
+/** C = 颜色；idp = 平面图里 clipPath / pattern 的 id 前缀（同一页放几组时各用各的）；
+ *  page = 案例页的画法（2026-12-08，图版不用）：图上的字不小于 10 px，平面图里的落下 / 收回画成与图例一样的小箭头、放在台面的一角。
+ *  只有案例页认的写法：pc 记号放在台面的哪个角（'tl' 'tr' 'bl' 'br'）· plan: {dx, dy, anchor} 平面图里尺寸数字的位置 */
+export function makeDraw(C = PLATE, idp = 'kp', page = false) {
   const { INK, MID, PALE, TONE, DIM } = C;
   const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
@@ -88,10 +90,11 @@ export function makeDraw(C = PLATE, idp = 'kp') {
       const w = s * 0.42 * k;
       return `<polygon points="${f1(tip[0])},${f1(tip[1])} ${f1(b[0] - uy * w)},${f1(b[1] + ux * w)} ${f1(b[0] + uy * w)},${f1(b[1] - ux * w)}" fill="${INK}"/>`;
     };
-    const text = (x, y, t, anchor = 'start') => `<text x="${f1(x)}" y="${f1(y)}" font-size="${f1(10 * k)}" text-anchor="${anchor}" class="mono" fill="${INK}" stroke="${C.PAPER}" stroke-width="${f1(3.2 * k)}" paint-order="stroke" stroke-linejoin="round">${t}</text>`;
+    const text = (x, y, t, anchor = 'start') => `<text x="${f1(x)}" y="${f1(y)}" font-size="${f1((page ? 10.5 : 10) * k)}" text-anchor="${anchor}" class="mono" fill="${INK}" stroke="${C.PAPER}" stroke-width="${f1(3.2 * k)}" paint-order="stroke" stroke-linejoin="round">${t}</text>`;
     const clock = (x, y) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(4.4 * k)}" fill="${C.PAPER}" stroke="${INK}" stroke-width="${f1(sw)}"/><path d="M${f1(x)} ${f1(y - 2.8 * k)}V${f1(y)}H${f1(x + 2.2 * k)}" fill="none" stroke="${INK}" stroke-width="${f1(sw)}"/>`;
     let s = '';
     for (const nt of notes ?? []) {
+      if (nt.planOnly) continue;
       if (nt.k === 'down' || nt.k === 'up') {
         let x, cy, len;
         if (nt.at) {
@@ -139,9 +142,9 @@ export function makeDraw(C = PLATE, idp = 'kp') {
         const L = Math.hypot(b[0] - c[0], b[1] - c[1]) || 1;
         const e = [b[0] - ((b[0] - c[0]) / L) * 4 * k, b[1] - ((b[1] - c[1]) / L) * 4 * k];
         s += `<path d="M${f1(a[0])} ${f1(a[1])}Q${f1(c[0])} ${f1(c[1])} ${f1(e[0])} ${f1(e[1])}" fill="none" stroke="${INK}" stroke-width="${f1(sw)}"${nt.dash ? ` stroke-dasharray="${f1(4.5 * k)} ${f1(3.5 * k)}"` : ''}/>` + head(b, c);
-      } else if (nt.k === 'step' && !nt.planOnly) {
-        const c = g.P(g.W(nt.at));
-        s += `<circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="${f1(6.6 * k)}" fill="${C.PAPER}" stroke="${INK}" stroke-width="${f1(sw)}"/><text x="${f1(c[0])}" y="${f1(c[1] + 3.4 * k)}" font-size="${f1(9.5 * k)}" text-anchor="middle" class="mono" fill="${INK}">${nt.n}</text>`;
+      } else if (nt.k === 'step') {
+        const c = g.P(g.W(nt.at)), z = page ? 1.1 : 1; // 案例页的步数放大一成，数字才到 10 px
+        s += `<circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="${f1(6.6 * z * k)}" fill="${C.PAPER}" stroke="${INK}" stroke-width="${f1(sw)}"/><text x="${f1(c[0])}" y="${f1(c[1] + 3.4 * z * k)}" font-size="${f1(9.5 * z * k)}" text-anchor="middle" class="mono" fill="${INK}">${nt.n}</text>`;
       } else if (nt.k === 'tag') {
         const c = g.P(g.W(nt.at));
         const x = c[0] + (nt.dx ?? 0) * k, y = c[1] + (nt.dy ?? -9) * k;
@@ -168,24 +171,30 @@ export function makeDraw(C = PLATE, idp = 'kp') {
    *  是平面上的关系，轴测里看不准，平面图要放大、多担信息）：台面 0.69 m、人的身体 ⌀0.44 m、落着的台填浅灰、
    *  没落的台与身体重叠的那一块涂黑、让路时收回的带画成台面的缺口，另有只画在平面上的记号：
    *  { k:'cand', cells:[[行,列]…] } 候选 / 将要落的台（点线框）· { k:'ring', at, r:[米…], label? } 以某点为心的距离圈 ·
-   *  { k:'step', at:[行,列], n } 引猫的第几步（写在那一格的角上）· 右下角 1 m 比例尺 */
+   *  { k:'step', at:[行,列], n } 引猫的第几步（写在那一格的角上）· 右下角 1 m 比例尺
+   *  where（只有案例页给）= 人和猫在平面上的位置 { p0: [行,列], c0: [行,列] }：线稿的包围盒中心会偏到膝前、台边，
+   *  要量距离的那几格改用仿真里的位置（人 = 座位点，台上的猫 = 台心）；pad = 图框比单元的场地宽出几格（案例页） */
   let planUid = 0;
-  function keyplan(d, notes, attrs = 'class="key"', big = 0, pose = 'stand') {
+  function keyplan(d, notes, attrs = 'class="key"', big = 0, pose = 'stand', where = {}, pad = 0.14) {
     const { n, pitch: p } = d;
     const g = geom(d);
     const m = d.cam.m;
-    const R = (n / 2) * p + p * 0.14;
-    const V = R + p * (big ? 0.16 : 0.08);
+    const R = (n / 2) * p + p * pad;
+    const V = R + p * (page ? 0.02 : big ? 0.16 : 0.08);
     const id = `${idp}${planUid++}`;
     const has = (list, r, c) => list.some((u) => u[0] === r && u[1] === c);
     const at = (r, c) => [(c - (n - 1) / 2) * p, (r - (n - 1) / 2) * p];
     const lim = R - p * 0.05;
-    const xy = (spec) => { const w = g.W(spec); return [Math.max(-lim, Math.min(lim, w[0])), Math.max(-lim, Math.min(lim, -w[1]))]; };
+    const xy = (spec) => { const w = g.W((typeof spec === 'string' && where[spec.slice(0, 2)]) || spec); return [Math.max(-lim, Math.min(lim, w[0])), Math.max(-lim, Math.min(lim, -w[1]))]; };
     const u = big ? ((2 * V) / big) * 0.34 : p / 100; // 线宽单位：放大时按版面像素定（1u ≈ 0.34 px）
     const px = big ? (2 * V) / big : 0;               // 一个版面像素合多少世界单位
     const h = big ? 0.345 * m : p * 0.4;              // 台面半边长
     const bodyR = big ? 0.22 * m : p * 0.15, catR = big ? 0.1 * m : p * 0.085;
-    const text = (x, y, t, anchor = 'start', sz = 8.5) => `<text x="${f1(x)}" y="${f1(y)}" font-size="${f1(sz * px)}" text-anchor="${anchor}" class="mono" fill="${INK}" stroke="${C.PAPER}" stroke-width="${f1(2.6 * px)}" paint-order="stroke" stroke-linejoin="round">${t}</text>`;
+    const text = (x, y, t, anchor = 'start', sz = page ? 10.5 : 8.5) => `<text x="${f1(x)}" y="${f1(y)}" font-size="${f1(sz * px)}" text-anchor="${anchor}" class="mono" fill="${INK}" stroke="${C.PAPER}" stroke-width="${f1(2.6 * px)}" paint-order="stroke" stroke-linejoin="round">${t}</text>`;
+    const bodies = (list, key) => list.map((a, i) => { const q = where[key + i]; return q ? { ...a, c: g.cellXY(q[0], q[1]) } : a; });
+    const people = bodies(d.anchors.people, 'p'), cats = bodies(d.anchors.cats, 'c');
+    // 收着的台画一个点；案例页上被人压着的、已经有点线框的不画
+    const noDot = (r, c, x, y) => page && ((notes ?? []).some((nt) => nt.k === 'cand' && has(nt.cells, r, c)) || people.some((a) => Math.hypot(a.c[0] - x, -a.c[1] - y) < bodyR));
     let defs = `<clipPath id="${id}r"><rect x="${-R}" y="${-R}" width="${2 * R}" height="${2 * R}"/></clipPath>`;
     let s = `<rect x="${-R}" y="${-R}" width="${2 * R}" height="${2 * R}" fill="${C.PAPER}" stroke="${MID}" stroke-width="${2.2 * u}"/>`;
     for (const f of d.furn) s += `<rect x="${f[0]}" y="${-f[3]}" width="${f[2] - f[0]}" height="${f[3] - f[1]}" fill="none" stroke="${big ? MID : PALE}" stroke-width="${2.2 * u}"/>`;
@@ -196,7 +205,7 @@ export function makeDraw(C = PLATE, idp = 'kp') {
         if (has(d.marked, r, c) && !d.bands) s += box(`fill="${TONE}" stroke="${INK}" stroke-width="${4.5 * u}"`);
         else if (has(d.down, r, c)) s += box(`fill="${big ? C.DOWN : 'none'}" stroke="${MID}" stroke-width="${2.2 * u}"`);
         else if (has(d.ghosts, r, c)) s += box(`fill="none" stroke="${INK}" stroke-width="${2.8 * u}" stroke-dasharray="${9 * u} ${7 * u}"`);
-        else s += `<circle cx="${x}" cy="${y}" r="${p * 0.04}" fill="${PALE}"/>`;
+        else if (!noDot(r, c, x, y)) s += `<circle cx="${x}" cy="${y}" r="${p * 0.04}" fill="${PALE}"/>`;
         // 让路时收回的带：台面上朝那几个方位的缺口
         const ang = (d.retracted?.[`${r},${c}`] ?? []).slice().sort((a, b) => a - b);
         if (ang.length) {
@@ -234,7 +243,11 @@ export function makeDraw(C = PLATE, idp = 'kp') {
       if (nt.k === 'dim') {
         s += ln(xy(nt.a), xy(nt.b), false, 2.4);
       } else if (nt.k === 'walk' || nt.k === 'hop') {
-        const q = (nt.k === 'hop' ? [nt.a, nt.b] : nt.pts).map(xy);
+        const pts = nt.k === 'hop' ? [nt.a, nt.b] : nt.pts, q = pts.map(xy), end = pts[pts.length - 1];
+        if (page && typeof end === 'string') { // 案例页：路线停在小人的身体圈外、猫头前面，箭头才看得见
+          const [b, a] = q.slice(-2).reverse(), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, e = Math.min(L * 0.6, end[0] === 'p' ? bodyR : 9 * px);
+          q[q.length - 1] = [b[0] - ((b[0] - a[0]) / L) * e, b[1] - ((b[1] - a[1]) / L) * e];
+        }
         for (let i = 0; i + 1 < q.length; i++) s += ln(q[i], q[i + 1], nt.dash);
         s += hd(q[q.length - 1], q[q.length - 2]);
       }
@@ -249,18 +262,23 @@ export function makeDraw(C = PLATE, idp = 'kp') {
         for (const a of d.anchors.people) s += `<circle clip-path="url(#${id}g${gi})" cx="${a.c[0]}" cy="${-a.c[1]}" r="${bodyR}" fill="url(#${id}h)" stroke="${INK}" stroke-width="${3 * u}"/>`;
       });
     }
+    // 台面的一角（离两边各 e 个版面像素）
+    const corner = (u, pc, e) => { const [x, y] = at(u[0], u[1]), q = h - e * px; return [x + (pc[1] === 'l' ? -q : q), y + (pc[0] === 't' ? -q : q)]; };
     // 人 = 小人图标（走 / 站 / 坐按这一章），猫 = 猫头；触发的涂黑、其余涂灰。放大的平面图另画一圈身体的真实占地（⌀0.44 m）
     const put = (kind, a, hgt) => {
       const box = kind === 'cat' ? 24 : 28, k = hgt / box;
       return `<g transform="translate(${f1(a.c[0] - 12 * k)} ${f1(-a.c[1] - (box / 2) * k)}) scale(${k.toFixed(4)})">${glyph(kind, a.trigger ? INK : DIM, true)}</g>`;
     };
-    for (const a of d.anchors.people) {
+    for (const a of people) {
       if (big) s += `<circle cx="${a.c[0]}" cy="${-a.c[1]}" r="${bodyR}" fill="none" stroke="${a.trigger ? INK : MID}" stroke-width="${2 * u}" stroke-dasharray="${2 * u} ${4.5 * u}" stroke-linecap="round"/>`;
       s += put(pose === 'walk' || pose === 'sit' ? pose : 'stand', a, p * (big ? 0.5 : 0.62));
     }
-    for (const a of d.anchors.cats) s += put('cat', a, p * (big ? 0.3 : 0.4));
+    for (const a of cats) s += put('cat', a, p * (big ? 0.3 : 0.4));
     for (const nt of notes ?? []) {
-      if ((nt.k === 'down' || nt.k === 'up') && nt.u) {
+      if (page && (nt.k === 'down' || nt.k === 'up') && nt.u) {
+        const [x, y] = corner(nt.u, nt.pc ?? 'br', 10), dy = (nt.k === 'up' ? -1 : 1) * px;
+        s += `<path d="M${f1(x)} ${f1(y - 7 * dy)}V${f1(y + 1 * dy)}" stroke="${INK}" stroke-width="${f1(1.3 * px)}"/><polygon points="${f1(x)},${f1(y + 7 * dy)} ${f1(x - 3.6 * px)},${f1(y)} ${f1(x + 3.6 * px)},${f1(y)}" fill="${INK}"/>`;
+      } else if ((nt.k === 'down' || nt.k === 'up') && nt.u) {
         const [x, y] = at(nt.u[0], nt.u[1]);
         const t = p * (big ? 0.12 : 0.15), dy = nt.k === 'up' ? -1 : 1;
         s += `<polygon points="${x - t},${y - dy * t * 0.8} ${x + t},${y - dy * t * 0.8} ${x},${y + dy * t * 0.9}" fill="${INK}"/>`;
@@ -273,6 +291,9 @@ export function makeDraw(C = PLATE, idp = 'kp') {
       } else if (nt.k === 'clash' && !big) {
         const [x, y] = xy(nt.at);
         s += `<circle cx="${x}" cy="${y}" r="${p * 0.11}" fill="none" stroke="${INK}" stroke-width="${3.4 * u}"/>`;
+      } else if (nt.k === 'step' && page) {
+        const [x, y] = corner(nt.at, nt.pc ?? 'tl', 9.5);
+        s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(7 * px)}" fill="${C.PAPER}" stroke="${INK}" stroke-width="${2.6 * u}"/><text x="${f1(x)}" y="${f1(y + 3.7 * px)}" font-size="${f1(10.5 * px)}" text-anchor="middle" class="mono" fill="${INK}">${nt.n}</text>`;
       } else if (nt.k === 'step' && big) {
         const [x, y] = at(nt.at[0], nt.at[1]), q = h - 7.5 * px;
         s += `<circle cx="${f1(x - q)}" cy="${f1(y - q)}" r="${f1(5.6 * px)}" fill="${C.PAPER}" stroke="${INK}" stroke-width="${2.6 * u}"/>` + `<text x="${f1(x - q)}" y="${f1(y - q + 2.9 * px)}" font-size="${f1(8 * px)}" text-anchor="middle" class="mono" fill="${INK}">${nt.n}</text>`;
@@ -280,21 +301,21 @@ export function makeDraw(C = PLATE, idp = 'kp') {
         const [x, y] = xy(nt.at), rr = nt.r[nt.r.length - 1] * m, a = ((nt.la ?? 215) * Math.PI) / 180;
         s += text(x + Math.cos(a) * rr + (nt.dx ?? 0) * px, y + Math.sin(a) * rr + (nt.dy ?? -4) * px, nt.label, nt.anchor ?? 'middle');
       } else if (nt.k === 'dim' && big && nt.label) {
-        const a = xy(nt.a), b = xy(nt.b);
-        s += text((a[0] + b[0]) / 2 + 5 * px, (a[1] + b[1]) / 2 - 4 * px, nt.label);
+        const a = xy(nt.a), b = xy(nt.b), o = nt.plan ?? { dx: 5, dy: -4 };
+        s += text((a[0] + b[0]) / 2 + o.dx * px, (a[1] + b[1]) / 2 + o.dy * px, nt.label, o.anchor);
       } else if (nt.k === 'tag' && big && nt.plan !== false && nt.at !== 'gaze') {
         const [x, y] = xy(nt.at);
         s += text(x + 9 * px, y - 7 * px, nt.label);
-      } else if (nt.k === 'tag' && big && nt.at === 'gaze') {
+      } else if (nt.k === 'tag' && big && nt.at === 'gaze' && !page) { // 案例页上时长只写在线稿上
         const a = xy('p0'), b = xy('c0');
         s += text((a[0] + b[0]) / 2 + 6 * px, (a[1] + b[1]) / 2 + 10 * px, nt.label);
       }
     }
     let extra = 0;
     if (big) { // 比例尺：画在框外的右下角
-      extra = 13 * px;
-      const x1 = R, y1 = V + 8 * px;
-      s += `<path d="M${f1(x1 - m)} ${f1(y1 - 3 * px)}V${f1(y1)}H${f1(x1)}V${f1(y1 - 3 * px)}" fill="none" stroke="${INK}" stroke-width="${2.6 * u}"/>` + text(x1 - m - 5 * px, y1 + 1 * px, '1 m', 'end', 7.5);
+      extra = (page ? 15 : 13) * px;
+      const x1 = R, y1 = V + (page ? 11 : 8) * px;
+      s += `<path d="M${f1(x1 - m)} ${f1(y1 - 3 * px)}V${f1(y1)}H${f1(x1)}V${f1(y1 - 3 * px)}" fill="none" stroke="${INK}" stroke-width="${2.6 * u}"/>` + text(x1 - m - 5 * px, y1 + 1 * px, '1 m', 'end', page ? 10.5 : 7.5);
     }
     return `<svg ${attrs} viewBox="${-V} ${-V} ${2 * V} ${2 * V + extra}"><defs>${defs}</defs>${s}</svg>`;
   }

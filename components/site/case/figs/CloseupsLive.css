@@ -1,0 +1,36 @@
+/* 六个特写（实验 2-16）：左边立体画面，右边一列名字。选择器带 .cl，压过正文列表与段落的排印 */
+.cl { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 34px; align-items: stretch; font: 400 12.5px / 1.5 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-mute); }
+/* 画布是 700 × 520，按高度放满，左右两边是空的，裁掉 */
+.cl .cl__view { position: relative; height: 496px; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 56px); mask-image: linear-gradient(transparent, #000 56px); }
+.cl .vig-embed { position: absolute; top: 0; left: 50%; height: 100%; aspect-ratio: 700 / 520; transform: translateX(-50%); }
+.cl .vig-embed canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.cl .vig-embed canvas:active { cursor: grabbing; }
+.cl .vig-embed__tags { position: absolute; inset: 0; pointer-events: none; }
+.cl .vig-embed__tags span { position: absolute; left: 0; top: 0; min-width: 19px; box-sizing: border-box; padding: 2px 5px; border: 1px solid oklch(0.95 0.032 120 / 0.55); background: oklch(0.16 0.03 226 / 0.9); color: var(--cs-ink); font: 500 11px / 1.2 var(--cs-mono); text-align: center; will-change: transform, opacity; }
+
+.cl .cl__list { display: flex; flex-direction: column; }
+.cl .cl__h { display: block; padding: 0 0 7px; border-bottom: 1px solid oklch(0.95 0.032 120 / 0.34); font-size: 12px; color: var(--cs-dim); }
+.cl .cl__item:nth-child(4) .cl__h { margin-top: 22px; }
+.cl .cl__item > button { display: block; width: 100%; padding: 8px 0; border-bottom: 1px solid oklch(0.95 0.032 120 / 0.14); font: 400 13.5px / 1.4 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-mute); }
+.cl .cl__item > button:hover { color: var(--cs-ink); }
+.cl .cl__item > button:focus-visible { outline: 2px solid var(--cs-fa); outline-offset: 2px; }
+.cl .cl__item[data-on] > button { border-bottom-color: transparent; font-weight: 500; color: var(--cs-fah); }
+.cl .cl__say { padding: 0 0 12px; border-bottom: 1px solid oklch(0.95 0.032 120 / 0.14); }
+.cl .cl__say p { margin: 0; max-width: none; font: 400 12.5px / 1.55 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-ink); text-wrap: pretty; }
+/* 放到哪里了 */
+.cl .cl__bar { display: block; height: 1px; margin: -4px 0 9px; background: oklch(0.95 0.032 120 / 0.2); }
+.cl .cl__bar i { display: block; height: 1px; background: var(--cs-fa); transform: scaleX(0); transform-origin: left; }
+.cl .cl__say ul { margin: 9px 0 0; padding: 0; max-width: none; list-style: none; }
+.cl .cl__say li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 0 8px; margin: 0; padding: 2px 0; font: 400 12.5px / 1.45 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-mute); }
+.cl .cl__say li::before, .cl .cl__say li::marker { content: none; }
+.cl .cl__say li b { font: 500 11px / 1.65 var(--cs-mono); color: var(--cs-ink); }
+.cl .cl__say li em { font: normal 400 11px / 1.65 var(--cs-mono); }
+
+@media (max-width: 1100px) { .cl { grid-template-columns: minmax(0, 1fr) 310px; gap: 26px; } }
+@media (max-width: 860px) {
+  .cl { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .cl .cl__view { height: min(440px, 88vw); }
+  /* 最长的那个特写展开时的高度：自动换下一个时不推动下面的正文 */
+  .cl .cl__list { min-height: 445px; }
+}
+@media (max-width: 560px) { .cl .cl__list { margin-bottom: 22px; } }

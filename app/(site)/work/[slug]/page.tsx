@@ -152,7 +152,7 @@ type SlotCopy = {
   heroLabel: string;
   heroDesc: string;
   heroLive?: string;
-  /** 主图的图号。默认 Fig. 01 / 图 01；项目 01 的图目录 2026-09-13 改为 N01–N20，故单独给。 */
+  /** 主图的图号。默认 Fig. 01 / 图 01 */
   heroId?: string;
   /** 主图框里底部左侧的操作动词（活件没有控制条——「去实验室操作」才有）。 */
   heroVerb?: string;
@@ -165,23 +165,20 @@ const SLOT_COPY: Record<string, { lab?: string; en: SlotCopy; zh: SlotCopy }> = 
     // 主图位里更没有按钮——照稿写会说谎。改成这台实际上做的事 + 去哪操作。
     lab: '1-5',
     en: {
-      video:
-        'One full life cycle (birth, interaction, ageing, stop, blank), eight to nine minutes compressed to ninety seconds. Does not autoplay.',
+      video: 'One full life cycle, eight to nine minutes compressed to ninety seconds. Does not autoplay.',
       heroLabel: 'machine hero photo · studio white sweep · B/W',
       heroDesc: 'The machine, full view',
       heroLive: 'Lab 1-5 full assembly · live',
-      heroId: 'N01',
-      heroVerb: 'one shaft drives five rings · click a small arm · views and controls in the lab',
-      heroCap: 'Lab 1-5 full assembly, running live in the browser',
+      heroVerb: 'one shaft drives five rings · click a feeler · views and controls in the lab',
+      heroCap: 'Model of the whole machine, running live in the browser (Lab 1-5)',
     },
     zh: {
-      video: '一个完整生命周期（诞生、互动、衰老、停止、空白），八到九分钟压缩到 90 秒。不自动播放。',
+      video: '一个完整的生命周期，八到九分钟压缩到 90 秒。不自动播放。',
       heroLabel: '整机主照 · 影棚白弧扫 · 黑白',
       heroDesc: '整机全貌',
-      heroLive: 'Lab 1-5 整机活件',
-      heroId: 'N01',
-      heroVerb: '一根中轴带动五个环 · 点一下小触手 · 视角与控制在实验室',
-      heroCap: 'Lab 1-5 整机活件，在浏览器里实时运行',
+      heroLive: 'Lab 1-5 整机模型',
+      heroVerb: '一根中间轴带动五道环 · 点一下触须 · 视角与控制在实验室',
+      heroCap: '在浏览器里实时运行的整机模型（实验 1-5）',
     },
   },
   'letting-agent': {
@@ -191,34 +188,34 @@ const SLOT_COPY: Record<string, { lab?: string; en: SlotCopy; zh: SlotCopy }> = 
       heroLabel: 'hero image · to be supplied',
       heroDesc: 'Hero image',
       heroLive: 'Lab 2-15 people and cats in the room · live',
-      heroVerb: '64 units stowed under the ceiling come down by the rules · six visitors, two cats · controls in the lab',
-      heroCap: 'Lab 2-15 people and cats in one room, in 3D, running live in the browser',
+      heroVerb: '64 units held beneath the ceiling come down by the rules · six visitors, four cats · controls in the lab',
+      heroCap: 'The simulated cat café, running live in the browser (Lab 2-15)',
     },
     zh: {
       video: '仿真演示视频，猫咖人猫场景',
       heroLabel: '主图 · 待供图',
       heroDesc: '主图',
       heroLive: 'Lab 2-15 人猫同台立体活件',
-      heroVerb: '64 台单元收在天花板下，按规则落下 · 六位访客、两只猫 · 控制在实验室',
-      heroCap: 'Lab 2-15 人猫同台立体活件，在浏览器里实时运行',
+      heroVerb: '64 台单元收在天花板下，按规则落下 · 六名访客、四只猫 · 控制在实验室',
+      heroCap: '在浏览器里实时运行的仿真猫咖（实验 2-15）',
     },
   },
 };
-// 项目三没有台架：主图是一张由问卷汇总数画的平面图（SurveyField），不带 lab、不标「实时」。
+// 项目三的主图是一张平面图：唤醒时的床和人（BedHero），不带 lab、不标「实时」。
 SLOT_COPY['project-iii'] = {
   en: {
     video: 'No video for this project yet',
     heroLabel: 'hero figure',
-    heroDesc: 'the bed and the person at the moment of waking',
-    heroVerb: 'side view · colour = what is working · schematic, the forms are still being modelled',
-    heroCap: 'The bed at the moment of waking: the headboard light on the face, vibration under the mattress, sound, and one movement of the bed.',
+    heroDesc: 'the bed during the wake-up',
+    heroVerb: 'side view, schematic · blue = working · dashed = highest position of the bed movement',
+    heroCap: 'The bed during the wake-up. The headboard light reaches the eyes, the haptic layer vibrates under the mattress, the speaker plays a melody, and the bed makes one movement.',
   },
   zh: {
     video: '这个项目暂时没有视频',
     heroLabel: '主图',
-    heroDesc: '早上那一刻的床和人',
-    heroVerb: '侧面 · 涂色 = 正在工作的 · 示意，形还在建模',
-    heroCap: '早上那一刻的床：床头灯照着脸，床垫下面振动，声音响起，床体动一次。',
+    heroDesc: '唤醒时的床',
+    heroVerb: '侧面，示意 · 蓝色 = 正在工作 · 虚线 = 床体动作的最高位置',
+    heroCap: '唤醒时的床。灯光照到眼睛，床垫下面振动，扬声器播放旋律，床体动作一次。',
   },
 };
 /** 将来新发布的项目在补进 SLOT_COPY 前先落到中性兜底，不再借别的项目的题注。 */
@@ -226,6 +223,9 @@ const SLOT_COPY_FALLBACK: { lab?: string; en: SlotCopy; zh: SlotCopy } = {
   en: { video: 'Project video — to be supplied', heroLabel: 'hero image · to be supplied', heroDesc: 'Hero image' },
   zh: { video: '项目视频——待供', heroLabel: '主图 · 待供图', heroDesc: '主图' },
 };
+
+/** 图号与活件框顶线用哪种项目色：项目一的绿是默认值，项目二紫、项目三石板蓝（case-dark.css 的 --cs-fa） */
+const FIG_ACCENT: Record<string, 'v' | 'b' | undefined> = { 'letting-agent': 'v', 'project-iii': 'b' };
 
 /** 首屏元数据条（稿 dl）：我的角色 / 工具 / 时间 / 状态；状态一列只有写了 progress 的项目才有。 */
 function HeroMeta({ entry, lang }: { entry: WorkEntry; lang: SlotLang }) {
@@ -345,7 +345,7 @@ export default async function WorkPage({ params }: { params: Promise<{ slug: str
       <CaseReveal />
       {/* 页内看图器（MAPPING §60.2）：正文里的分镜（FrameStrip）点开在这里看大图，没有分镜的页面它什么也不做 */}
       <ImageViewer />
-      <div className="cs pg-dark" data-case-order={entry.order ?? undefined}>
+      <div className="cs pg-dark" data-case-order={entry.order ?? undefined} data-accent={FIG_ACCENT[slug]}>
         <div className="cs-dots" aria-hidden style={{ top: -64 }} />
 
         <section className="cs-hero" data-screen-label={`Case ${caseNo} · hero`}>

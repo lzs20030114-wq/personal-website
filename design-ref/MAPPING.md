@@ -2400,3 +2400,65 @@ Lab 2-15 的场景已经换成 20 座布置、6 人 4 猫（猫按种子散放�
 - **转轴层默认改成床垫顶面**（设计稿 §5、§10 的设定）：原来默认床板面，床垫块在髋处互相叠进去，看着别扭；床板面仍可切过去比。膝那道铰两种都在床板面，台架加画了这条线。
 - **零重力**：查了 2607。作者 11-28 定的是「零重力是睡前放松的姿势，不是睡觉的姿势」，没有定角度（NASA 那个中性体位是失重漂浮时的体位，2607 的检索汇总写明图板上不用它作依据；厂商各给各的角度），也不在起身的动作里，所以台架没有画。
 - HUD 的阶段字挪到右下角读数下面，那一角限宽 48%，窄屏时不再和左下角的操作提示叠在一起；中文里的「秒」不写 s（HUD 全大写）。规格表 /lab 加「腿」一行，「起身」「转轴」「局限」三行与开头一段改口径。
+
+## 94. 三个案例页换正文，配图改成页面里画的图和活件（2026-12-07，作者「把正文放进详情页，每一张配图、要引用的 lab 一一放进去……配图不要生硬的截图，我要的是你来生成和页面相配合的那种图，实时的交互也 OK」）
+
+三篇正文（中英各一份）按作者逐轮意见重写，标题是学术式的名词短语，一段讲一件事，依据放进折叠块。正文里不再有任何截图：站上原来的台架截图分镜（§78、§79）全部撤下，`FrameStrip`、`case-frames.ts` 与 `public/work/*/frames` 的图还在，没有页面引用，`case-frames.test.ts` 不再要求每组都有人引用。
+
+**图号**按页面顺序重排，主图是图 01，正文从 FIG.02 起，活件写实验号（LAB.1-2）。项目一的 N 号退役。两种语言的插槽编号与顺序由 `content.test.ts` 卡住，新构件的名字要加进它的正则。
+
+**共用画法** = `components/site/case/figs/kit.tsx` + `kit.css`：图框 `Fig`、尺寸线 `Dim`、引线标注 `Tag`、手的平面轮廓 `Hand`；线按性质分粗细（轮廓 1.5 · 结构 1 · 细部 0.6，缩放时不变），虚线 = 还没发生或看不见，点线 = 范围；颜色只给要看的那一两样，用项目色。只出平面图（CLAUDE.md「出图原则」）。样张 = `MachineViews`。从三维网格取可见线的工具是 `scripts/case-draw/lines.mjs`（正投影，轮廓 / 外边 / 内边三类），整机零件与摆位在 `machine-parts.mjs`；各图的数据由 `scripts/case-draw/<图名>.mjs` 生成。
+
+**图号与活件框顶线的颜色 = 项目色**（§61「颜色只表示项目」）：`case-dark.css` 的 `--cs-fa` / `--cs-fah`，`page.tsx` 给 `.cs` 挂 `data-accent`（项目二紫、项目三石板蓝，默认绿）。外壳的链接和章节号仍是绿。
+
+**活件的排法**：`InteractiveSlot` 加 `side`，画面在左、说明在右（700 × 520 的台架照满幅放有 840 px 高，超过一屏）；台架的底、框和角上的字在这种排法里收掉，由右边一栏写。画面上下有空的用 `.cs-cut` 裁一截。主图框里台架角上的读数也收掉，那些记账用的词（共视、共温等）正文不再使用。离读者 900 px 以内才挂载的活件用 `figs/NearMount`。
+
+### 94.1 每张图从哪来
+
+项目一：
+
+| 图 | 构件 | 数据 |
+|---|---|---|
+| FIG.02 一个生命周期 | `LifeCycle`（CaseBlocks） | 行为引擎的时长；滚动时依次点亮 |
+| FIG.03 外形与尺寸 | `figs/MachineViews` | `machine-views.mjs` 从整机网格现算，侧面、正面、俯视对位 |
+| FIG.04 性格参数 | `PersonaBench` | 行为引擎的人格表 |
+| FIG.05 同一只手 | `figs/HandMeeting` | 行为引擎与臂的求解器在浏览器里现跑（`src/lib/site/figs/hand-meeting.ts`）；底座、机身与静止画面 `hand-meeting.mjs` |
+| FIG.06 敲击以后臂的动作 | `figs/StartleStrobe` | `startle.mjs` 离线跑同一条链，三种性格各一遍；转向与自发动作关掉，只看臂 |
+| FIG.07 停止前的变化 | `AgeingCurve` | 只画趋势 |
+| FIG.08 整机分解 | `figs/MachineExploded` | `machine-exploded.mjs`；虚线 = 模型里没有、按安装位置补画的件 |
+| FIG.09 五道环 | `RingFamily` | 站上解算的两端 |
+| FIG.10 一次张合 | `figs/BreathStroke` | `breath-stroke.mjs` 取 `shell3d` 的 33 个位置；齿轮齿条是示意，每道环上下两根齿条（作者 2026-12-08 确认） |
+| FIG.11 臂里的鱼线 | `figs/ArmTendon` | `arm-tendon.mjs`：网格的真剖切，弯曲取实验 1-3 的求解器 |
+| FIG.12 先后两版传动 · 13 底盘的支撑 | `ClosureCards` · `figs/ChassisSupport` | 挠度现跑 `fea_chassis.py`；减重后的一件按有限元候选 R3 的参数画 |
+| FIG.14 系统逻辑 | `SystemLogic` | 固定布局 |
+| LAB.1-1 / 1-2 / 1-3 | `FourBarBench` · `ArchBench` · `figs/ArmLive` | 实验室的台架与求解器；臂由页面给三根线的收紧量（`TentacleBench` 加可选的 `drive`，省略即原样） |
+
+项目二：
+
+| 图 | 构件 | 数据 |
+|---|---|---|
+| FIG.02–06、08 规则的六张分格图 | `RuleFigure` | `scripts/moments/web.mjs`：决定性瞬间那套线稿，补出动作、桌面、换位三行。01、06、08 三行另出线稿，放在 `项目二_决定性瞬间/panels-web`（静帧场景 `stillunit`、`stillsit`，路上的单元照规则是平台），作者看过的图版不动 |
+| FIG.07 台面的高度 | `figs/UnitHeights` | `unit-heights.mjs`：预烘的布带轨迹、`figure.ts` 的人和猫、家具；左右间隔是排版 |
+| FIG.09 一条布带 · 10 二十条布带 · 11 由圆到方 | `figs/BandFold` · `RingForm` · `RoundSquare` | 起止尺寸由 `unit-forming.mjs` 现跑实验 2-15 那台单元量出，中间过程是按布长不变画的示意（`src/lib/site/figs/unit-forming.ts`） |
+| FIG.12 三种空间 · 13 引导 | `CompareChart` · `figs/GuideEffect` | `cohabit-compare.data.json`；`scripts/cohabit/guide-effect.mjs` 的 32 场平均，按正文的四舍五入值写 |
+| LAB.2-14 规则的演示 | `figs/RulesLive` | 标准场景（6 人 4 猫，种子 37 的第 20–170 秒循环）；右边三栏是感知、理解、干预，与实验室读数有意不同的三处写在 `src/lib/site/figs/rules-live.ts` 开头 |
+| LAB.2-16 六个特写 | `figs/CloseupsLive` | 实验 2-16 的台架与脚本，前三个对应规则，后三个没有写入规则 |
+| LAB.2-17 传感器的读数 | `figs/SenseLive` | 实验 2-17 的读数与解算，画法是页面自己的线稿；种子 23 从第 20 秒起 |
+| LAB.2-2 | `SkinSolidBench` | 实验室的台架 |
+
+项目三：主图与 FIG.02–07 的床和人只有 `figs/SleepBed` 一份画法（毫米坐标；抬起的几何取 `src/lib/sleep/backrest.ts`，与实验 3-1 同一份；人是中间那个参照人体的侧面轮廓，厚度是示意），排法在 `SleepFigures.tsx`，字与数在 `case-sleep.ts`。§92 里的 `BedArt` 已由它取代。FIG.08 App 两屏是线框，钟点是举例；FIG.09 是问卷评分的差值。声音从枕头后面的扬声器画起，振动贴着床垫下面的触觉层，位置与九件图一致。LAB.3-1 = `figs/BackrestFigure`，几何取 `src/lib/sleep/backrest.ts`，画法是页面自己的线稿，不载入实验室的台架。首页项目三的封面换成新画的床（`scripts/sleep-survey/cover.mjs`，视框与线宽已改）。
+
+### 94.2 实验室跟着改的
+
+- **2-14 / 2-15 的规则读数**（`src/lib/space/cohabit-readout.ts`）：用词与正文统一，路过 · 站立注视 · 落座 · 相遇 · 换位 · 桌面 · 约束。座位前方那台落下归在「落座」，猫停到那台上才是「相遇」。
+- **2-16**：`CohabitSpaceBench` 加可选的 `embed`（放哪个特写、从第几秒起、镜头取哪一段由外层给），省略即原样。
+- **1-3**：`TentacleBench` 加可选的 `drive`，省略即原样。
+- **3-1**：播放改成正文写的唤醒动作（腿 10° → 上身 30° → 向一侧翻 20° → 放平），到点前的三小步、按键和下床去掉；「出口」改「方向」。说明栏与目录同改。作者 12-07 定：床早上的动作只用来唤醒。
+
+### 94.3 「轻触它」与停止曲线
+
+`PersonaSim` 加了触碰以后呼吸变快变浅（`AROUSAL`，系数与行为引擎的 `ENGINE.arousal` 相同，守门核对；连碰三次，热情型约 25 次、回避型约 20 次、沉静型几乎不变）。停止曲线的记号与曲线对齐；乱序随机先标「节律变得不规则」，幅度前四成不减。
+
+### 94.4 核对与验证
+
+三页各由一个只读的检查员逐张核对图、正文和数据，查出的问题改完再截图看过。类型检查、全套测试、生产构建通过（`log.test.ts` 的逐字比对在 Windows 检出上因换行符不过，与这次无关）。中英两侧 1440 / 1024 / 390 px 无横向溢出、无页面错误。无头 Chromium 用 `captureBeyondViewport` 截手机长页会出现浅色带子，是没画完的图块，真实滚动没有。

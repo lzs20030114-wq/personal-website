@@ -1,0 +1,90 @@
+/* 规则的在线演示（实验 2-14）：左边平面图，右边逐条的感知 · 理解 · 干预与此刻成立的关系。画法照规则图，画布在 RulesLive.paint.ts。
+   选择器都带 .rl：正文列表与段落的排印（.cs-body ol / p）与这里同一档特异性，谁后加载谁赢 */
+.rl { display: grid; grid-template-columns: minmax(0, 468px) minmax(0, 1fr); gap: 34px; font: 400 12.5px / 1.5 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-mute); --rl-line: oklch(0.95 0.032 120 / 0.14); --rl-rule: oklch(0.95 0.032 120 / 0.34); }
+.rl .rl__room { position: relative; aspect-ratio: 1; }
+.rl .rl__room canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; opacity: 0; }
+.rl .rl__key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 10px; font-size: 12px; line-height: 18px; color: var(--cs-dim); }
+.rl .rl__key span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.rl .rl__key i { width: 11px; height: 11px; box-sizing: border-box; border: 1px solid oklch(0.68 0.025 180); background: oklch(0.27 0.026 212); }
+.rl .rl__key i[data-k='up'] { width: 3px; height: 3px; border: 0; border-radius: 50%; background: oklch(0.6 0.025 200); }
+.rl .rl__key i[data-k='act'] { border: 2px solid var(--cs-fa); background: color-mix(in oklch, var(--cs-fa) 34%, oklch(0.27 0.026 212)); }
+/* 房间 6.64 m，1 m 的长度按平面图的宽度算 */
+.rl .rl__plan { container-type: inline-size; }
+.rl .rl__key .rl__m { margin-left: auto; font: 400 11px var(--cs-mono); }
+.rl .rl__key .rl__m i { width: calc(100cqw / 6.64); height: 5px; border: solid oklch(0.68 0.025 180); border-width: 0 1px 1px; background: none; }
+
+.rl .rl__card { position: absolute; z-index: 2; width: max-content; max-width: 206px; box-sizing: border-box; padding: 7px 12px 9px; background: oklch(0.2 0.028 226 / 0.97); box-shadow: inset 0 0 0 1px oklch(0.95 0.032 120 / 0.28); color: var(--cs-ink); }
+.rl .rl__card > span { display: flex; justify-content: space-between; align-items: center; gap: 18px; font: 400 11px / 1.5 var(--cs-mono); color: var(--cs-dim); }
+.rl .rl__card button { margin: -4px -7px -4px 0; padding: 4px 7px; font-size: 14px; line-height: 1; color: var(--cs-dim); }
+.rl .rl__card button:hover { color: var(--cs-ink); }
+.rl .rl__card p { margin: 3px 0 0; max-width: none; font: 400 12.5px / 1.5 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-ink); text-wrap: pretty; }
+.rl .rl__card p i { display: block; font-style: normal; color: var(--cs-mute); }
+
+.rl .rl__read { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.rl .rl__flow, .rl .rl__log li { display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(0, 0.9fr); gap: 0 14px; }
+.rl .rl__flow { padding-bottom: 7px; border-bottom: 1px solid var(--rl-rule); font-size: 12px; color: var(--cs-dim); }
+.rl .rl__log ol { margin: 0; padding: 0; max-width: none; list-style: none; height: 214px; overflow: hidden; }
+.rl .rl__log li { margin: 0; padding: 8px 0 7px; border-bottom: 1px solid var(--rl-line); font: 400 12.5px / 1.48 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-dim); text-wrap: pretty; }
+.rl .rl__log li::before, .rl .rl__log li::marker { content: none; }
+.rl .rl__log li b { font-weight: 500; color: var(--cs-mute); }
+.rl .rl__log li i { display: none; font-style: normal; }
+.rl .rl__log li[data-top] { color: var(--cs-ink); animation: rl-in 0.45s var(--cs-eo); }
+.rl .rl__log li[data-top] b { color: var(--cs-fah); }
+@keyframes rl-in { from { opacity: 0; transform: translateY(-6px); } }
+
+.rl .rl__h { display: block; padding-bottom: 7px; border-bottom: 1px solid var(--rl-rule); font-size: 12px; color: var(--cs-dim); }
+.rl .rl__now button { display: grid; grid-template-columns: 152px minmax(0, 1fr); align-items: center; width: 100%; height: 24px; color: var(--cs-dim); }
+.rl .rl__now button[data-row='table'] { margin-top: 4px; border-top: 1px solid var(--rl-line); height: 28px; }
+.rl .rl__now button[data-on] { color: var(--cs-ink); }
+.rl .rl__now button:hover, .rl .rl__now button[aria-pressed='true'] { background: oklch(0.95 0.032 120 / 0.07); }
+.rl .rl__now button:focus-visible, .rl .rl__ctl button:focus-visible { outline: 2px solid var(--cs-fa); outline-offset: 2px; }
+.rl .rl__now button > span:last-child { display: flex; gap: 14px; overflow: hidden; }
+.rl .rl__now em { display: inline-flex; align-items: center; gap: 3px; font: normal 400 11.5px var(--cs-mono); color: var(--cs-ink); }
+.rl .rl__now svg { display: block; width: 12px; height: 15px; fill: currentColor; }
+.rl .rl__now svg[data-k='cat'] { width: 12px; height: 12px; margin-left: 5px; }
+.rl .rl__now svg[data-k='cat']:first-child { margin-left: 0; }
+
+.rl .rl__ctl { margin-top: auto; display: flex; align-items: center; gap: 14px; font: 500 12px var(--cs-mono); }
+.rl .rl__ctl button { padding: 6px 12px; border: 1px solid var(--ld-control); color: var(--cs-ink); text-align: center; white-space: nowrap; }
+.rl .rl__ctl button:hover { border-color: var(--ld-control-hi); }
+.rl .rl__ctl span { display: flex; }
+.rl .rl__ctl span button { margin-left: -1px; }
+.rl .rl__ctl span button[aria-pressed='true'] { background: var(--cs-ink); color: var(--cs-paper); }
+.rl .rl__ctl .rl__play { min-width: 72px; }
+
+@media (max-width: 1100px) {
+  .rl { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 26px; }
+  .rl .rl__flow, .rl .rl__log li { grid-template-columns: minmax(0, 1fr) 84px minmax(0, 0.9fr); gap: 0 12px; }
+  .rl .rl__now button { grid-template-columns: 136px minmax(0, 1fr); }
+  .rl .rl__key { gap: 4px 11px; }
+  .rl .rl__key span { gap: 6px; }
+}
+/* 两栏都最窄的两段宽度：一条多折一行，一行里要放下四对人和猫 */
+@media (min-width: 861px) and (max-width: 960px), (min-width: 1101px) and (max-width: 1140px) {
+  .rl .rl__log ol { height: 238px; }
+  .rl .rl__now button > span:last-child { gap: 8px; }
+}
+@media (max-width: 860px) {
+  .rl { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+}
+/* 手机：三列改成三行，每行前面写这一句是什么；只留最近两条，每条的高度定死（换内容时不推动下面的正文）。
+   一行里的人和猫放不下时整个不画，不切一半 */
+@media (max-width: 560px) {
+  .rl .rl__flow { display: none; }
+  .rl .rl__log ol { height: auto; border-top: 1px solid var(--rl-rule); }
+  .rl .rl__log li { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1px; min-height: 74px; box-sizing: border-box; }
+  .rl[data-lang='en'] .rl__log li { min-height: 111px; }
+  .rl .rl__log li > * { display: grid; grid-template-columns: 4.2em minmax(0, 1fr); }
+  .rl[data-lang='en'] .rl__log li > * { grid-template-columns: 7.2em minmax(0, 1fr); }
+  .rl .rl__log li i { display: block; font-weight: 400; color: var(--cs-dim); }
+  .rl .rl__log li:nth-child(n + 3) { display: none; }
+  .rl .rl__now button { grid-template-columns: 84px minmax(0, 1fr); height: 28px; }
+  .rl[data-lang='en'] .rl__now button { grid-template-columns: 136px minmax(0, 1fr); }
+  .rl .rl__now button > span:last-child { flex-wrap: wrap; gap: 0 7px; height: 16px; }
+  .rl .rl__now em { gap: 2px; height: 16px; }
+  .rl .rl__now svg { width: 10px; height: 13px; }
+  .rl .rl__now svg[data-k='cat'] { width: 10px; height: 10px; margin-left: 2px; }
+  .rl .rl__ctl { margin: 0 0 22px; }
+}
+@media (max-width: 380px) { .rl[data-lang='en'] .rl__now button { grid-template-columns: 96px minmax(0, 1fr); line-height: 13px; } }
+@media (prefers-reduced-motion: reduce) { .rl .rl__log li[data-top] { animation: none; } }

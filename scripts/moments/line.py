@@ -13,6 +13,7 @@
 
 用法：python scripts/moments/line.py <几何前缀（不带扩展名）> <out.png> '<json 选项>'
       python scripts/moments/line.py --plate <plate.json> <几何目录> <出图目录>   按图版里每格的 geo / opt 一次出完
+      python scripts/moments/line.py --web <plate.json> <几何目录> <出图目录>     只出案例页另画的格（格子里的 web.geo / web.opt），按 行号-格 命名
 选项：n 场地几格见方 · az / el 机位 · w / h 出图像素 · crop [x0,y0,x1,y1]（按整幅 0–1 裁）
       units [[行,列]…] 被调动的单元 · bands true = 只标各台收回的带 · ghosts [[行,列]…] 没落的单元
       hide ['people' | 'cats' | 'furn'…] 这一格不画的东西 · hide_units [[行,列]…] 不画的单元（讲单元自己的动作时用）
@@ -305,11 +306,16 @@ def _one(job):
 
 
 def main():
-    if sys.argv[1] == '--plate':
+    if sys.argv[1] in ('--plate', '--web'):
         from multiprocessing import Pool
         plate, geo, outdir = json.load(open(sys.argv[2], encoding='utf-8')), Path(sys.argv[3]), Path(sys.argv[4])
         outdir.mkdir(parents=True, exist_ok=True)
-        jobs = [(str(geo / pn['geo']), str(outdir / pn['img']), pn.get('opt', {})) for s in plate['sections'] for r in s['rows'] for pn in r['panels']]
+        rows = [r for s in plate['sections'] for r in s['rows']]
+        if sys.argv[1] == '--plate':
+            jobs = [(str(geo / pn['geo']), str(outdir / pn['img']), pn.get('opt', {})) for r in rows for pn in r['panels']]
+        else:
+            jobs = [(str(geo / pn['web']['geo']), str(outdir / ('%s-%d.png' % (r['no'], i + 1))), pn['web'].get('opt', {}))
+                    for r in rows for i, pn in enumerate(r['panels']) if 'geo' in pn.get('web', {})]
         with Pool(4) as pool:
             pool.map(_one, jobs)
     else:
