@@ -1,0 +1,20 @@
+/* 由圆到方 */
+.rs-one { display: none !important; }
+.rs-face { fill: oklch(0.95 0.032 120 / 0.06); }
+.rs-band { fill: oklch(0.95 0.032 120 / 0.26); }
+.rs-band--a { fill: var(--cf-a); fill-opacity: 0.95; }
+.cf circle.rs-ring { fill: oklch(0.165 0.03 222); }
+/* 圆台的外缘：平面里是圆，展开图里是一条水平线 */
+.rs-circle { fill: none; stroke: var(--cs-ink); stroke-width: 0.8; stroke-opacity: 0.6; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.rs-proj { fill: none; stroke: var(--cs-dim); stroke-width: 0.6; stroke-opacity: 0.6; vector-effect: non-scaling-stroke; }
+.rs-arc { fill: none; stroke: var(--cf-a); stroke-width: 0.9; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.rs-num { font-family: var(--cs-mono); font-size: 11px; font-weight: 400; }
+/* 滑块与图里右下那排对齐：拇指的中心落在第一步、最后一步的中心下（图宽的 38.0% 与 92.8%，拇指宽 12px） */
+.cf .rs-ctl { display: grid; grid-template-columns: calc(38% - 6px) minmax(0, 1fr) calc(7.2% - 6px); gap: 0; }
+.cf .rs-ctl .cf__btn { justify-self: start; }
+.cf .rs-ctl input[type='range'] { width: 100%; min-width: 0; }
+@media (max-width: 860px) {
+  .rs-wide { display: none !important; }
+  .cf .rs-one { display: block !important; max-width: 420px; margin: 0 auto; }
+  .cf .rs-ctl { grid-template-columns: auto minmax(0, 1fr); gap: 14px; }
+}

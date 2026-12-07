@@ -1,0 +1,55 @@
+/* 案例页配图的共用画法（2026-12-07）：正投影线稿、平面图解、可操作的图都用这一份。
+   底 = 页面的夜色；线 = 奶白三档粗细；颜色只给要读者盯住的那一样（--cf-a，默认项目一的绿，项目二、三各换自己的项目色）。
+   图上只写构件名、步名、尺寸数字；成句的说明放图注。 */
+.cf { --cf-a: var(--cs-g); --cf-ah: var(--cs-gh); margin: 8px 0; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.cf--v { --cf-a: var(--cs-v); --cf-ah: oklch(0.82 0.075 295); }
+.cf--b { --cf-a: var(--cs-bl); --cf-ah: oklch(0.84 0.05 235); }
+.cf .cs-panel__row .cs-id { color: var(--cf-ah); }
+.cf__cap { margin: 0; max-width: 62em; font: 400 13.5px / 1.6 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-mute); text-wrap: pretty; }
+
+/* 图框两种：sheet = 静态图（发丝线框）；live = 可操作或自己在动的图（渐变底 + 2px 项目色上线，同 .cs-plate） */
+.cf__sheet { position: relative; background: oklch(0.165 0.03 222 / 0.7); box-shadow: inset 0 0 0 1px oklch(0.95 0.032 120 / 0.1); }
+.cf__live { position: relative; overflow: hidden; background: linear-gradient(135deg, oklch(0.165 0.03 210), oklch(0.145 0.03 250)); box-shadow: inset 0 0 0 1px oklch(0.95 0.032 120 / 0.1); }
+.cf__live::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--cf-a); z-index: 2; }
+/* 宽图在手机上横向滚动，字不缩到看不清 */
+.cf__scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.cf__scroll > * { min-width: var(--cf-min, 680px); }
+.cf svg { display: block; width: 100%; height: auto; }
+
+/* 线：粗细按线的性质分。轮廓 1.5 · 结构 1 · 细部 0.6；非缩放，图放大缩小线宽不变 */
+.cf .l { fill: none; stroke: var(--cs-ink); stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.cf .l--o { stroke-width: 1.5; }
+.cf .l--s { stroke-width: 1; stroke-opacity: 0.82; }
+.cf .l--f { stroke-width: 0.6; stroke-opacity: 0.55; }
+.cf .l--a { stroke: var(--cf-a); stroke-opacity: 1; }
+.cf .l--ah { stroke: var(--cf-ah); stroke-opacity: 1; }
+/* 虚线 = 还没发生 / 另一个位置 / 看不见的；点线 = 范围 */
+.cf .l--dash { stroke-dasharray: 5 4; }
+.cf .l--dot { stroke-dasharray: 1 4; }
+.cf .fill-a { fill: var(--cf-a); fill-opacity: 0.2; }
+.cf .fill-s { fill: oklch(0.95 0.032 120 / 0.08); }
+.cf .fill-bg { fill: oklch(0.165 0.03 222); }
+
+/* 尺寸线与引线 */
+.cf .dim { fill: none; stroke: var(--cs-dim); stroke-width: 0.8; vector-effect: non-scaling-stroke; }
+.cf .lead { fill: none; stroke: var(--cs-dim); stroke-width: 0.7; vector-effect: non-scaling-stroke; }
+/* 字：t = 构件名、步名；n = 尺寸与读数（等宽）。中文侧同一套字号 */
+.cf text { font-family: 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: var(--cs-ink); }
+.cf text.t { font-size: 12.5px; font-weight: 500; }
+.cf text.n { font-family: var(--cs-mono); font-size: 11px; font-weight: 400; fill: var(--cs-mute); }
+.cf text.a { fill: var(--cf-ah); }
+.cf text.d { fill: var(--cs-dim); }
+
+/* 操作条：播放 / 拖动 / 分段选择，放在图框底下一行 */
+.cf__ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; font: 400 12px var(--cs-mono); color: var(--cs-mute); }
+.cf__ctl label { display: flex; align-items: center; gap: 12px; flex: 1 1 260px; min-width: 0; }
+.cf__btn { min-width: 84px; padding: 7px 12px; border: 1px solid var(--ld-control); font: 500 12px var(--cs-mono); color: var(--cs-ink); text-align: center; cursor: pointer; }
+.cf__btn:hover { border-color: var(--ld-control-hi); background: oklch(0.95 0.032 120 / 0.06); }
+.cf__btn:focus-visible { outline: 2px solid var(--cf-a); outline-offset: 2px; }
+.cf input[type='range'] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 120px; height: 22px; margin: 0; background: transparent; cursor: pointer; }
+.cf input[type='range']::-webkit-slider-runnable-track { height: 2px; background: oklch(0.95 0.032 120 / 0.28); }
+.cf input[type='range']::-moz-range-track { height: 2px; background: oklch(0.95 0.032 120 / 0.28); }
+.cf input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 18px; margin-top: -8px; border: 0; border-radius: 0; background: var(--cs-ink); }
+.cf input[type='range']::-moz-range-thumb { width: 12px; height: 18px; border: 0; border-radius: 0; background: var(--cs-ink); }
+.cf input[type='range']:focus-visible { outline: 2px solid var(--cf-a); outline-offset: 4px; }
+.cf__read { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--cs-ink); }

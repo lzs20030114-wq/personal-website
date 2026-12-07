@@ -1,17 +1,18 @@
 import type { ComponentProps } from 'react';
 import type { SlotLang } from '../slots';
-import { CompareChart, SkinSolidBench } from './space-dynamic';
-import { FrameStrip } from './FrameStrip';
+import { BandFold, CloseupsLive, CompareChart, RingForm, RoundSquare, RulesLive, SenseLive, SkinSolidBench } from './space-dynamic';
 import { RuleFigure } from './RuleFigure';
+import { NearMount } from './figs/NearMount';
+import { UnitHeights } from './figs/UnitHeights';
+import { GuideEffect } from './figs/GuideEffect';
 
 export { CaseHero } from './space-dynamic';
 
 /** 项目二 MDX 注册；保留现有 HUD、编制、布局和语言参数。 */
 export const components = (lang: SlotLang) => ({
   CompareChart: (p: ComponentProps<typeof CompareChart>) => <CompareChart {...p} lang={lang} />,
-  // 项目 II 正文里的活件：四种形态的立体带（Lab 2-2）。正文「单元的构成与运动」那节说的
-  // 「缆长场决定网面形态、四种典型形态」，在引擎里就是每单元一个收缩自由度 ℓ；
-  // 控制条收掉（正文里的图不该带一排按钮），要调去 /lab。
+  // 「布带单元的结构与成形」一节的活件：四条布带经过同一次收缩，启用的扣子不同，折成四种形状（Lab 2-2）。
+  // 控制条收掉，要调去 /lab；角上的字与正文同一套说法（布带、扣子）。
   SkinSolidFigure: () => (
     <SkinSolidBench
       controls={false}
@@ -21,28 +22,43 @@ export const components = (lang: SlotLang) => ({
       hud={
         lang === 'en'
           ? {
-              kicker: 'Lab 2-2 / Project II',
-              title: 'Four morphologies, one protocol',
-              sub: 'Four bands · fabric 5 px · the same contraction run',
-              hint: 'Each band locks its own bond map. Drive it in /lab',
-              aria:
-                'Four fabric bands contracting under one protocol; each bond map locks the surplus into a different morphology: pocket, bulb flange, straight ledge, stepped box.',
+              kicker: 'Lab 2-2',
+              title: 'One contraction, four shapes',
+              sub: 'Four fabric bands · different fasteners in use',
+              hint: '',
+              aria: 'Four fabric bands go through the same contraction. Different fasteners close on each one, and the bands fold into four different shapes.',
             }
           : {
-              kicker: 'Lab 2-2 / Project II',
-              title: '四种形态 · 同一收缩协议',
-              sub: '四条带 · 织物厚度 5px · 同一次收缩',
-              hint: '每条带按自己的键谱扣合，要动手调去 /lab',
-              aria:
-                '四条织物带在同一收缩协议下运行，各自的键谱把富余材料扣成不同形态：袋、蘑菇挑台、直挑台、阶梯方箱。',
+              kicker: 'Lab 2-2',
+              title: '同一次收缩，四种形状',
+              sub: '四条布带 · 启用的扣子不同',
+              hint: '',
+              aria: '四条布带经过同一次收缩，各自启用的扣子不同，折成四种形状。',
             }
       }
     />
   ),
-  // 分镜条（2026-10-28）：从 /lab 台架截下来的帧排成一行，看大图走页内看图器。
-  // 原先正文里的 Lab 2-1 / 2-4 / 2-7 三台活件改成分镜（成形过程一帧一帧看得更清楚，页面也少三个台架）。
-  FrameStrip: (p: ComponentProps<typeof FrameStrip>) => <FrameStrip {...p} lang={lang} />,
   // 规则图（2026-11-29）：「方法」节里什么规则让单元动作，页面里现画的三张（行走 · 站着 · 坐着）
   RuleFigure: (p: ComponentProps<typeof RuleFigure>) => <RuleFigure {...p} lang={lang} />,
-
+  // 2026-12-07：原先的台架截图分镜换成页面里画的图，正文点名的实验 2-14 / 2-16 / 2-17 直接放活件（MAPPING §94）
+  UnitHeights: (p: ComponentProps<typeof UnitHeights>) => <UnitHeights {...p} lang={lang} />,
+  GuideEffect: (p: ComponentProps<typeof GuideEffect>) => <GuideEffect {...p} lang={lang} />,
+  BandFold: (p: ComponentProps<typeof BandFold>) => <BandFold {...p} lang={lang} />,
+  RingForm: (p: ComponentProps<typeof RingForm>) => <RingForm {...p} lang={lang} />,
+  RoundSquare: (p: ComponentProps<typeof RoundSquare>) => <RoundSquare {...p} lang={lang} />,
+  RulesLive: () => (
+    <NearMount ratio="1008 / 505">
+      <RulesLive lang={lang} />
+    </NearMount>
+  ),
+  CloseupsLive: () => (
+    <NearMount ratio="1008 / 496">
+      <CloseupsLive lang={lang} />
+    </NearMount>
+  ),
+  SenseLive: () => (
+    <NearMount ratio="772 / 570">
+      <SenseLive lang={lang} />
+    </NearMount>
+  ),
 });

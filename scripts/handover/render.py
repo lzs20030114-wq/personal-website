@@ -1,21 +1,58 @@
 # -*- coding: utf-8 -*-
 """交接文档出图：正交投影 + z-buffer + 线稿（轮廓 / 折痕 / 深度跳变）+ 淡色平涂。
 
-纯 numpy + 一个 C 光栅化核心（raster.c）。不依赖 OpenGL。
+纯 numpy + 一个 C 光栅化核心（raster.c；没有 C 编译器的机器用同式的 numpy 版，慢一些）。不依赖 OpenGL。
 相机：世界 z 朝上；az = 从 +x 轴逆时针的方位角（相机所在方向），el = 仰角。
 """
-import ctypes, math, os
+import ctypes, math, os, shutil, subprocess
 from pathlib import Path
 import numpy as np
 from PIL import Image
 
 _SO = os.environ.get("RASTER_SO") or str(Path(__file__).with_name("raster.so"))
-if not os.path.exists(_SO):  # 首次运行现编译（raster.so 不进仓库）
-    import subprocess
-    subprocess.run(["cc", "-O2", "-shared", "-fPIC", str(Path(__file__).with_name("raster.c")), "-o", _SO], check=True)
-_lib = ctypes.CDLL(_SO)
-_lib.raster.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int,
-                        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+
+
+def _load():
+    if not os.path.exists(_SO):  # 首次运行现编译（raster.so 不进仓库）
+        if not shutil.which("cc"):
+            return None          # 没有 C 编译器（Windows 本机）：用下面的 _raster_np
+        subprocess.run(["cc", "-O2", "-shared", "-fPIC", str(Path(__file__).with_name("raster.c")), "-o", _SO], check=True)
+    lib = ctypes.CDLL(_SO)
+    lib.raster.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                           ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+    return lib
+
+
+_lib = _load()
+
+
+def _raster_np(W, H, tri, ids, zb, ib):
+    """raster.c 的 numpy 版：逐个三角形、在包围盒里按重心坐标判内外，float32、运算次序照 raster.c，结果相同。"""
+    f = np.float32
+    zb2, ib2 = zb.reshape(H, W), ib.reshape(H, W)
+    x0, y0, z0, x1, y1, z1, x2, y2, z2 = (tri[:, k] for k in range(9))
+    area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
+    minx = np.maximum(np.floor(np.minimum(x0, np.minimum(x1, x2))), 0).astype(np.int64)
+    maxx = np.minimum(np.ceil(np.maximum(x0, np.maximum(x1, x2))), W - 1).astype(np.int64)
+    miny = np.maximum(np.floor(np.minimum(y0, np.minimum(y1, y2))), 0).astype(np.int64)
+    maxy = np.minimum(np.ceil(np.maximum(y0, np.maximum(y1, y2))), H - 1).astype(np.int64)
+    ok = (np.abs(area) >= f(1e-12)) & (maxx >= minx) & (maxy >= miny)
+    eps = f(-1e-6)
+    for t in np.nonzero(ok)[0]:
+        a0, a1, b0, b1 = minx[t], maxx[t] + 1, miny[t], maxy[t] + 1
+        px = (np.arange(a0, a1, dtype=f) + f(0.5))[None, :]
+        py = (np.arange(b0, b1, dtype=f) + f(0.5))[:, None]
+        inv = f(1.0) / area[t]
+        w0 = ((x1[t] - px) * (y2[t] - py) - (x2[t] - px) * (y1[t] - py)) * inv
+        w1 = ((x2[t] - px) * (y0[t] - py) - (x0[t] - px) * (y2[t] - py)) * inv
+        w2 = f(1.0) - w0 - w1
+        z = w0 * z0[t] + w1 * z1[t] + w2 * z2[t]
+        zs = zb2[b0:b1, a0:a1]
+        m = (w0 >= eps) & (w1 >= eps) & (w2 >= eps) & (z < zs)
+        if m.any():
+            zs[m] = z[m]
+            ib2[b0:b1, a0:a1][m] = ids[t]
+
 
 INK = np.array([28, 30, 32], np.float32)
 
@@ -71,7 +108,10 @@ def buffers(items, cam, ss=2, crease_deg=32, depth_tol=2.5):
     face_n = np.vstack(face_n); face_part = np.concatenate(face_part)
     ids = np.arange(len(tri_xyz), dtype=np.int32)
     zb = np.full(W * H, np.inf, np.float32); ib = np.full(W * H, -1, np.int32)
-    _lib.raster(W, H, len(tri_xyz), tri_xyz.ctypes.data, ids.ctypes.data, zb.ctypes.data, ib.ctypes.data)
+    if _lib:
+        _lib.raster(W, H, len(tri_xyz), tri_xyz.ctypes.data, ids.ctypes.data, zb.ctypes.data, ib.ctypes.data)
+    else:
+        _raster_np(W, H, tri_xyz, ids, zb, ib)
     zb = zb.reshape(H, W); ib = ib.reshape(H, W)
     hit = ib >= 0
     fid = np.where(hit, ib, 0)

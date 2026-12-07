@@ -1,0 +1,14 @@
+/* 底盘怎样支撑：侧面的一件用项目色，俯视两件奶白 */
+.cs2 { --cf-min: 825px; }
+.cf.cs2 .cs2__bar { fill: oklch(0.29 0.05 160); }
+.cf.cs2 .cs2__part { stroke-width: 1.1; stroke-opacity: 0.9; }
+.cf.cs2 .cs2__n { font-family: var(--cs-mono); font-size: 11px; font-weight: 400; fill: var(--cs-mute); }
+/* 图缩小时字号补回来；手机上横向滚动，第一眼正好看全左边的侧面 */
+@media (max-width: 1100px) {
+  .cf.cs2 text.t { font-size: 14px; }
+  .cf.cs2 text.n, .cf.cs2 .cs2__n { font-size: 12.4px; }
+}
+@media (max-width: 900px) {
+  .cf.cs2 text.t { font-size: 15.2px; }
+  .cf.cs2 text.n, .cf.cs2 .cs2__n { font-size: 13.7px; }
+}

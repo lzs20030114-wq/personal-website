@@ -1,3 +1,4 @@
+import { ENGINE } from '../linkage/behavior/engine';
 import { describe, expect, it } from 'vitest';
 import {
   AGEING_END,
@@ -14,9 +15,12 @@ import {
   D_PERIOD,
   PERSONAS,
   PERSONA_ROWS,
+  PERSONA_ROWS_MAIN,
   PERSONA_WINDOW,
   PREDICTIONS,
+  AROUSAL,
   PersonaSim,
+  ageingMarks,
   SPECS,
   STATS,
   STATUS_ROWS,
@@ -87,23 +91,29 @@ describe('案例页构件数据：双语齐全', () => {
 
   it('人格表每一格都由引擎现算：改了引擎的数，这张表跟着变', () => {
     const row = (en: string) => PERSONA_ROWS.find((r) => r.k.en === en)!;
-    expect(row('Response latency').cells.en).toEqual(['0.2 s', '2.5 s', '0.3 s', '0.3–3 s']);
-    expect(row('Turns toward a person').cells.zh).toEqual((['A', 'B', 'C', 'D'] as const).map((k) => `${Math.round(ENGINE_PERSONAS[k].toward * 100)}%`));
+    expect(row('Response delay').cells.en).toEqual(['0.2 s', '2.5 s', '0.3 s', '0.3–3 s']);
+    expect(row('Chance of facing a person').cells.zh).toEqual((['A', 'B', 'C', 'D'] as const).map((k) => `${Math.round(ENGINE_PERSONAS[k].toward * 100)}%`));
     expect(row('Startle threshold').cells.en).toEqual(['0.8', '0.95', '0.25', '0.2–0.9']);
-    // 死法的时长跟引擎走；中文说法是案例页另写的、只描述动作（2026-10-29 第二轮），不带「精力」这类拟人的词
-    expect(row('How it dies').cells.zh[1]).toBe(`逐渐减慢直到停止（${ENGINE_PERSONAS.B.death.dur} 秒）`);
-    expect(row('How it dies').cells.zh[3]).toBe(`${ENGINE_PERSONAS.D.death.zh}（${ENGINE_PERSONAS.D.death.dur} 秒）`);
-    for (const c of row('How it dies').cells.zh) expect(c).not.toMatch(/精力|醒/);
+    // 停止方式的时长跟引擎走；说法是案例页另写的、只描述动作，不带「精力」「死」这类词
+    expect(row('How it stops').cells.zh[1]).toBe(`呼吸越来越慢，直到静止（${ENGINE_PERSONAS.B.death.dur} 秒）`);
+    for (const c of row('How it stops').cells.zh) expect(c).not.toMatch(/精力|醒|死/);
     // 示意台的延迟 / 强度也取自引擎 ④ ⑤
     expect(PERSONAS.slice(0, 3).map((p) => p.lat)).toEqual((['A', 'B', 'C'] as const).map((k) => ENGINE_PERSONAS[k].latency[0]));
   });
 
-  it('参数表 21 项，待确认的两项带 pending', () => {
+  it('参数表 21 项，没确认的说法不上页面', () => {
     expect(SPECS).toHaveLength(21);
-    expect(SPECS.filter((s) => s.pending).map((s) => s.k.en)).toEqual(['Tendons', 'Base']);
+    expect(SPECS.filter((s) => s.pending)).toEqual([]);
+    for (const s of SPECS) expect(s.v.zh).not.toMatch(/待确认/);
   });
 
-  it('预测四世，条形区间落在 0–100 轴内', () => {
+  it('先露出的几行参数都在表里；构件里不出现「一世」「四世」', () => {
+    const keys = PERSONA_ROWS.map((r) => r.k.en);
+    for (const k of PERSONA_ROWS_MAIN) expect(keys).toContain(k);
+    for (const b of all) expect(`${b.zh} ${b.en}`).not.toMatch(/[一二三四两每这下]世|\blives\b|\blife \d/i);
+  });
+
+  it('预测四个周期，条形区间落在 0–100 轴内', () => {
     expect(PREDICTIONS).toHaveLength(LIVES.length);
     for (const p of PREDICTIONS) {
       expect(p.lo).toBeGreaterThanOrEqual(0);
@@ -112,32 +122,33 @@ describe('案例页构件数据：双语齐全', () => {
     }
   });
 
-  it('系统逻辑四列（传感 6 · 事件 9 · 人格 13 · 输出 9），九类事件逐条列出、不再有待补项', () => {
-    expect(SYS_COLS.map((c) => c.n)).toEqual(['6', '9', '13', '9']);
-    expect(SYS_COLS[0].items).toHaveLength(6);
-    expect(SYS_COLS[1].items).toHaveLength(9);
-    expect(SYS_COLS[1].items.map((i) => i.x.en.split(' · ')[0])).toEqual([
-      'PRESENCE', 'FEELER_TOUCH', 'SHELL_STROKE', 'SHELL_HOLD', 'LIFT', 'KNOCK', 'SOUND', 'ARM_TOUCH', 'RESISTANCE',
-    ]);
-    expect(SYS_COLS.flatMap((c) => c.items).some((i) => i.pend)).toBe(false);
-    expect(SYS_COLS[3].items).toHaveLength(6);
+  it('系统逻辑四列：传感 6 · 事件 9 · 性格参数 14（与参数表行数相同）· 输出 6，图上不写器件型号和事件代号', () => {
+    expect(SYS_COLS.map((c) => c.n)).toEqual(['6', '9', String(PERSONA_ROWS.length), '6']);
+    expect([0, 1, 3].map((i) => SYS_COLS[i].items.length)).toEqual([6, 9, 6]);
+    // 一格里用「 · 」并列几项参数，加起来就是参数表的行数
+    expect(SYS_COLS[2].items.flatMap((i) => i.x.zh.split(' · '))).toHaveLength(PERSONA_ROWS.length);
+    expect(SYS_COLS[2].items.flatMap((i) => i.x.en.split(' · '))).toHaveLength(PERSONA_ROWS.length);
+    for (const i of SYS_COLS.flatMap((c) => c.items)) {
+      expect(i.pend).toBeUndefined();
+      expect(`${i.x.zh} ${i.x.en}`).not.toMatch(/[A-Z]{3,}|\d/);
+    }
   });
 
-  it('怎么死：按引擎的死亡方式取案例页那份只描述动作的说法（不带时长）', () => {
-    expect(deathLabel(0).en).toBe('winds down, stops facing the person');
-    expect(deathLabel(2).zh).toBe('转向背离人的方向后逐渐停止');
-    expect(deathLabel(3).zh).toBe('节律紊乱后渐弱');
+  it('停止方式：按引擎取案例页那份只描述动作的说法（不带时长）', () => {
+    expect(deathLabel(0).en).toBe('movements get smaller, stops facing the person');
+    expect(deathLabel(2).zh).toBe('转到背对人的方向，再慢慢停下');
+    expect(deathLabel(3).zh).toBe('节律先紊乱，再逐渐减弱');
   });
 
   it('组成四项、五层、闭合两卡', () => {
     expect(PARTS).toHaveLength(4);
     expect(LAYERS).toHaveLength(5);
-    expect(CLOSURE.map((c) => c.id)).toEqual(['N08', 'N09']);
+    expect(CLOSURE.map((c) => c.id)).toEqual(['a', 'b']);
   });
 });
 
 describe('生命周期播放头', () => {
-  it('一世 9 秒、四世一轮 36 秒，到点换世并循环', () => {
+  it('一个周期 9 秒、四个一轮 36 秒，到点换下一个并循环', () => {
     expect(LIFE_LOOP).toBe(36);
     expect(lifeState(0)).toMatchObject({ life: 0, stage: 0 });
     expect(lifeState(8.99).life).toBe(0);
@@ -146,7 +157,7 @@ describe('生命周期播放头', () => {
     expect(lifeState(36)).toMatchObject({ life: 0, stage: 0 });
   });
 
-  it('一世里依次经过 诞生 → 成长 → 衰老 → 死亡 → 空白，各段只增不减', () => {
+  it('一个周期里依次经过 张开 → 互动 → 衰老 → 停止 → 静止，各段只增不减', () => {
     let prev = -1;
     for (let t = 0; t < 9; t += 0.05) {
       const s = lifeState(t).stage;
@@ -217,6 +228,36 @@ describe('人格示意台的呼吸模拟', () => {
       expect(peakOf(i)).toBeLessThanOrEqual(PERSONAS[i].depth + 0.02);
     }
     expect(peakOf(0)).toBeGreaterThan(peakOf(1));
+  });
+
+  it('连碰三次：热情、回避的呼吸变快变浅，沉静几乎不变，十几秒后回落（正文写的约 25 次、约 20 次；系数与引擎相同）', () => {
+    expect([AROUSAL.tau, AROUSAL.breath, AROUSAL.shallow]).toEqual([ENGINE.arousal.tau, ENGINE.arousal.breath, ENGINE.arousal.shallow]);
+    const rate = (k: number) => {
+      const sim = new PersonaSim(rng(9));
+      run(sim, PERSONAS[k], 12);
+      for (let i = 0; i < 3; i++) {
+        sim.touch(PERSONAS[k]);
+        run(sim, PERSONAS[k], 1);
+      }
+      run(sim, PERSONAS[k], PERSONAS[k].lat ?? 0);
+      const p0 = sim.ph;
+      run(sim, PERSONAS[k], 10);
+      const hot = ((sim.ph - p0) / (2 * Math.PI)) * 6;
+      run(sim, PERSONAS[k], 25);
+      return [hot, sim.arousal] as const;
+    };
+    const [a, b, c] = [rate(0), rate(1), rate(2)];
+    expect(a[0]).toBeGreaterThan(23);
+    expect(a[0]).toBeLessThan(28);
+    expect(c[0]).toBeGreaterThan(18);
+    expect(c[0]).toBeLessThan(23);
+    expect(b[0]).toBeLessThan(15.5);
+    for (const r of [a, b, c]) expect(r[1]).toBeLessThan(0.06);
+  });
+
+  it('停止前的记号：乱序随机先是节律不规则，另外三种先变浅', () => {
+    expect(ageingMarks(0)[0].label.zh).toBe('呼吸变浅');
+    expect(ageingMarks(3).map((m) => m.label.zh)).toEqual(['节律变得不规则', '呼吸变浅', '回应变慢', '最后一次呼吸', '45 秒静止']);
   });
 
   it('历史只保留窗口内（≈ PERSONA_WINDOW + 0.5 秒）', () => {

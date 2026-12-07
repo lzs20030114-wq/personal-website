@@ -7,6 +7,7 @@ import { CASE_FRAMES, frameSrc, type FrameProject } from './case-frames';
 /**
  * 案例页分镜（FrameStrip）的守门。最可能出的事故：重截之后换了尺寸没改数据、删了一张图没删引用、
  * 中英两侧引用的组不一样（content.test 只比插槽编号，不比组名）。
+ * 2026-12-07 起三篇正文都不再用分镜，截图换成了页面里画的图（MAPPING §94）；组件、数据和图还留着，所以不再要求每组都有人引用。
  */
 
 const pub = (src: string) => join(process.cwd(), 'public', src);
@@ -21,18 +22,15 @@ const PROJECTS: FrameProject[] = ['letting-agent', 'reincarnation-machine'];
 
 describe('案例页分镜', () => {
   for (const project of PROJECTS) {
-    it(`${project}：中英两侧引用同样几组、顺序相同，每组都存在且属于这个项目，没有没人引用的组`, () => {
+    it(`${project}：中英两侧引用同样几组、顺序相同，引用的组都存在且属于这个项目`, () => {
       const EN = setsIn(`content/work/${project}/index.mdx`);
       const ZH = setsIn(`content/work/${project}/index.zh.mdx`);
       expect(ZH).toEqual(EN);
-      expect(EN.length).toBeGreaterThan(0);
       for (const s of EN) {
         expect(CASE_FRAMES[s], s).toBeDefined();
         expect(CASE_FRAMES[s].project, s).toBe(project);
       }
       expect(new Set(EN).size).toBe(EN.length);
-      const mine = Object.entries(CASE_FRAMES).filter(([, s]) => s.project === project).map(([k]) => k);
-      expect(mine.sort()).toEqual([...EN].sort());
     });
   }
 

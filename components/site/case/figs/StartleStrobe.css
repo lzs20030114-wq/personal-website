@@ -1,0 +1,59 @@
+/* 敲击以后臂的动作：左图俯视，右图曲线，同一比例、同一高度。宽的一套字号随容器补偿；窄的一套平板左右、手机上下 */
+.ss__box { container-type: inline-size; }
+.ss__row { display: flex; flex-wrap: wrap; }
+.ss__row--wide { flex-wrap: nowrap; }
+.ss__row--slim { display: none; }
+.ss__cell-p, .ss__cell-c { position: relative; flex-basis: 0; min-width: 0; }
+.ss__cell-p > img { position: absolute; display: block; height: auto; }
+.ss__cell-p > svg, .ss__cell-c > svg { position: absolute; inset: 0; overflow: visible; }
+.cf.ss text.t { font-size: max(12.5px, calc(22.6px - 0.943cqw)); }
+.cf.ss text.n, .cf.ss .ss__num { font-size: max(11px, calc(22.1px - 1.038cqw)); }
+@container (max-width: 859px) {
+  .ss__row--wide { display: none; }
+  .ss__row--slim { display: flex; }
+  .cf.ss text.t { font-size: calc(24.2px - 1.63cqw); }
+  .cf.ss text.n { font-size: calc(21.2px - 1.42cqw); }
+}
+@container (max-width: 619px) {
+  .ss__row--slim > * { flex-basis: 100%; }
+  .ss__row--slim > .ss__cell-c { margin: -5% 0 -7%; }
+  .ss__box .ss__rays, .ss__box .ss__ray { display: none; }
+  .cf.ss text.t { font-size: calc(18.9px - 1.82cqw); }
+  .cf.ss text.n { font-size: calc(16.6px - 1.6cqw); }
+}
+
+/* 曝光由暗到亮；后一次压住前一次 */
+.ss__shots, .ss__live { stroke: var(--cf-a); stroke-linejoin: round; stroke-linecap: round; }
+.ss__rod, .ss__seg { vector-effect: non-scaling-stroke; }
+.ss__rod { fill: none; }
+.ss__seg { fill: oklch(0.158 0.03 226); }
+.ss__ray { fill: none; stroke: var(--cf-a); stroke-width: 1; stroke-opacity: 0.75; stroke-dasharray: 1 4; stroke-linecap: butt; }
+.ss__head { fill: var(--cs-ink); }
+
+.ss__grid { fill: none; stroke: var(--cs-ink); stroke-width: 0.6; stroke-opacity: 0.16; }
+.ss__zero { fill: none; stroke: var(--cs-ink); stroke-width: 0.8; stroke-opacity: 0.45; }
+.ss__a, .ss__b, .ss__c { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.ss__c { stroke: var(--cf-a); stroke-width: 2; }
+.ss__a { stroke: var(--cs-ink); stroke-width: 1.3; }
+.ss__b { stroke: var(--cs-dim); stroke-width: 1.3; }
+.ss__dot { fill: var(--cf-a); }
+.cf.ss .ss__num { font-family: var(--cs-mono); font-weight: 400; fill: var(--cs-mute); }
+
+/* 播放：动着的臂最粗；每次曝光到它那一刻亮一下再退下去；曲线随时间点亮 */
+.ss__live { visibility: hidden; }
+[data-on] .ss__live { visibility: visible; }
+.ss__live .ss__rod, .ss__live .ss__seg { stroke: var(--cf-ah); stroke-width: 2.4; }
+.ss__ray--on { stroke: var(--cf-ah); stroke-opacity: 1; }
+.ss__cur { fill: var(--cf-ah); stroke: none; }
+.ss__cur--a { fill: var(--cs-ink); }
+.ss__cur--b { fill: var(--cs-dim); }
+[data-on] .ss__base, [data-on] .ss__dot { opacity: 0.32; }
+[data-on] .ss__rays { opacity: 0.4; }
+[data-on] .ss__shot { animation: ss-burn1 1.4s var(--t) ease-out both; }
+[data-on] .ss__arc { animation: ss-hit1 0.9s ease-out both; }
+[data-on='2'] .ss__shot { animation-name: ss-burn2; }
+[data-on='2'] .ss__arc { animation-name: ss-hit2; }
+@keyframes ss-burn1 { 0% { opacity: 0.1; } 0.1% { opacity: 1; } 100% { opacity: 0.34; } }
+@keyframes ss-burn2 { 0% { opacity: 0.1; } 0.1% { opacity: 1; } 100% { opacity: 0.34; } }
+@keyframes ss-hit1 { 0% { stroke-width: 3; } 100% { stroke-width: 1; } }
+@keyframes ss-hit2 { 0% { stroke-width: 3; } 100% { stroke-width: 1; } }

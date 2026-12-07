@@ -1,0 +1,27 @@
+/* 二十条布带同时收缩：宽图六个时刻，手机上只画一台 */
+.rf-one { display: none !important; }
+.rf-ghost { transition: opacity 0.5s; }
+.rf-ghost--next { opacity: 0.42; }
+.rf-ghost path, .rf-ghost circle { fill: none; stroke: var(--cs-ink); stroke-width: 0.9; stroke-opacity: 0.42; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.rf-ghost path.rf-ghost__spoke { stroke-width: 0.5; stroke-opacity: 0.26; }
+.rf-ghost path.rf-ghost__core { stroke-opacity: 0.2; }
+.rf-face { fill: var(--cf-a); fill-opacity: 0.2; }
+.rf-band { fill: var(--cf-a); fill-opacity: 0.5; }
+.cf circle.rf-ring { fill: oklch(0.165 0.03 222); }
+.rf-surface { fill: none; stroke: var(--cf-a); stroke-width: 3; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.rf-rungs { fill: none; stroke: var(--cs-ink); stroke-width: 0.7; vector-effect: non-scaling-stroke; }
+.rf-axis { fill: none; stroke: var(--cs-dim); stroke-width: 0.6; stroke-dasharray: 9 3 2 3; vector-effect: non-scaling-stroke; }
+/* 轴线会从数字背后穿过：字外面垫一圈底色 */
+.cf text.rf-halo, .rf-size text { paint-order: stroke; stroke: oklch(0.155 0.03 230); stroke-width: 8px; stroke-linejoin: round; }
+/* 滑块与图里的横轴对齐：拇指的中心正好落在那一台的轴线下（13.8% 与 85.6% 是第一个与最后一个时刻的位置，拇指宽 12px） */
+.cf .rf-ctl { display: grid; grid-template-columns: calc(13.806% - 6px) minmax(0, 1fr) calc(14.366% - 6px); gap: 0; }
+.cf .rf-ctl .cf__btn { justify-self: start; }
+.cf .rf-ctl .cf__read { justify-self: end; }
+.cf .rf-ctl input[type='range'] { width: 100%; min-width: 0; }
+.rf-name { display: none; }
+@media (max-width: 860px) {
+  .rf-wide { display: none !important; }
+  .cf .rf-one { display: block !important; max-width: 420px; margin: 0 auto; }
+  .rf-name { display: inline; }
+  .cf .rf-ctl { grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; }
+}

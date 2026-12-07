@@ -6,7 +6,7 @@ import { SOLID } from './skin-solid';
 import { planLayout } from './unit-activation';
 import { RING } from './skin-ring';
 import { GIVE, TOPS, catRingAngle, ringSpot, UPPER_ABOVE, STILL_SCENES, VIGNETTES, VignetteSim, catAt, keysAt, pathAt, unitRamp, vignetteLayout, vignetteScript } from './cohabit-vignette';
-import { RING_SIDE, TABLE_TOP } from './cohabit-solid';
+import { RING_SIDE, SHELTER, TABLE_TOP, roofToward, standardSceneSim } from './cohabit-solid';
 
 const BANDS = COHABIT.FACES.BANDS;
 
@@ -377,5 +377,68 @@ describe('cohabit-vignette · 只用于出静帧的场景（2026-11-23）', () =
     const c = vignetteScript('stillcorner');
     const go = c.people[0].path[3][0];
     expect(keysAt(c.units[1 * 3 + 1]!.deg, go)).toBe(0);
+  });
+
+  it('stillunit：整场只有一台动，成形是 1.05 m 的平台', () => {
+    const s = vignetteScript('stillunit');
+    const used = s.units.filter((u) => u !== null);
+    expect(used).toHaveLength(1);
+    expect(used[0]!.design.top).toBe(TABLE_TOP.stand);
+    expect(used[0]!.design.form.bands).toBeNull();
+    expect([s.people.length, s.cats.length, s.furniture.length]).toEqual([0, 0, 0]);
+    expect(keysAt(used[0]!.deg, s.duration)).toBe(0);
+  });
+
+  it('stillsit：坐下那一刻才开始落；桌子 0.74 m，路上两台是 1.05 m 的平台，座位前方那台两层；猫踏上一台，下一台才落', () => {
+    const s = vignetteScript('stillsit');
+    const l = vignetteLayout(3);
+    const [table, first, second, front] = [7, 2, 1, 4].map((i) => s.units[i]!);
+    expect(s.units.filter((u) => u !== null)).toHaveLength(4);
+    expect(table.design.top).toBe(TABLE_TOP.chair);
+    for (const u of [first, second]) {
+      expect([u.design.top, u.design.slope, u.design.form.bands]).toEqual([TABLE_TOP.stand, null, null]);
+    }
+    expect([front.design.top, front.design.slope]).toEqual([SHELTER.lowerTop, null]);
+    expect(front.design.form.bands!.reduce((a, b) => a + b, 0)).toBe(BANDS / 2);
+    const seat = new VignetteSim('stillsit').seats[0];
+    expect(Math.hypot(l.units[4].x - seat.x, l.units[4].y - seat.y).toFixed(1)).toBe('1.2'); // 案例页图上写的距离
+    const sit = s.people[0].sit![0];
+    expect([table, first].map((u) => u.deg[0])).toEqual([[sit, 0], [sit, 0]]);
+    expect(catAt(s.cats[0], second.deg[0][0]).on).toEqual([2]);
+    expect(catAt(s.cats[0], front.deg[0][0]).on).toEqual([1]);
+    for (let t = 0; t < s.duration; t += 0.25)
+      for (const u of catAt(s.cats[0], t).on) expect(keysAt(s.units[u]!.deg, t), `@ ${t} 台 ${u}`).toBeGreaterThan(0.99);
+  });
+
+  it('stillsit 与仿真一致：同样的椅子、坐着的人和地上的猫放进 8×8 的房间，桌子、路线与每台的形都相同', () => {
+    const s = vignetteScript('stillsit');
+    const sim = standardSceneSim('live');
+    while (sim.people.length) sim.removeLastPerson();
+    while (sim.cats.length) sim.removeLastCat();
+    while (sim.furniture.length) sim.removeFurniture(0);
+    // 3×3 的场地放在大房间的右边缘：场地里的第 i 台 = 大房间里的哪一台
+    const big = (i: number) => sim.layout.units[(2 + Math.floor(i / 3)) * 8 + 5 + (i % 3)];
+    const c0 = vignetteLayout(3).units[4];
+    const [dx, dy] = [big(4).x - c0.x, big(4).y - c0.y];
+    const chair = s.furniture[0];
+    const k = sim.addFurniture('chair');
+    sim.rotateFurniture(k, sim.furniture[k].face[1] > 0 ? -Math.PI / 2 : Math.PI / 2);
+    expect(sim.moveFurniture(k, chair.x + dx, chair.y + dy)).toBe(true);
+    expect(sim.furniture[k].face).toEqual(chair.face);
+    sim.addPerson(sim.seats[0].x, sim.seats[0].y);
+    expect(sim.people[0].seated).toBe(true);
+    const cat = sim.addCat(big(2))!;
+    sim.act.degree[big(2).i] = 0;
+    cat.unit = null; // 在地面上
+    cat.walker.place(s.cats[0][0].x + dx, s.cats[0][0].y + dy);
+    sim.step(0.05);
+    expect(sim.guides.map((g) => g.path)).toEqual([[2, 1, 4].map((i) => big(i).i)]);
+    expect(sim.tableBy[big(7).i]).toBe(k);
+    for (const i of [2, 1, 4]) {
+      const toward = roofToward(big(i), sim);
+      const open = s.units[i]!.design.open;
+      if (open === null) expect(toward, `台 ${i}`).toBeNull();
+      else expect(toward, `台 ${i}`).toBeCloseTo(open, 9);
+    }
   });
 });

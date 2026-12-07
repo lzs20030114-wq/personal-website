@@ -1,7 +1,8 @@
 /**
  * 规则读数（2026-11-19，项目二_规则可视化方案.md §10）：Lab 2-14 说明栏里「感知 → 理解 → 干预」那块读数要的全部数据，
  * 纯函数、零 DOM。理由本身来自 cohabit-reasons.ts（核对脚本 io-audit 用的同一份），这里只管：
- *   十二行的定义（中英两份的判定、感知、干预，字取自 项目二_输入到输出的规则.md 第 4、5、7 节）、
+ *   十二行的定义（中英两份的判定、感知、干预；规则取自 项目二_输入到输出的规则.md 第 4、5、7 节，
+ *   用词 2026-12-07 起与案例页正文一致：路过 / 站立注视 / 落座 / 相遇 / 换位）、
  *   「谁对谁」那一句、累计次数与最近 90 s 仿真时间的走势、访客与猫的名字（第一次出现时发号，删掉不回收）、
  *   点一台单元时那张说明卡。
  * 原型 scripts/rules-viz/proto.ts 是这一份的前身（版式与读法照它，搬上站时按说明栏的宽度收成一行一条）。
@@ -38,71 +39,71 @@ const same = (m: string) => ({ zh: m, en: m });
 export const READOUT_ROWS: readonly ReadoutRowDef[] = [
   {
     row: 'pass', mark: same('1'), part: 4, kind: 'rel',
-    zh: { verdict: '路过', see: '人在行走，路线经过单元', act: '不落台，收开挡路的带' },
-    en: { verdict: 'Passing by', see: 'A person is walking and their route crosses a unit', act: 'No unit comes down. The bands in the way retract' },
+    zh: { verdict: '路过', see: '访客在走，路线经过单元', act: '不为这位访客落下单元，只收起挡路的布带' },
+    en: { verdict: 'Passing by', see: 'A visitor is walking and the route crosses a unit', act: 'No unit comes down for this visitor. Only the bands in the way are drawn up' },
   },
   {
     row: 'stand', mark: same('2'), part: 4, kind: 'rel',
-    zh: { verdict: '站立注视', see: '人站着注视台上一只静止的猫，满 3 s', act: '猫相邻、离人更近的一台落下，每次站定一次' },
-    en: { verdict: 'Standing and watching', see: 'A person stands watching a still cat on a unit for 3 s', act: 'The unit next to the cat, nearer the person, comes down. Once per stop' },
+    zh: { verdict: '站立注视', see: '访客站着，看着单元上一只没有移动的猫，满 3 秒', act: '与猫相邻、离访客更近的一台落下，每次站定只落一次' },
+    en: { verdict: 'Standing and watching', see: 'A standing visitor has looked at a stationary cat on a unit for 3 seconds', act: 'The unit next to the cat and nearer to the visitor comes down, once per stop' },
   },
   {
     row: 'seatFar', mark: same('3'), part: 4, kind: 'rel',
-    zh: { verdict: '落座，猫未到座位前方那台', see: '人坐着，可引导的猫不在座位前方那台', act: '只落猫的下一步，逐台引到座位前方那台' },
-    en: { verdict: 'Seated, cat not yet in front of the seat', see: 'A person is seated and the cat that can be led is not on the unit in front of the seat', act: 'Only the cat’s next step comes down, one unit at a time, up to the unit in front of the seat' },
+    zh: { verdict: '落座', see: '访客坐着，座位前方的单元上还没有猫', act: '先落下猫身边的一台，逐台引导到座位前方' },
+    en: { verdict: 'Taking a seat', see: 'A visitor is seated and no cat is on the unit in front of the seat', act: 'The unit beside the cat comes down first, and the cat is guided one unit at a time to the seat' },
   },
   {
     row: 'met', mark: same('4'), part: 4, kind: 'rel',
-    zh: { verdict: '相遇', see: '人坐着，引导中的猫已在座位前方那台', act: '不再落新台，该台保持落下' },
-    en: { verdict: 'Meeting', see: 'A person is seated and the cat being led is on the unit in front of the seat', act: 'No new unit comes down and that unit stays down' },
+    zh: { verdict: '相遇', see: '访客坐着，猫停在座位前方的单元上', act: '不再落下新的单元，猫所在的一台保持不动' },
+    en: { verdict: 'Encounter', see: 'A visitor is seated and the cat is on the unit in front of the seat', act: 'No further units come down, and the unit under the cat stays still' },
   },
   {
     row: 'catMove', mark: same('5'), part: 4, kind: 'rel',
-    zh: { verdict: '猫的位置变更', see: '猫有了新的目标台，不读这次移动相对人是远离还是接近', act: '目标台约 0.7 s 落满' },
-    en: { verdict: 'Cat changes place', see: 'A cat has a new target unit. Whether it moves towards or away from a person is not read', act: 'The target unit is fully down in about 0.7 s' },
+    zh: { verdict: '换位', see: '猫有了新的目标位置，不区分是在靠近人还是离开人', act: '猫要去的一台先落下，约 0.7 秒' },
+    en: { verdict: 'Change of place', see: 'A cat has a new destination, whether it is approaching a person or leaving one', act: 'The destination unit comes down first, in about 0.7 seconds' },
   },
   {
     row: 'table', mark: { zh: '桌', en: 'T' }, part: 5, kind: 'base',
-    zh: { verdict: '需要桌子', see: '人坐到座位上', act: '桌子台落到桌高' },
-    en: { verdict: 'Table needed', see: 'A person sits down on a seat', act: 'The table unit comes down to table height' },
+    zh: { verdict: '桌面', see: '访客坐下，与猫的位置无关', act: '面前的单元落下作桌面' },
+    en: { verdict: 'Tabletop', see: 'A visitor sits down, wherever the cats are', act: 'The unit in front of the visitor comes down as a tabletop' },
   },
   {
     row: 'foot', mark: { zh: '脚', en: 'C' }, part: 5, kind: 'base',
-    zh: { verdict: '台被猫占用', see: '猫在一台上', act: '保持落下，猫离开后收回' },
-    en: { verdict: 'Occupied by a cat', see: 'A cat is on a unit', act: 'Stays down and withdraws after the cat leaves' },
+    zh: { verdict: '猫在单元上', see: '猫停在一台单元上', act: '保持落下，猫离开以后收回' },
+    en: { verdict: 'Cat on a unit', see: 'A cat is on a unit', act: 'The unit stays down and retracts once the cat leaves' },
   },
   {
     row: 'overHead', mark: same('×'), part: 5, kind: 'check',
-    zh: { verdict: '与人的身体冲突', tag: '头顶', see: '要落的台会伸到坐着的人头顶上方', act: '不落，已落的收回' },
-    en: { verdict: 'Clash with a body', tag: 'over a head', see: 'The unit would reach over a seated person’s head', act: 'Does not come down, and one already down withdraws' },
+    zh: { verdict: '约束', tag: '坐着的访客头顶', see: '要落下的单元在坐着的访客头顶上方', act: '不落下，已经落下的收回' },
+    en: { verdict: 'Constraint', tag: 'above a seated visitor', see: 'The unit is directly above a seated visitor', act: 'It does not come down, and one already down retracts' },
   },
   {
     row: 'press', mark: same('×'), part: 5, kind: 'check',
-    zh: { verdict: '与人的身体冲突', tag: '台角', see: '猫的目标台没落过一半，台角会碰到站着的人', act: '暂不落，猫等待' },
-    en: { verdict: 'Clash with a body', tag: 'corner', see: 'The cat’s target unit is less than half down and its corner would hit a standing person', act: 'Does not come down yet and the cat waits' },
+    zh: { verdict: '约束', tag: '站着的人', see: '猫要去的单元会碰到站着的人', act: '单元先等待，猫也等待' },
+    en: { verdict: 'Constraint', tag: 'standing person', see: 'The cat’s destination unit would touch a standing person', act: 'The unit waits, and so does the cat' },
   },
   {
     row: 'r5', mark: same('×'), part: 5, kind: 'check',
-    zh: { verdict: '会困住人', see: '一台落成墙，会使原本有路的人无路到门', act: '停在墙线以下' },
-    en: { verdict: 'Would trap someone', see: 'Forming a wall would leave someone who had a way to the door without one', act: 'Held below the wall line' },
+    zh: { verdict: '约束', tag: '通往门口的路', see: '单元落下以后会使某个人走不到门口', act: '停在不挡路的高度' },
+    en: { verdict: 'Constraint', tag: 'way to the door', see: 'The unit coming down would leave someone unable to walk to the door', act: 'It stops at a height that leaves the way clear' },
   },
   {
     row: 'gapApproachOther', mark: same('?'), part: 7, kind: 'gap',
-    zh: { verdict: '引导中的猫正在向别人移动', see: '不在输入里', act: '继续引导' },
-    en: { verdict: 'Cat being led moves towards someone else', see: 'Not in the input', act: 'Keeps leading' },
+    zh: { verdict: '引导中的猫正在靠近别人', see: '不在输入里', act: '继续引导' },
+    en: { verdict: 'Guided cat is approaching someone else', see: 'Not in the input', act: 'Guidance continues' },
   },
   {
     row: 'gapWatchedOther', mark: same('?'), part: 7, kind: 'gap',
-    zh: { verdict: '引导中的猫正被别人注视', see: '不在输入里', act: '继续递台' },
-    en: { verdict: 'Cat being led is watched by someone else', see: 'Not in the input', act: 'Keeps offering units' },
+    zh: { verdict: '引导中的猫正被别人看着', see: '不在输入里', act: '继续引导' },
+    en: { verdict: 'Guided cat is watched by someone else', see: 'Not in the input', act: 'Guidance continues' },
   },
 ];
 
 export const READOUT_ROW_OF: ReadonlyMap<RuleRow, ReadoutRowDef> = new Map(READOUT_ROWS.map((r) => [r.row, r]));
 
 export const READOUT_PARTS: Record<ReadoutPart, { zh: string; en: string }> = {
-  4: { zh: '人猫关系', en: 'Person and cat' },
-  5: { zh: '与关系无关', en: 'Regardless of the relation' },
+  4: { zh: '人猫关系', en: 'Human–cat relationships' },
+  5: { zh: '与关系无关', en: 'Regardless of the relationship' },
   7: { zh: '读不到的关系', en: 'Not read' },
 };
 
@@ -114,13 +115,13 @@ export const READOUT_FLOW: Record<ReadoutLang, { see: string; act: string; gapSe
 
 /** 点一台单元时卡上写的理由（cohabit-reasons 的六个理由，记号与读数行一致） */
 export const READOUT_REASONS: Record<UnitReasonKind, { row: RuleRow; zh: string; en: string }> = {
-  table: { row: 'table', zh: '桌子', en: 'Table' },
-  step: { row: 'seatFar', zh: '引猫：路上的一步', en: 'Leading a cat: a step on the way' },
-  meet: { row: 'met', zh: '引猫：座位前方那台', en: 'Leading a cat: the unit in front of the seat' },
-  offer: { row: 'stand', zh: '站立注视：给一步', en: 'Standing and watching: one step' },
-  foot: { row: 'foot', zh: '猫在这台上', en: 'A cat is on it' },
-  go: { row: 'catMove', zh: '猫的目标台', en: 'The cat’s target unit' },
-  climb: { row: 'catMove', zh: '猫要跳上的台', en: 'The unit the cat jumps onto' },
+  table: { row: 'table', zh: '作桌面', en: 'Used as a tabletop' },
+  step: { row: 'seatFar', zh: '引导：猫的下一台', en: 'Guidance: the cat’s next unit' },
+  meet: { row: 'seatFar', zh: '引导：座位前方的一台', en: 'Guidance: the unit in front of the seat' },
+  offer: { row: 'stand', zh: '站立注视：离访客更近的一台', en: 'Standing and watching: the unit nearer to the visitor' },
+  foot: { row: 'foot', zh: '猫在这台单元上', en: 'A cat is on it' },
+  go: { row: 'catMove', zh: '换位：猫要去的一台', en: 'Change of place: the cat’s destination' },
+  climb: { row: 'catMove', zh: '换位：猫要跳上的一台', en: 'Change of place: the unit the cat jumps onto' },
 };
 
 /** 走势留多少秒（仿真时间） */
@@ -180,7 +181,7 @@ export function readoutWho(h: RuleHit, sim: CohabitSim, labels: ReadoutLabels, l
   switch (h.row) {
     case 'pass': {
       const n = h.bands?.length ?? 0;
-      return zh ? `${ps[0]} · 收开 ${n} 条带` : `${ps[0]} · ${n} band${n === 1 ? '' : 's'} retracted`;
+      return zh ? `${ps[0]} · 收起 ${n} 条布带` : `${ps[0]} · ${n} band${n === 1 ? '' : 's'} drawn up`;
     }
     case 'seatFar': {
       const g = sim.guides.find((q) => q.kind === 'sit' && q.person === h.people[0]);
@@ -191,11 +192,11 @@ export function readoutWho(h: RuleHit, sim: CohabitSim, labels: ReadoutLabels, l
     case 'met':
       return `${ps[0]} · ${cs[0]}`;
     case 'stand':
-      return zh ? `${ps[0]} 注视 ${cs[0]}` : `${ps[0]} watching ${cs[0]}`;
+      return zh ? `${ps[0]} 看着 ${cs[0]}` : `${ps[0]} watching ${cs[0]}`;
     case 'gapApproachOther':
-      return zh ? `${cs[0]} 由 ${ps[0]} 引导 · 向 ${ps[1]} 移动` : `${cs[0]} led by ${ps[0]} · moving towards ${ps[1]}`;
+      return zh ? `${cs[0]} 正引导到 ${ps[0]} · 靠近 ${ps[1]}` : `${cs[0]} guided to ${ps[0]} · approaching ${ps[1]}`;
     case 'gapWatchedOther':
-      return zh ? `${cs[0]} 由 ${ps[0]} 引导 · ${ps[1]} 注视` : `${cs[0]} led by ${ps[0]} · watched by ${ps[1]}`;
+      return zh ? `${cs[0]} 正引导到 ${ps[0]} · ${ps[1]} 看着` : `${cs[0]} guided to ${ps[0]} · watched by ${ps[1]}`;
     default: {
       const named = [ps.join(zh ? '、' : ', '), cs.join(zh ? '、' : ', ')].filter(Boolean).join(' · ');
       const n = h.units.length;
@@ -347,7 +348,7 @@ export interface FeedEntry {
 export const READOUT_FEED_N = 3;
 
 const FEED_ROW: Record<FeedKind, RuleRow> = {
-  table: 'table', step: 'seatFar', meet: 'met', offer: 'stand', go: 'catMove', climb: 'catMove',
+  table: 'table', step: 'seatFar', meet: 'seatFar', offer: 'stand', go: 'catMove', climb: 'catMove',
   overHead: 'overHead', press: 'press', r5: 'r5',
 };
 
@@ -422,48 +423,48 @@ export function feedText(e: FeedEntry, labels: ReadoutLabels, lang: ReadoutLang)
   const see: Record<FeedKind, string> = zh
     ? {
         table: `${P} 坐下`,
-        step: `${P} 坐着，${C} 未到座位前方那台`,
-        meet: `${P} 坐着，${C} 下一步到座位前方那台`,
-        offer: `${P} 站着注视 ${C} 满 3 s`,
-        go: `${C} 有了新的目标台`,
-        climb: `${C} 要从地面跳上一台`,
-        overHead: `要落的台会伸到 ${P} 头顶上方`,
-        press: `台角会碰到站着的 ${P}`,
-        r5: '落成墙会使有人无路到门',
+        step: `${P} 坐着，${C} 还没有到座位前方`,
+        meet: `${P} 坐着，${C} 离座位前方还差一台`,
+        offer: `${P} 站着看 ${C} 满 3 秒`,
+        go: `${C} 有了新的目标位置`,
+        climb: `${C} 要从地面跳上一台单元`,
+        overHead: `要落下的单元在 ${P} 头顶上方`,
+        press: `单元会碰到站着的 ${P}`,
+        r5: '单元落下以后会使有人走不到门口',
       }
     : {
         table: `${P} sits down`,
-        step: `${P} is seated, ${C} is not yet in front of the seat`,
-        meet: `${P} is seated, ${C} is one step from the seat`,
-        offer: `${P} stands watching ${C} for 3 s`,
-        go: `${C} has a new target unit`,
-        climb: `${C} is about to jump up from the floor`,
-        overHead: `The unit would reach over ${P}’s head`,
-        press: `Its corner would hit ${P}, standing`,
-        r5: 'A wall here would leave someone without a way out',
+        step: `${P} is seated and ${C} is not yet in front of the seat`,
+        meet: `${P} is seated and ${C} is one unit away from the seat`,
+        offer: `${P} has stood watching ${C} for 3 seconds`,
+        go: `${C} has a new destination`,
+        climb: `${C} is about to jump onto a unit from the floor`,
+        overHead: `The unit is directly above ${P}, who is seated`,
+        press: `The unit would touch ${P}, who is standing`,
+        r5: 'The unit would leave someone unable to walk to the door',
       };
   const act: Record<FeedKind, string> = zh
     ? {
-        table: `${N} 落到桌高`,
-        step: `${N} 落下，作 ${C} 的下一步`,
-        meet: `${N}（座位前方那台）落下`,
-        offer: `${N} 落下，给 ${C} 一步`,
-        go: `${N} 约 0.7 s 落满`,
-        climb: `${N} 约 0.7 s 落满`,
-        overHead: `${N} 不落`,
-        press: `${N} 暂不落，${C} 等待`,
-        r5: `${N} 停在墙线以下`,
+        table: `${N} 落下作桌面`,
+        step: `${N} 落下，是 ${C} 的下一台`,
+        meet: `${N} 落下，在座位前方`,
+        offer: `${N} 落下，离访客更近`,
+        go: `${N} 先落下，约 0.7 秒`,
+        climb: `${N} 先落下，约 0.7 秒`,
+        overHead: `${N} 不落下`,
+        press: `${N} 先等待，${C} 也等待`,
+        r5: `${N} 停在不挡路的高度`,
       }
     : {
-        table: `${N} comes down to table height`,
-        step: `${N} comes down as ${C}’s next step`,
-        meet: `${N}, in front of the seat, comes down`,
-        offer: `${N} comes down as one step for ${C}`,
-        go: `${N} is fully down in about 0.7 s`,
-        climb: `${N} is fully down in about 0.7 s`,
+        table: `${N} comes down as a tabletop`,
+        step: `${N} comes down as ${C}’s next unit`,
+        meet: `${N} comes down in front of the seat`,
+        offer: `${N} comes down, nearer to the visitor`,
+        go: `${N} comes down first, in about 0.7 seconds`,
+        climb: `${N} comes down first, in about 0.7 seconds`,
         overHead: `${N} does not come down`,
         press: `${N} waits, and so does ${C}`,
-        r5: `${N} is held below the wall line`,
+        r5: `${N} stops at a height that leaves the way clear`,
       };
   return {
     id: e.id,

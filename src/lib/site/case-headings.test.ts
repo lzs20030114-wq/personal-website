@@ -28,8 +28,8 @@ describe('extractChapterTitles', () => {
     });
   }
 
-  it('项目 01：八章（2026-10-29 第二轮按主旨在前重排：研究问题 · 实体与外形 · 一场实验的经过 · 四种性格 · 研究方法与进展 · 身体的构造 · 反思 · 技术参数），目录 00–08 九项', () => {
+  it('项目 01：六章（2026-12-07 正文重写：研究问题与实验设计 · 实体形态与动作表达 · 四种性格对触碰的回应差异 · 四种性格的停止方式 · 呼吸环和臂的结构与制作 · 研究进展与后续设想），目录 00–06 七项', () => {
     const w = getAllWork().find((e) => e.slug === 'reincarnation-machine')!;
-    expect(extractChapterTitles(w.body)).toHaveLength(8);
+    expect(extractChapterTitles(w.body)).toHaveLength(6);
   });
 });

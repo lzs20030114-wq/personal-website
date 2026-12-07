@@ -1,0 +1,30 @@
+/* 用于唤醒的床体动作（实验 3-1）：上面一行换切法、方向与播放，中间是床，下面四步走到哪一步。选择器带 .bkr，压过正文列表的排印 */
+.bkr { padding: 26px 28px 24px; font: 400 12.5px / 1.5 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-mute); }
+.bkr canvas { display: block; width: 100%; margin: 14px 0; aspect-ratio: 716 / 440; touch-action: pan-y; cursor: grab; }
+.bkr canvas:active { cursor: grabbing; }
+.bkr .bkr__ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; }
+.bkr .bkr__ctl > div { display: flex; align-items: center; }
+.bkr .bkr__ctl span { margin-right: 10px; color: var(--cs-dim); }
+.bkr .bkr__ctl button { padding: 6px 12px; border: 1px solid var(--ld-control); font: 500 12px / 1.4 var(--cs-mono); color: var(--cs-ink); white-space: nowrap; }
+.bkr .bkr__ctl button + button { margin-left: -1px; }
+.bkr .bkr__ctl button:hover { border-color: var(--ld-control-hi); }
+.bkr .bkr__ctl button:focus-visible { outline: 2px solid var(--cs-fa); outline-offset: 2px; }
+.bkr .bkr__ctl button[aria-pressed='true'] { background: var(--cs-ink); color: var(--cs-paper); }
+.bkr .bkr__ctl .bkr__play { margin-left: auto; min-width: 66px; text-align: center; }
+.bkr ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 14px; margin: 0; padding: 0; max-width: none; list-style: none; }
+.bkr ol li { position: relative; margin: 0; padding: 9px 0 0; border-top: 1px solid oklch(0.95 0.032 120 / 0.22); font: 400 12.5px / 1.5 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-dim); }
+.bkr ol li::marker { content: none; }
+.bkr ol li::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: var(--cs-fa); transform: scaleX(var(--u, 0)); transform-origin: left; }
+.bkr ol li b { font: 400 11px var(--cs-mono); }
+.bkr ol li[data-on] { color: var(--cs-ink); }
+
+@media (max-width: 1100px) and (min-width: 901px) { .bkr { padding: 22px 24px 20px; } .bkr .bkr__ctl { gap: 10px 20px; } }
+@media (max-width: 1000px) and (min-width: 901px) { .bkr .bkr__ctl { gap: 10px 12px; } .bkr .bkr__ctl span { margin-right: 7px; } .bkr .bkr__ctl button { padding: 6px 8px; } .bkr .bkr__ctl .bkr__play { min-width: 56px; } }
+@media (max-width: 560px) {
+  .bkr { padding: 16px 12px 18px; }
+  .bkr canvas { aspect-ratio: 1.42; }
+  .bkr .bkr__ctl { gap: 10px 18px; }
+  .bkr .bkr__ctl button { padding: 6px 10px; }
+  .bkr .bkr__ctl .bkr__play { margin-left: 0; }
+  .bkr ol { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+}

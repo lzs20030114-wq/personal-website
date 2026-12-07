@@ -27,7 +27,7 @@ describe('案例页的规则图', () => {
       expect(d, name).toBeDefined();
       expect(f.panels.length, name).toBe(d.panels.length);
       expect(RULE_DATA.icons[d.pose], name).toContain('<svg');
-      for (const bi of [f.state, f.title, f.judge, f.count, f.caption, ...f.panels.flatMap((p) => [p.stage, p.cap])]) {
+      for (const bi of [f.state, f.title, ...(f.judge ? [f.judge] : []), f.caption, ...f.panels.flatMap((p) => [p.stage, p.cap])]) {
         expect(bi.en.trim(), name).not.toBe('');
         expect(bi.zh.trim(), name).not.toBe('');
         expect(CJK.test(bi.en), `${name}: ${bi.en}`).toBe(false);
@@ -45,7 +45,8 @@ describe('案例页的规则图', () => {
         const m = await sharp(file).metadata();
         expect([m.width, m.height], file).toEqual([p.w, p.h]);
         expect(p.overlay.startsWith(`<svg class="ov" viewBox="0 0 ${p.w} ${p.h}">`), p.file).toBe(true);
-        expect(p.plan.startsWith('<svg class="rf-plan"'), p.file).toBe(true);
+        // 第一张只讲单元自己的动作，不配平面图
+        if (p.plan) expect(p.plan.startsWith('<svg class="rf-plan"'), p.file).toBe(true);
         for (const s of [p.overlay, p.plan]) {
           // 页面定颜色：出图时不能把图版的黑白写死
           expect(/#(?:181818|fff|929292|c9c9c9|e5e5e5|ececec|b4b4b4)\b/i.test(s), p.file).toBe(false);

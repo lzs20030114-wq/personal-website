@@ -1,0 +1,40 @@
+/* 一根中间轴带动五道环：桌面一张横版、手机一张竖版，按容器宽度切换；字号随容器补偿，屏幕上始终约 11 px */
+.bs__box { container-type: inline-size; }
+.cf.bs .bs__svg--m { display: none; }
+.cf.bs text.n { font-size: max(11px, calc(26.5px - 1.447cqw)); }
+.cf.bs text.t { font-size: max(12.5px, calc(30.1px - 1.644cqw)); }
+@container (max-width: 640px) {
+  .cf.bs .bs__svg--d { display: none; }
+  .cf.bs .bs__svg--m { display: block; }
+  .cf.bs .bs__svg--m text.n { font-size: calc(18px - 1.875cqw); }
+  .cf.bs .bs__svg--m text.t { font-size: calc(20px - 2.05cqw); }
+}
+
+/* 没选中的四道环：细线退到后面，板填一层平色，前面的挡住后面的 */
+.cf.bs .bs__thin { fill: oklch(0.185 0.03 218); stroke-width: 0.6; stroke-opacity: 0.42; }
+.cf.bs .bs__off { display: none; }
+/* 传动件（轴、齿轮、齿条）在两张图里同一种平色 */
+.cf.bs .bs__steel { fill: oklch(0.36 0.022 170); stroke-opacity: 1; }
+.cf.bs .bs__bore { fill: oklch(0.155 0.03 226); stroke-opacity: 1; }
+/* 选中的一道 */
+.cf.bs .bs__main { fill: oklch(0.29 0.052 165); }
+.cf.bs .bs__ghost { stroke-width: 1; stroke-opacity: 0.6; }
+.cf.bs .bs__ghost--s { stroke-width: 0.8; stroke-opacity: 0.5; }
+.cf.bs .bs__bar { fill: oklch(0.25 0.026 205); }
+.cf.bs .bs__bar--on { fill: oklch(0.36 0.065 160); }
+/* 销、脚、拱顶：零长度的线加圆头，直径就是线宽。脚和拱顶身后一条点线 = 走过的路，起点一个小圈 */
+.cf.bs .bs__pin { stroke: var(--cf-a); stroke-width: 5; }
+.cf.bs .bs__pin--in { stroke: oklch(0.155 0.03 226); stroke-width: 2.4; }
+.cf.bs .bs__foot { stroke: var(--cf-ah); stroke-width: 10.5; }
+.cf.bs .bs__apex { stroke: var(--cf-ah); stroke-width: 7.5; }
+.cf.bs .bs__trail { stroke: var(--cf-ah); stroke-width: 2; stroke-dasharray: 0.01 5; }
+.cf.bs .bs__from { stroke: var(--cf-ah); stroke-width: 6; }
+.cf.bs .bs__from--in { stroke: oklch(0.155 0.03 226); stroke-width: 3.6; }
+.cf.bs .bs__num { fill: var(--cs-ink); font-variant-numeric: tabular-nums; }
+.bs__pick { cursor: pointer; }
+.bs__pick rect { fill: transparent; }
+.cf.bs .bs__pick:hover text { fill: var(--cf-ah); }
+
+@media (max-width: 640px) {
+  .bs .cf__ctl label { order: 3; flex-basis: 100%; }
+}

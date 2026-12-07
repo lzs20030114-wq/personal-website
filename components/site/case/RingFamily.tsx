@@ -26,17 +26,17 @@ const H = 214;
 
 const T = {
   zh: {
-    title: '五环参数族',
-    sub: '同一比例 · 细线 = 全开（中轴 0°）· 实心 = 折叠（180°）',
+    title: '五道呼吸环的张开与折叠',
+    sub: '同一比例 · 细线 = 张开 · 实心 = 折叠',
     apex: '拱顶',
-    inner: '内侧脚行程',
-    aria: '五个呼吸环全开与折叠的形状对照',
+    inner: '拱脚移动',
+    aria: '五道呼吸环张开与折叠时的形状对照',
   },
   en: {
-    title: 'The five-ring family',
-    sub: 'same scale · outline = open (shaft 0°) · filled = folded (180°)',
+    title: 'The five rings, open and folded',
+    sub: 'one scale · outline = open · filled = folded',
     apex: 'apex',
-    inner: 'inner-foot travel',
+    inner: 'foot travel',
     aria: 'The five breathing rings, open and folded, at the same scale',
   },
 };
@@ -68,13 +68,13 @@ export function RingFamily({ id = 'N07', lang = 'en' }: { id?: string; lang?: La
               ))}
               <circle className="cs-rings__axis" cx={cx} cy={GROUND} r={2.6} />
               <text className="cs-rings__name" x={cx} y={176} textAnchor="middle">
-                {r.ring} · {r.base}
+                {r.ring}
               </text>
               <text className="cs-rings__num" x={cx} y={193} textAnchor="middle">
                 {t.apex} {Math.round(r.apex[0])} → {Math.round(r.apex[1])} mm
               </text>
               <text className="cs-rings__num" x={cx} y={208} textAnchor="middle">
-                {t.inner} {r.innerTravel.toFixed(1)}
+                {t.inner} {Math.round(r.innerTravel)} mm
               </text>
             </svg>
           );

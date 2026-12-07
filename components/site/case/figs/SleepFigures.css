@@ -1,0 +1,148 @@
+/* 项目三的图（SleepFigures / figs/SleepBed，2026-12-07）。
+   床和人的侧立面 .slb：人 1.5、床 1、细部 0.6，非缩放；颜色只给正在工作的那几样（项目色 --cs-fa）。 */
+/* 线 */
+.slb { stroke-linejoin: round; stroke-linecap: round; }
+.slb__p, .slb__s, .slb__f, .slb__b, .slb__m, .slb__on, .slb__ghost { vector-effect: non-scaling-stroke; }
+.slb__p { fill: oklch(0.205 0.03 224); stroke: var(--cs-ink); stroke-width: 1.5; }
+.slb__p.is-in { stroke-width: 1; stroke-opacity: 0.85; }
+.slb__p.is-far { stroke-width: 1; stroke-opacity: 0.6; }
+.slb__s { fill: none; stroke: var(--cs-ink); stroke-width: 1; stroke-opacity: 0.62; }
+.slb__s.is-solid { fill: oklch(0.165 0.03 222); }
+.slb__f { fill: none; stroke: var(--cs-ink); stroke-width: 0.8; stroke-opacity: 0.7; }
+.slb__b { fill: oklch(0.95 0.032 120 / 0.22); stroke: var(--cs-ink); stroke-width: 0.8; stroke-opacity: 0.7; }
+.slb__m { fill: oklch(0.25 0.026 220); stroke: var(--cs-ink); stroke-width: 0.8; stroke-opacity: 0.72; }
+.slb__p.is-soft { stroke-width: 1; stroke-opacity: 0.55; fill: oklch(0.175 0.03 222); }
+.slb__hot { fill: color-mix(in oklch, var(--cs-fa) 34%, oklch(0.165 0.03 222)); stroke: var(--cs-fa); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.slb__bar { fill: var(--cs-ink); stroke: none; }
+.slb__key { fill: oklch(0.3 0.026 220); stroke: var(--cs-ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.slb__gap { fill: var(--cs-fa); stroke: none; }
+.slb__dot { fill: var(--cs-fa); stroke: none; }
+.slb__glow { fill: var(--cs-fa); fill-opacity: 0.2; stroke: none; }
+.slb__glow.is-dim { fill-opacity: 0.1; }
+.slb__glow.is-on { fill-opacity: 0.42; }
+.slb__on { fill: none; stroke: var(--cs-fa); stroke-width: 1.5; }
+.slb__on.is-strong { stroke-width: 2.6; }
+.slb__on.is-lit { stroke-width: 2.4; }
+.slb__glow.is-beam { fill-opacity: 0.34; }
+.slb__room { fill: none; stroke: var(--cs-ink); stroke-width: 1.5; stroke-opacity: 0.6; vector-effect: non-scaling-stroke; }
+.slb__ghost { fill: none; stroke: var(--cs-fa); stroke-opacity: 0.9; stroke-width: 0.9; stroke-dasharray: 5 4; }
+
+/* 主图：图直接画在主图框的渐变底上，字约 14 px。主图框的高随窗口变，图缩小时字号跟着加大；再小就换成图下一行记号 */
+.cs-sl-fieldwrap { container: sl-hero / size; }
+.sl-hero text { font: 500 14px 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: var(--cs-ink); }
+.cs-sl-field__ends > span { display: inline-flex; align-items: center; gap: 5px; }
+.cs-sl-field__ends svg { width: 14px; height: 10px; flex: none; overflow: visible; }
+@container sl-hero (max-width: 960px) or (max-height: 422px) { .sl-hero text { font-size: 17px; } }
+@container sl-hero (max-width: 780px) or (max-height: 344px) { .sl-hero text { font-size: 20.5px; } }
+@container sl-hero (max-width: 620px) or (max-height: 273px) {
+  .cs-stage__figure .sl-hero text, .cs-stage__figure .sl-hero .slb__f { display: none; }
+  .cs-stage__figure .cs-sl-field__ends { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; padding: 8px 0 0; }
+}
+@container sl-hero (min-width: 621px) { .cs-stage__figure .cs-sl-field__ends { gap: 2px 30px; font-size: 11px; } }
+
+/* 从设定到离床：五格一排，窄屏两格一排。一排里的地面线连成一条，时刻写在线下 */
+.cs-body ol.sl-night { list-style: none; margin: 0; max-width: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 30px 0; padding: 26px 30px 28px; }
+.cs-body .sl-night > li { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; }
+.cs-body .sl-night > li::marker { content: none; }
+.sl-night .slb__p { stroke-width: 1.25; }
+.sl-night .slb__p.is-in, .sl-night .slb__p.is-far { stroke-width: 0.8; }
+.sl-night i { margin-top: 9px; font: 500 11px/1.5 var(--cs-mono); color: var(--cs-fah); }
+.sl-night b { margin-top: 2px; padding-right: 12px; font: 600 13px/1.4 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-ink); }
+.sl-night span { margin-top: 3px; padding-right: 18px; font: 400 12px/1.5 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-mute); text-wrap: pretty; }
+@media (max-width: 760px) {
+  .cs-body ol.sl-night { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 0; padding: 18px 14px 20px; }
+}
+
+/* 唤醒顺序：横轴是钟点。蓝 = 床在做的，奶白 = 人做的；基线与参考线退到背景 */
+.sl-wide { --cf-min: 760px; }
+@media (max-width: 760px) { .sl-wide { --cf-min: 1030px; } }
+.sl-wake .base { stroke: var(--cs-ink); stroke-opacity: 0.14; stroke-width: 1; }
+.sl-wake .axis { fill: none; stroke: var(--cs-ink); stroke-opacity: 0.5; stroke-width: 1; }
+.sl-wake .set { stroke: var(--cs-ink); stroke-opacity: 0.28; stroke-width: 1; stroke-dasharray: 1 4; stroke-linecap: round; }
+.sl-wake .man { stroke: var(--cs-ink); stroke-opacity: 0.8; stroke-width: 1; }
+.sl-wake .on { fill: var(--cf-a); }
+.sl-wake .line { fill: none; stroke: var(--cf-a); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.sl-wake .line.is-strong { stroke-width: 2.4; }
+.sl-wake .maybe { fill: none; stroke: var(--cf-a); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.sl-wake .range { fill: none; stroke: var(--cf-a); stroke-width: 2; stroke-dasharray: 0.1 6; stroke-linecap: round; }
+.sl-wake .tm { font: 400 11px var(--cs-mono); fill: var(--cs-mute); }
+
+/* 图里的第二级字：构件名后面或下面的一句说明 */
+.cs-sl svg .s { font-size: 11.5px; font-weight: 400; fill: var(--cs-mute); }
+
+/* 早上与睡前的床头灯：两张剖面并排，窄屏上下排 */
+.sl-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; padding: 30px 30px 26px; }
+.sl-pair > div { display: flex; flex-direction: column; min-width: 0; }
+.sl-pair svg { overflow: visible; }
+.sl-pair b { margin-top: 14px; font: 600 13px/1.4 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-ink); }
+.sl-pair span { margin-top: 3px; font: 400 12px/1.5 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-mute); text-wrap: pretty; }
+@media (max-width: 760px) { .sl-pair { grid-template-columns: minmax(0, 1fr); padding: 18px 14px 20px; } .sl-pair text { display: none; } }
+
+/* 背板后移：三列，窄屏一列 */
+.sl-back { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; padding: 30px 30px 26px; }
+.sl-back > div { display: flex; flex-direction: column; min-width: 0; }
+.sl-back svg { overflow: visible; }
+.sl-back b { margin-bottom: 4px; font: 600 13px/1.4 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-ink); }
+.slb__f.is-dash { stroke-dasharray: 3 3; }
+@media (max-width: 760px) { .sl-back { grid-template-columns: minmax(0, 1fr); padding: 18px 14px 20px; } }
+
+/* 不同身高的关节位置 */
+.sl-body .band { fill: oklch(0.95 0.032 120 / 0.07); }
+.sl-body .joint { fill: var(--cs-ink); }
+.sl-body .joint.is-hip { fill: var(--cf-a); }
+.sl-body .tie { fill: none; stroke: var(--cs-ink); stroke-width: 0.8; stroke-opacity: 0.6; }
+.sl-body .hip { stroke: var(--cf-a); stroke-width: 1.5; }
+.sl-body .lie { stroke: var(--cs-ink); stroke-width: 1; stroke-opacity: 0.3; }
+
+/* App 两屏（线框）：左边是设定与床的动作，右边是记录。竖线上一个点是一条 */
+.sl-app { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 28px 64px; padding: 36px 30px; }
+.sl-phone { flex: 0 1 340px; display: flex; flex-direction: column; box-sizing: border-box; padding: 26px 24px 24px; border: 1px solid oklch(0.95 0.032 120 / 0.5); border-radius: 28px; font: 400 13px/1.5 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-ink); }
+.sl-phone > b { display: block; font-size: 17px; font-weight: 600; }
+.sl-phone i, .sl-phone em { font-style: normal; }
+.cs-body .sl-phone dl { margin: 14px 0 0; }
+.cs-body .sl-phone dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; border-top: 1px solid oklch(0.95 0.032 120 / 0.14); }
+.cs-body .sl-phone dt { margin: 0; font-size: 13px; font-weight: 400; color: var(--cs-mute); }
+.cs-body .sl-phone dd { margin: 0; font-size: 13px; color: var(--cs-ink); }
+.cs-body .sl-phone .is-big dd { font: 400 34px/1.5 'Archivo Variable', Archivo, sans-serif; letter-spacing: -0.02em; }
+.cs-body .sl-phone dd.sl-seg { display: flex; align-items: center; gap: 0; color: var(--cs-mute); }
+.sl-seg i { min-width: 32px; margin-left: -1px; padding: 3px 0; border: 1px solid oklch(0.95 0.032 120 / 0.36); text-align: center; font: 400 12px/1.4 var(--cs-mono); color: var(--cs-mute); }
+.sl-seg i.is-on { background: var(--cs-fa); border-color: var(--cs-fa); color: oklch(0.19 0.032 228); font-weight: 500; }
+.sl-seg i:nth-last-of-type(1) { margin-right: 9px; }
+.sl-phone__sub { display: block; margin: 22px 0 10px; font: 400 11px var(--cs-mono); color: var(--cs-dim); }
+.sl-phone > b + .sl-phone__sub { margin-top: 4px; }
+.sl-phone__sub em { color: var(--cs-fah); }
+/* 两屏等高：条目少的那屏把竖线拉长 */
+.cs-body ol.sl-line { --t: 44px; flex: 1; display: flex; flex-direction: column; position: relative; list-style: none; margin: 0; padding: 0; max-width: none; }
+.cs-body ol.sl-line.is-plan { --t: 74px; }
+.cs-body .sl-line > li { position: relative; display: grid; grid-template-columns: var(--t) minmax(0, 1fr); gap: 0 26px; margin: 0; padding: 0 0 13px; font-size: 13px; line-height: 1.5; }
+.cs-body .sl-line > li:not(:last-child) { flex: 1 0 auto; }
+.cs-body .sl-line > li:last-child { padding-bottom: 0; }
+.cs-body .sl-line > li::marker { content: none; }
+.sl-line > li::before { content: ''; position: absolute; left: calc(var(--t) + 9px); top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--cs-ink); z-index: 1; }
+.sl-line > li:not(:last-child)::after { content: ''; position: absolute; left: calc(var(--t) + 12px); top: 10px; bottom: -10px; width: 1px; background: oklch(0.95 0.032 120 / 0.28); }
+.sl-line i { font: 400 11px/1.77 var(--cs-mono); color: var(--cs-mute); text-align: right; white-space: nowrap; }
+.sl-line em { display: block; white-space: pre-line; color: var(--cs-ink); }
+.sl-line em + em { margin-top: 4px; }
+.sl-line small { display: block; font-size: 12px; color: var(--cs-fah); }
+@media (max-width: 760px) { .sl-app { padding: 18px 14px; gap: 18px; } .sl-phone { padding: 22px 18px 20px; } }
+
+/* 评分差 */
+.sl-gap .axis { fill: none; stroke: var(--cs-ink); stroke-opacity: 0.4; stroke-width: 1; }
+.sl-gap .mean { stroke: var(--cs-ink); stroke-opacity: 0.6; stroke-width: 1; stroke-dasharray: 3 3; }
+.sl-gap .dot { fill: oklch(0.95 0.032 120 / 0.16); stroke: var(--cs-ink); stroke-opacity: 0.62; stroke-width: 1; }
+.sl-gap .dot.is-on { fill: var(--cf-a); stroke: var(--cf-a); stroke-opacity: 1; }
+.sl-gap .v { font: 400 11px var(--cs-mono); fill: var(--cf-ah); }
+.sl-gap__list { display: none; padding: 12px 14px 18px; }
+.sl-gap__list > span { display: grid; grid-template-columns: 44px minmax(0, 1fr); font: 400 12.5px/1.5 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-ink); }
+.sl-gap__list i { font: 400 11px/1.7 var(--cs-mono); color: var(--cf-ah); }
+@media (max-width: 760px) {
+  .sl-gap__list { display: grid; gap: 8px; }
+  .cs-sl .sl-gap text.t, .cs-sl .sl-gap .lead { display: none; }
+  .cs-sl .sl-gap text.n { font-size: 22px; }
+  .cs-sl .sl-gap text.ax { transform: translateY(8px); }
+  .sl-gap .dot { r: 6px; stroke-width: 2; }
+}
+@media (max-width: 480px) {
+  .cs-sl .sl-gap text.n { font-size: 34px; }
+  .cs-sl .sl-gap text.ax { transform: translateY(20px); }
+}

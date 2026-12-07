@@ -1,0 +1,19 @@
+/* 引导的作用：一行一个读数，空心 = 不加引导，实心 = 加入引导；条长按每行自己的比例 */
+.ge__legend { display: flex; flex-wrap: wrap; gap: 6px 22px; font: 400 12px var(--cs-mono); color: var(--cs-mute); }
+.ge__legend span { display: inline-flex; align-items: center; gap: 8px; }
+.ge__key { width: 16px; height: 9px; box-sizing: border-box; background: var(--cf-a); border: 1.5px solid var(--cf-a); }
+.ge__key--o { background: none; }
+.ge__sheet { margin: 0; padding: 6px 28px; }
+.ge__row { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 10px 32px; align-items: center; padding: 20px 0; border-top: 1px solid oklch(0.95 0.032 120 / 0.1); }
+.ge__row:first-child { border-top: 0; }
+.ge__row dt { font: 500 15px / 1.45 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-ink); text-wrap: balance; }
+.ge__row dt small { display: block; margin-top: 3px; font-size: 12.5px; font-weight: 400; color: var(--cs-dim); }
+.ge__row dd { margin: 0; display: flex; flex-direction: column; gap: 7px; }
+/* 数跟在条的末端；条最长占到留出读数的宽度 */
+.ge__line { display: flex; align-items: center; gap: 12px; }
+.ge__bar { flex: none; width: calc((100% - 110px) * var(--v)); height: 14px; box-sizing: border-box; background: var(--cf-a); border: 1.5px solid var(--cf-a); }
+.ge__bar--o { background: none; }
+.ge__line b { white-space: nowrap; font: 500 13px var(--cs-mono); color: var(--cs-mute); font-variant-numeric: tabular-nums; }
+.ge__line b[data-on] { color: var(--cs-ink); }
+.ge__line em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 720px) { .ge__sheet { padding: 2px 16px; } .ge__row { grid-template-columns: minmax(0, 1fr); padding: 16px 0; } }

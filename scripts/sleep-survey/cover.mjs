@@ -18,12 +18,17 @@ await page.addStyleTag({
     .cs-stage__top, .cs-stage__bot, .cs-corner, .cs-stage::before { display: none !important; }
     /* 卡片的图版比 3:2 窄，两侧会被裁掉一截：图收到中间，字在卡片大小下读不出，不带 */
     .cs-stage__figure { padding: 70px 140px !important; }
-    .cs-sl-field text, .cs-sl-bed__lead { display: none !important; }
+    .cs-sl-field text, .cs-sl-field__ends, .cs-sl-bed path.slb__f { display: none !important; }
+    /* 卡片上图只有一半大，线加粗一档 */
+    .slb__s, .slb__m { stroke-width: 1.5px !important; }
+    .slb__p { stroke-width: 2.4px !important; }
+    .slb__on { stroke-width: 2.2px !important; }
+    .slb__ghost { stroke-width: 1.6px !important; }
     [data-rv] { opacity: 1 !important; transform: none !important; }`,
 });
 // 图里的字和引线不带，上下留给标注的地方也就空了：把视框收到画了床的那一块
 await page.evaluate(() => {
-  document.querySelectorAll('.cs-stage .cs-sl-bed').forEach((svg) => svg.setAttribute('viewBox', '30 80 950 370'));
+  document.querySelectorAll('.cs-stage .cs-sl-bed').forEach((svg) => svg.setAttribute('viewBox', '110 50 860 405'));
 });
 await page.waitForTimeout(400);
 const png = await page.locator('.cs-stage').screenshot();

@@ -163,6 +163,7 @@ export function InteractiveSlot({
   verb,
   lab,
   paper,
+  side,
   children,
   lang = 'en',
 }: {
@@ -173,12 +174,40 @@ export function InteractiveSlot({
   verb?: string;
   lab?: string;
   paper?: boolean;
+  /** 画面在左、说明在右（2026-12-07）：700 × 520 的台架照满幅放会高过一屏。台架自己角上的字收掉，由右边这一栏写 */
+  side?: boolean;
   children?: ReactNode;
   lang?: SlotLang;
 }) {
   const ui = BLOCK_UI[lang];
   // 页面转场（MAPPING §48）：点「去实验室操作」时，台架画面这一块飞到实验室里它那一格。
   // data-pt-scope 圈出链接与画框同属一件；data-pt-frame 只在真有活件时挂（占位框没有可飞的东西）
+  if (side)
+    return (
+      <figure className="cs-lab cs-lab--side" data-pt-scope>
+        <div className="cs-lab__stage" data-pt-frame={children && lab ? lab : undefined}>
+          {children ?? <div className="cs-figure__ph" style={{ position: 'static', minHeight: 260 }}>{id} · live bench</div>}
+        </div>
+        <figcaption className="cs-lab__aside">
+          <span className="cs-lab__asidetop">
+            <span className="cs-id">{id}</span>
+            <span className="cs-live">
+              <i />
+              {ui.live}
+            </span>
+          </span>
+          <span className="cs-lab__say">{caption}</span>
+          <span className="cs-lab__foot">
+            <span>{verb ?? ''}</span>
+            {lab ? (
+              <Link href={`/lab#lab${lab}`} prefetch={false} data-pt="frame">
+                {ui.toLab}
+              </Link>
+            ) : null}
+          </span>
+        </figcaption>
+      </figure>
+    );
   return (
     <figure className="cs-lab" data-pt-scope>
       <div className="cs-lab__frame">

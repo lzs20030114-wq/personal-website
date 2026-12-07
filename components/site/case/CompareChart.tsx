@@ -1,256 +1,173 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import data from '../../../src/lib/space/cohabit-compare.data.json';
-import type { Lang } from '../../../src/lib/site/case-reincarnation';
+import { Fig, type Lang } from './figs/kit';
+import './figs/CompareChart.css';
 
 /**
- * 项目二「对照结果」那张图（FIG.05）：Lab 2-14 最终配置下三档空间的读数。
+ * 项目二「干预对人猫共处的影响」第一组比较（2026-12-07 重画）：可升降单元、没有单元的房间，各与固定层架相比。
  *
  * 数据 = `src/lib/space/cohabit-compare.data.json`，由 `scripts/cohabit/case-compare.mjs` 真跑出来
- * （三个场景 × 两种引导 × 三档空间 × 32 个种子，每场 300 s），图与数表读的是同一份文件。
+ * （三种人数 × 三种空间，每场 300 s，各 32 场），图与数表读同一份文件；只用正文讲到的那种引导（meet）。
  *
- * 画法按 dataviz 的规矩：每个场景一组小多图，一个读数一格，格内三条横条（会动的单元 / 单元钉死 / 空房间），
- * 条 = 均值、须 = ±1 标准差、点 = 单个种子；一格一把尺子（不同场景的人数不同，秒数不能跨场景比，
- * 要比的是同一场景里三档空间的差）。只有会动的单元用站内绿，两个基准是灰——这张图的话是
- * 「会动的单元比基准多多少」，基准是陪衬；三行都写字（左栏短标 + 右栏数值），身份不靠颜色。
- * 星号落在基准那一行的末尾：会动的单元对这个基准的双侧置换检验。悬停 / 聚焦任一行出读数；数表在图下折叠。
+ * 画法：人数不同时秒数不能直接比，所以每种人数都以固定层架为 0，画差多少百分比，一把尺子。
+ * 点 = 32 场平均的差，横线 = 差的 95% 区间，区间跨过 0 就是没有明显差别。
+ * 只有可升降单元用项目色的实心点，没有单元的房间是灰色空心点；数直接写在点上。悬停或聚焦一行出秒数，数表在图下折叠。
+ * 共触与绕行不画（作者 2026-11-28 定，共触不当指标）。
  */
 
 type SpaceKey = 'live' | 'fixed' | 'empty';
-type GuideKey = 'meet' | 'sidew';
-type MetricKey = 'warmthS' | 'touchS' | 'settled' | 'detour';
-type Stat = {
-  mean: Record<SpaceKey, number>;
-  sd: Record<SpaceKey, number>;
-  v: Record<SpaceKey, number[]>;
-  vsFixed: { p: number; d: number };
-  vsEmpty: { p: number; d: number };
-};
+type MetricKey = 'warmthS' | 'settled';
+type Stat = { mean: Record<SpaceKey, number>; sd: Record<SpaceKey, number> };
 
+const METRICS: MetricKey[] = ['warmthS', 'settled'];
 const SPACES: SpaceKey[] = ['live', 'fixed', 'empty'];
-const METRICS: MetricKey[] = ['warmthS', 'touchS', 'settled', 'detour'];
-const GUIDES: GuideKey[] = ['meet', 'sidew'];
 
 const UI = {
   zh: {
-    kicker: '对照 · 人猫同台（实验 2-14）',
-    title: '三档空间，三种客流',
-    pick: '引导方式',
-    guide: { meet: '座位前方那台', sidew: '座位旁边那台 · 整条路一次落' } as Record<GuideKey, string>,
-    space: { live: '会动的单元', fixed: '单元钉死', empty: '空房间' } as Record<SpaceKey, string>,
-    short: { live: '会动', fixed: '钉死', empty: '空房' } as Record<SpaceKey, string>,
-    metric: {
-      warmthS: ['共温', '秒 · 人在猫 0.5–1.5 m 内停着'],
-      touchS: ['共触', '秒 · 距离小于 0.5 m'],
-      settled: ['猫安稳停留', '秒'],
-      detour: ['访客绕行', '米'],
-    } as Record<MetricKey, [string, string]>,
-    scene: (p: number, c: number) => `${p} 位访客 · ${c} 只猫`,
-    vs: '会动的单元对它',
-    n: (n: number) => `${n} 个种子`,
-    table: '数表',
-    note: (s: number, n: number) =>
-      `每场 ${s} 秒，${n} 个种子取均值。8×8，走 · 站 · 坐，只收挡路的带。条 = 均值，须 = ±1 标准差，点 = 单个种子。基准行末的星号 = 会动的单元对它的双侧置换检验（*** p<.001 · ** <.01 · * <.05）。数字只在这套规则下成立。`,
-    th: { metric: '读数', scene: '场景' },
+    title: '与固定层架相比的差别',
+    meta: '每场五分钟，各 32 场平均',
+    space: { live: '可升降单元', fixed: '固定层架', empty: '没有单元的房间' } as Record<SpaceKey, string>,
+    metric: { warmthS: '共处时间', settled: '猫坐卧停留的时间' } as Record<MetricKey, string>,
+    scene: (p: number, c: number) => `${['三', '', '', '六', '', '', '', '', '', '十二'][p - 3]}名访客，${['一', '两', '三'][c - 1]}只猫`,
+    interval: '横线为 95% 区间',
+    cap: '单元为布置在房间中部的圆台，不作桌面。',
+    sec: '秒',
+    table: '数表（每场的秒数，平均 ± 标准差）',
+    th: ['人与猫', '读数'],
   },
   en: {
-    kicker: 'Comparison · people and cats together (Lab 2-14)',
-    title: 'Three spaces, three crowd levels',
-    pick: 'Guidance',
-    guide: { meet: 'Unit in front of the seat', sidew: 'Unit beside the seat · whole path at once' } as Record<GuideKey, string>,
-    space: { live: 'Live units', fixed: 'Fixed units', empty: 'Empty room' } as Record<SpaceKey, string>,
-    short: { live: 'live', fixed: 'fixed', empty: 'empty' } as Record<SpaceKey, string>,
-    metric: {
-      warmthS: ['Co-warmth', 's · a person stays within 0.5–1.5 m of a cat'],
-      touchS: ['Co-touch', 's · closer than 0.5 m'],
-      settled: ['Cat settled', 's'],
-      detour: ['Visitor detour', 'm'],
-    } as Record<MetricKey, [string, string]>,
-    scene: (p: number, c: number) => `${p} visitors · ${c} ${c === 1 ? 'cat' : 'cats'}`,
-    vs: 'live units against it',
-    n: (n: number) => `${n} seeds`,
-    table: 'Table',
-    note: (s: number, n: number) =>
-      `${s} s per run, mean of ${n} seeds. 8×8, walk · stand · sit, only the strips in the way retract. Bar = mean, whisker = ±1 SD, dot = one seed. The stars at the end of a baseline row are the two-sided permutation test of live units against that baseline (*** p<.001 · ** <.01 · * <.05). The numbers hold only under this rule set.`,
-    th: { metric: 'Reading', scene: 'Scene' },
+    title: 'Difference from fixed shelves',
+    meta: 'five-minute runs, mean of 32 per condition',
+    space: { live: 'movable units', fixed: 'fixed shelves', empty: 'room without units' } as Record<SpaceKey, string>,
+    metric: { warmthS: 'Time together', settled: 'Time cats spend sitting or lying' } as Record<MetricKey, string>,
+    scene: (p: number, c: number) => `${p} visitors, ${c} ${c === 1 ? 'cat' : 'cats'}`,
+    interval: 'line: 95% interval',
+    cap: 'The units here are round platforms in the middle of the room and are not used as tabletops.',
+    sec: 's',
+    table: 'Table (seconds per run, mean ± SD)',
+    th: ['People and cats', 'Reading'],
   },
 } as const;
 
-const stars = (p: number) => (p < 0.001 ? '***' : p < 0.01 ? '**' : p < 0.05 ? '*' : '');
-const fmtP = (p: number) => (p < 0.001 ? 'p < .001' : `p = ${p.toFixed(3).replace(/^0/, '')}`);
+/* 几何（viewBox 单位 = px，一格 520 宽） */
+const W = 520;
+const X0 = 24;
+const X1 = W - 24;
+const LO = -35;
+const HI = 50;
+const ROW = 58;
+const TOP = 34;
+const x = (v: number) => X0 + ((v - LO) / (HI - LO)) * (X1 - X0);
+const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(Math.round(v))}%`;
 
-/* 几何（viewBox 单位 = px） */
-const W = 320;
-const ROW = 24;
-const PAD_T = 6;
-const X0 = 44; // 左栏短标到条的起点
-const X1 = W - 52; // 条的最远端（右栏留给数值）
-const BAR = 10;
-
-function Cell({ lang, stat, metric, scene, seeds, color }: { lang: Lang; stat: Stat; metric: MetricKey; scene: string; seeds: number; color: Record<SpaceKey, string> }) {
-  const ui = UI[lang];
-  const [tip, setTip] = useState<{ x: number; y: number; body: ReactNode } | null>(null);
-  const [name, unit] = ui.metric[metric];
-  const top = Math.max(...SPACES.flatMap((s) => [stat.mean[s] + stat.sd[s], ...stat.v[s]]), 1);
-  const x = (v: number) => X0 + (Math.max(0, v) / (top * 1.04)) * (X1 - X0);
-  const h = PAD_T * 2 + ROW * 3;
-  const tipFor = (s: SpaceKey): ReactNode => {
-    const test = s === 'fixed' ? stat.vsFixed : s === 'empty' ? stat.vsEmpty : null;
-    return (
-      <>
-        <strong>
-          {stat.mean[s].toFixed(0)} ± {stat.sd[s].toFixed(0)}
-        </strong>
-        {` ${name}（${ui.space[s]} · ${scene} · ${ui.n(seeds)}）`.replace(/（/g, lang === 'en' ? ' (' : '（').replace(/）/g, lang === 'en' ? ')' : '）')}
-        {test ? `\n${ui.vs}: ${fmtP(test.p)}, d = ${test.d.toFixed(2)}` : ''}
-      </>
-    );
-  };
-  return (
-    <div className="cs-cmp__cell">
-      <div className="cs-cmp__t">
-        {name}
-        <span>{unit}</span>
-      </div>
-      <svg viewBox={`0 0 ${W} ${h}`} role="img" aria-label={`${name} · ${scene}`}>
-        <line x1={X0} y1={PAD_T} x2={X0} y2={h - PAD_T} stroke="oklch(0.95 0.032 120 / 0.14)" />
-        {SPACES.map((s, i) => {
-          const cy = PAD_T + ROW * i + ROW / 2;
-          const m = stat.mean[s];
-          const xe = x(m);
-          const live = s === 'live';
-          const test = s === 'fixed' ? stat.vsFixed : s === 'empty' ? stat.vsEmpty : null;
-          const bar = `M${X0} ${cy - BAR / 2}H${Math.max(xe - 4, X0)}a4 4 0 0 1 4 4v2a4 4 0 0 1-4 4H${X0}Z`;
-          return (
-            <g key={s}>
-              <text x={X0 - 6} y={cy + 4} textAnchor="end" fontSize="10.5" fontWeight={live ? 600 : 400} fill="var(--cs-dim)" style={{ fontFamily: 'var(--cs-mono)' }}>
-                {ui.short[s]}
-              </text>
-              <path d={bar} fill={color[s]} />
-              <line x1={x(m - stat.sd[s])} y1={cy} x2={x(m + stat.sd[s])} y2={cy} stroke="var(--cs-ink)" strokeWidth="1" strokeOpacity={0.8} />
-              {stat.v[s].map((v, j) => (
-                <circle key={j} cx={x(v)} cy={cy + ((j % 5) - 2) * 2.2} r="1.6" fill={color[s]} stroke="var(--cs-paper)" strokeWidth="1" opacity={0.9} />
-              ))}
-              <text x={X1 + 6} y={cy + 4} fontSize="11" fill={live ? 'var(--cs-ink)' : 'var(--cs-dim)'} fontWeight={live ? 600 : 400} style={{ fontFamily: 'var(--cs-mono)', fontVariantNumeric: 'tabular-nums' }}>
-                {m.toFixed(0)}
-                {test ? (
-                  <tspan fill="var(--cs-gh)" dx="4">
-                    {stars(test.p)}
-                  </tspan>
-                ) : null}
-              </text>
-              <rect
-                x={0}
-                y={cy - ROW / 2}
-                width={W}
-                height={ROW}
-                fill="transparent"
-                tabIndex={0}
-                aria-label={`${ui.space[s]} ${m.toFixed(0)} ± ${stat.sd[s].toFixed(0)}`}
-                onPointerMove={(e) => {
-                  const r = (e.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
-                  setTip({ x: e.clientX - r.left, y: e.clientY - r.top, body: tipFor(s) });
-                }}
-                onPointerLeave={() => setTip(null)}
-                onFocus={() => setTip({ x: X0, y: (cy / h) * 100, body: tipFor(s) })}
-                onBlur={() => setTip(null)}
-              />
-            </g>
-          );
-        })}
-      </svg>
-      {tip ? (
-        <div className="cs-cmp__tip" style={{ left: Math.min(tip.x + 12, 200), top: tip.y + 28 }}>
-          {tip.body}
-        </div>
-      ) : null}
-    </div>
-  );
+/** 差的百分比与 95% 区间（两组独立样本，各 n 场） */
+function diff(st: Stat, s: 'live' | 'empty', n: number) {
+  const base = st.mean.fixed;
+  const d = ((st.mean[s] - base) / base) * 100;
+  const half = ((1.96 * Math.sqrt((st.sd[s] ** 2 + st.sd.fixed ** 2) / n)) / base) * 100;
+  return { d, lo: Math.max(LO, d - half), hi: Math.min(HI, d + half) };
 }
 
-export function CompareChart({ id = 'FIG.05', lang = 'en' }: { id?: string; lang?: Lang }) {
+export function CompareChart({ id = 'FIG.12', lang = 'en' }: { id?: string; lang?: Lang }) {
   const ui = UI[lang];
-  const [guide, setGuide] = useState<GuideKey>('meet');
-  const color: Record<SpaceKey, string> = { live: 'var(--cs-g)', fixed: 'oklch(0.66 0.016 150)', empty: 'oklch(0.5 0.016 150)' };
-  const scenes = data.scenes as Array<{ people: number; cats: number; guides: Array<{ key: string; metrics: Record<MetricKey, Stat> }> }>;
+  const [tip, setTip] = useState<string | null>(null);
+  const scenes = (data.scenes as Array<{ people: number; cats: number; guides: Array<{ key: string; metrics: Record<MetricKey, Stat> }> }>).map((sc) => ({
+    name: ui.scene(sc.people, sc.cats),
+    m: (sc.guides.find((g) => g.key === 'meet') ?? sc.guides[0]).metrics,
+  }));
+  const H = TOP + ROW * scenes.length + 30;
   return (
-    <figure className="cs-cmp">
-      <div className="cs-pz__head">
-        <span className="cs-pz__kick">
-          <span>
-            {id} · {ui.kicker}
-          </span>
-          <span>{ui.title}</span>
+    <Fig id={id} title={ui.title} meta={ui.meta} tone="v" className="cc" cap={ui.cap}>
+      <div className="cc__legend">
+        <span>
+          <i className="cc__dot" />
+          {ui.space.live}
         </span>
-        <span className="cs-seg" role="group" aria-label={ui.pick}>
-          {GUIDES.map((g) => (
-            <button key={g} type="button" aria-pressed={g === guide} onClick={() => setGuide(g)}>
-              {ui.guide[g]}
-            </button>
-          ))}
+        <span>
+          <i className="cc__dot cc__dot--o" />
+          {ui.space.empty}
+        </span>
+        <span className="cc__int">{ui.interval}</span>
+        <span className="cc__tip" aria-live="polite">
+          {tip}
         </span>
       </div>
-      <div className="cs-cmp__legend" aria-hidden>
-        {SPACES.map((s) => (
-          <span key={s}>
-            <i style={{ background: color[s] }} />
-            {ui.space[s]}
-          </span>
+      <div className="cc__grid">
+        {METRICS.map((mk) => (
+          <div className="cf__sheet cc__cell" key={mk}>
+            <span className="cc__t">{ui.metric[mk]}</span>
+            <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label={ui.metric[mk]}>
+              {[-20, 20, 40].map((v) => (
+                <g key={v}>
+                  <line className="cc__tick" x1={x(v)} x2={x(v)} y1={TOP} y2={H - 26} />
+                  <text className="n" x={x(v)} y={H - 8} textAnchor="middle">
+                    {signed(v)}
+                  </text>
+                </g>
+              ))}
+              <line className="cc__zero" x1={x(0)} x2={x(0)} y1={TOP - 12} y2={H - 26} />
+              <text className="n cc__base" x={x(0)} y={TOP - 18} textAnchor="middle">
+                {ui.space.fixed}
+              </text>
+              {scenes.map((sc, i) => {
+                const y = TOP + ROW * i;
+                const st = sc.m[mk];
+                const a = diff(st, 'live', data.seeds);
+                const b = diff(st, 'empty', data.seeds);
+                const read = `${sc.name} · ${SPACES.map((s) => `${ui.space[s]} ${Math.round(st.mean[s])} ${ui.sec}`).join(' · ')}`;
+                return (
+                  <g key={i} tabIndex={0} aria-label={read} onPointerEnter={() => setTip(read)} onPointerLeave={() => setTip(null)} onFocus={() => setTip(read)} onBlur={() => setTip(null)}>
+                    <rect className="cc__hit" x={0} y={y} width={W} height={ROW} />
+                    <text className="t cc__scene" x={X0 - 8} y={y + 17}>
+                      {sc.name}
+                    </text>
+                    <path className="cc__bar" d={`M${x(a.lo)} ${y + 32}H${x(a.hi)}`} />
+                    <circle className="cc__live" cx={x(a.d)} cy={y + 32} r={5.5} />
+                    {/* 少于固定层架的写在左边，不压在零线上 */}
+                    <text className="n cc__val" x={a.d < 0 ? x(a.lo) - 9 : x(a.hi) + 9} y={y + 36} textAnchor={a.d < 0 ? 'end' : 'start'}>
+                      {signed(a.d)}
+                    </text>
+                    <path className="cc__bar cc__bar--o" d={`M${x(b.lo)} ${y + 47}H${x(b.hi)}`} />
+                    <circle className="cc__empty" cx={x(b.d)} cy={y + 47} r={4} />
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
         ))}
       </div>
-      {scenes.map((sc) => {
-        const g = sc.guides.find((x) => x.key === guide) ?? sc.guides[0];
-        const scene = ui.scene(sc.people, sc.cats);
-        return (
-          <div className="cs-cmp__scene" key={`${sc.people}-${sc.cats}`}>
-            <div className="cs-cmp__scene-head">
-              <span>{scene}</span>
-            </div>
-            {METRICS.map((mk) => (
-              <Cell key={mk} lang={lang} stat={g.metrics[mk]} metric={mk} scene={scene} seeds={data.seeds} color={color} />
-            ))}
-          </div>
-        );
-      })}
       <details className="cs-cmp__table">
         <summary>{ui.table}</summary>
         <table>
           <thead>
             <tr>
-              <th>{ui.th.scene}</th>
-              <th>{ui.th.metric}</th>
+              {ui.th.map((h) => (
+                <th key={h}>{h}</th>
+              ))}
               {SPACES.map((s) => (
                 <th key={s}>{ui.space[s]}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {scenes.flatMap((sc) => {
-              const g = sc.guides.find((x) => x.key === guide) ?? sc.guides[0];
-              return METRICS.map((mk) => {
-                const st = g.metrics[mk];
-                return (
-                  <tr key={`${sc.people}-${mk}`}>
-                    <td>{ui.scene(sc.people, sc.cats)}</td>
-                    <td>{ui.metric[mk][0]}</td>
-                    {SPACES.map((s) => {
-                      const test = s === 'fixed' ? st.vsFixed : s === 'empty' ? st.vsEmpty : null;
-                      return (
-                        <td key={s}>
-                          {st.mean[s].toFixed(0)} ± {st.sd[s].toFixed(0)}
-                          {test ? ` ${stars(test.p) || 'n.s.'}` : ''}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              });
-            })}
+            {scenes.flatMap((sc) =>
+              METRICS.map((mk) => (
+                <tr key={`${sc.name}-${mk}`}>
+                  <td>{sc.name}</td>
+                  <td>{ui.metric[mk]}</td>
+                  {SPACES.map((s) => (
+                    <td key={s}>
+                      {sc.m[mk].mean[s].toFixed(0)} ± {sc.m[mk].sd[s].toFixed(0)}
+                    </td>
+                  ))}
+                </tr>
+              )),
+            )}
           </tbody>
         </table>
       </details>
-      <figcaption className="cs-note cs-pz__note">{ui.note(data.seconds, data.seeds)}</figcaption>
-    </figure>
+    </Fig>
   );
 }

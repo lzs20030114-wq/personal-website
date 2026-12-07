@@ -1,9 +1,13 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, CSSProperties } from 'react';
 import type { SlotLang } from '../slots';
 import { ClosureCards, Interference, PartGrid, ResearchQuestion, StatusList, SystemLogic } from './CaseBlocks';
-import { AgeingCurve, LayersToggle, LifeCycle, PersonaBench, Predictions, SpecList, StatCompare, LinkageFigure, ArchBench, TentacleBench } from './machine-dynamic';
-import { FrameStrip } from './FrameStrip';
+import { AgeingCurve, BreathStroke, HandMeeting, LayersToggle, LifeCycle, PersonaBench, Predictions, StartleStrobe, StatCompare, FourBarBench, ArchBench, ArmLive } from './machine-dynamic';
 import { RingFamily } from './RingFamily';
+import { SpecList } from './SpecList';
+import { ArmTendon } from './figs/ArmTendon';
+import { ChassisSupport } from './figs/ChassisSupport';
+import { MachineExploded } from './figs/MachineExploded';
+import { MachineViews } from './figs/MachineViews';
 
 export { CaseHero } from './machine-dynamic';
 
@@ -22,11 +26,16 @@ export const components = (lang: SlotLang) => ({
   StatusList: () => <StatusList lang={lang} />,
   Predictions: () => <Predictions lang={lang} />,
   SpecList: () => <SpecList lang={lang} />,
-  // 2026-10-29 重构：分镜（台架截图与交接图册的模型渲染）与 N07 五环参数族线稿，两者都是服务端组件
-  FrameStrip: (p: ComponentProps<typeof FrameStrip>) => <FrameStrip {...p} lang={lang} />,
   RingFamily: (p: ComponentProps<typeof RingFamily>) => <RingFamily {...p} lang={lang} />,
+  // 2026-12-07：原先的台架截图分镜全部换成页面里画的图（MAPPING §94）。线从整机模型现算，画法在 figs/kit
+  MachineViews: (p: ComponentProps<typeof MachineViews>) => <MachineViews {...p} lang={lang} />,
+  HandMeeting: (p: ComponentProps<typeof HandMeeting>) => <HandMeeting {...p} lang={lang} />,
+  StartleStrobe: (p: ComponentProps<typeof StartleStrobe>) => <StartleStrobe {...p} lang={lang} />,
+  MachineExploded: (p: ComponentProps<typeof MachineExploded>) => <MachineExploded {...p} lang={lang} />,
+  BreathStroke: (p: ComponentProps<typeof BreathStroke>) => <BreathStroke {...p} lang={lang} />,
+  ArmTendon: (p: ComponentProps<typeof ArmTendon>) => <ArmTendon {...p} lang={lang} />,
+  ChassisSupport: (p: ComponentProps<typeof ChassisSupport>) => <ChassisSupport {...p} lang={lang} />,
 
-  LinkageFigure,
 
   /* ── 项目 01 正文里的求解器活件（2026-09-13 重构指令 §5；2026-10-29 五环 1-4 改成分镜 N22 与线稿 N07，留 1-2、1-3）──
      都是 7 月曲柄方案的求解器，实物 8 月改了驱动——**不重做台架**，按「当时的
@@ -36,6 +45,17 @@ export const components = (lang: SlotLang) => ({
      正文再放一台就是同一台机器两个 WebGL 上下文，而且两者会抢同一个模块级 handoff
      槽（键名 'machine'，宽限期内两个实例都会去恢复主图的位形）。§6.5 末改为一句话
      指回页顶主图。 */
-  ArchFigure: () => <ArchBench controls={false} onLight lang={lang} />,
-  TentacleFigure: () => <TentacleBench controls={false} onLight lang={lang} />,
+  // 平面连杆：2026-12-07 起用实验室那台（同一个求解器与状态机），与旁边几台同一副深底画法
+  LinkageFigure: () => (
+    <div className="cs-cut" style={{ '--cut': '23%', '--ar': '700 / 335' } as CSSProperties}>
+      <FourBarBench controls={false} onLight />
+    </div>
+  ),
+  ArchFigure: () => (
+    <div className="cs-cut" style={{ '--cut': '23%', '--ar': '700 / 345' } as CSSProperties}>
+      <ArchBench controls={false} onLight lang={lang} />
+    </div>
+  ),
+  // 臂：三根鱼线轮流收紧，也可以自己拖（2026-12-07；此前是一条不动的直臂，看不出怎么弯）
+  TentacleFigure: () => <ArmLive lang={lang} />,
 });

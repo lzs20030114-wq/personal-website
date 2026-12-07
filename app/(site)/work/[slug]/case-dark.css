@@ -14,6 +14,9 @@
   --cs-v: var(--ld-v);
   --cs-am: var(--ld-amber);
   --cs-bl: var(--ld-slate);
+  /* 图号与主图、活件框顶线的颜色 = 项目色（颜色只表示项目，MAPPING §61）；外壳的链接与章节号仍是绿 */
+  --cs-fa: var(--cs-g);
+  --cs-fah: var(--cs-gh);
   --cs-body: oklch(0.88 0.03 150);
   --cs-mono: 'JetBrains Mono', 'PingFang SC', 'Microsoft YaHei', ui-monospace, SFMono-Regular, Menlo, monospace;
   --cs-eo: var(--ld-eo);
@@ -23,6 +26,8 @@
   color: var(--cs-ink);
   -webkit-font-smoothing: antialiased;
 }
+.cs[data-accent='v'] { --cs-fa: var(--cs-v); --cs-fah: oklch(0.82 0.075 295); }
+.cs[data-accent='b'] { --cs-fa: var(--cs-bl); --cs-fah: oklch(0.84 0.05 235); }
 .cs ::selection { background: oklch(0.71 0.098 145); color: oklch(0.15 0.03 235); }
 /* 站内全局 .pg-dark a / a:hover 把链接染成 accent / accent-2；稿是 绿 → 奶白（specificity 加一档压过） */
 .cs.pg-dark a { color: var(--cs-g); text-decoration: none; }
@@ -75,7 +80,7 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
   background: linear-gradient(135deg, oklch(0.3 0.06 170), oklch(0.22 0.05 250) 60%, oklch(0.26 0.07 290));
   box-shadow: inset 0 0 0 1px oklch(0.95 0.032 120 / 0.1);
 }
-.cs-stage::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--cs-g); z-index: 3; }
+.cs-stage::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--cs-fa); z-index: 3; }
 .cs-stage__vignette { position: absolute; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(ellipse at 50% 40%, transparent 30%, oklch(0.17 0.03 235 / 0.55) 100%); }
 /* 活件：画面按自身 700/520 比例在框里居中、等比缩放（框是宽扁的，台架是 4:3 —— 两侧留渐变底） */
 .cs-stage__bench { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 0; }
@@ -83,8 +88,9 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 .cs-stage__bench .lab-fig { height: 100%; }
 .cs-stage__bench .lab-fig canvas { height: 100%; }
 .cs-stage__bench > .lab-wrap.on-light .lab-fig { background: transparent; border: 0; }
-/* 台架自带的操作提示（「视角由下方按钮设定」）在这里不成立——主图框没有控制条；由框自己的动词行取代 */
-.cs-stage__bench .lab-hud.bl { display: none; }
+/* 台架角上的字（编号、读数、操作提示）在这里收掉：主图框没有控制条，编号和说明由框自己写；
+   2026-12-07 起连读数一起收，那些记账用的词（共视、共温等）正文不再使用 */
+.cs-stage__bench .lab-hud { display: none; }
 .cs-corner { position: absolute; width: 12px; height: 12px; z-index: 3; pointer-events: none; border: 0 solid oklch(0.9 0.058 124 / 0.5); }
 .cs-corner--tl { left: 14px; top: 14px; border-left-width: 1px; border-top-width: 1px; }
 .cs-corner--tr { right: 14px; top: 14px; border-right-width: 1px; border-top-width: 1px; }
@@ -92,7 +98,7 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 .cs-corner--br { right: 14px; bottom: 14px; border-right-width: 1px; border-bottom-width: 1px; }
 .cs-stage__top, .cs-stage__bot { position: absolute; left: 34px; right: 34px; z-index: 3; pointer-events: none; display: flex; justify-content: space-between; gap: 16px; }
 .cs-stage__top { top: 18px; font: 500 11px var(--cs-mono); }
-.cs-stage__top .cs-id { color: var(--cs-gh); }
+.cs-stage__top .cs-id { color: var(--cs-fah); }
 .cs-live { display: flex; align-items: center; gap: 7px; color: oklch(0.9 0.058 124); }
 .cs-live i { width: 6px; height: 6px; border-radius: 50%; background: var(--cs-gh); display: block; animation: pulse 1.2s ease-in-out infinite alternate; }
 .cs-stage__bot { bottom: 20px; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
@@ -101,7 +107,7 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 .cs.pg-dark a.cs-open { color: var(--cs-paper); }
 .cs.pg-dark a.cs-open:hover { background: var(--cs-g); color: var(--cs-paper); }
 .cs-figcap { display: flex; flex-wrap: wrap; gap: 6px 16px; font: 400 12px var(--cs-mono); color: var(--cs-dim); text-transform: none; letter-spacing: 0; }
-.cs-figcap > :first-child { color: var(--cs-g); }
+.cs-figcap > :first-child { color: var(--cs-fa); }
 /* 筹备页 / 无活件项目的占位主图 */
 .cs-stage__ph { position: absolute; inset: 0; z-index: 0; display: flex; align-items: center; justify-content: center; padding: 0 34px; text-align: center; font: 400 11.5px/1.6 var(--cs-mono); color: oklch(0.74 0.02 150); background: repeating-linear-gradient(45deg, oklch(0.95 0.032 120 / 0.045) 0 1px, transparent 1px 10px); }
 
@@ -193,7 +199,7 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 .cs-body .cs-accent p { max-width: 26em; font: 500 clamp(24px, 2.6vw, 38px) / 1.35 'Archivo Variable', Archivo, 'PingFang SC', sans-serif; letter-spacing: -0.02em; color: var(--cs-gh); text-wrap: balance; }
 /* 研究问题 */
 .cs-rq { display: flex; flex-direction: column; gap: 14px; padding: 6px 0 4px; }
-.cs-rq__k { font: 500 11px var(--cs-mono); color: var(--cs-v); letter-spacing: 0; text-transform: none; }
+.cs-rq__k { font: 500 11px var(--cs-mono); color: var(--cs-fa); letter-spacing: 0; text-transform: none; }
 .cs-body .cs-rq p { max-width: 24em; font: 500 clamp(26px, 2.9vw, 42px) / 1.3 'Archivo Variable', Archivo, 'PingFang SC', sans-serif; letter-spacing: -0.025em; color: var(--cs-ink); text-wrap: balance; }
 /* 待补 */
 .cs-todo { max-width: 44em; display: flex; gap: 12px; align-items: baseline; padding: 10px 14px; border: 1px dashed oklch(0.83 0.12 85 / 0.45); font: 400 13.5px / 1.6 'Archivo Variable', Archivo, 'PingFang SC', sans-serif; color: oklch(0.82 0.03 130); }
@@ -254,11 +260,11 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 .cs-figure__c--tl { left: 12px; top: 12px; border-left-width: 1px; border-top-width: 1px; }
 .cs-figure__c--br { right: 12px; bottom: 12px; border-right-width: 1px; border-bottom-width: 1px; }
 .cs-figure__tag { position: absolute; left: 30px; right: 30px; top: 14px; display: flex; justify-content: space-between; gap: 12px; font: 500 11px var(--cs-mono); letter-spacing: 0; text-transform: none; }
-.cs-figure__tag .cs-id { color: var(--cs-gh); }
+.cs-figure__tag .cs-id { color: var(--cs-fah); }
 .cs-stat { display: flex; align-items: center; gap: 7px; color: oklch(0.9 0.058 124); }
 .cs-stat i { width: 6px; height: 6px; border-radius: 50%; display: block; }
 .cs-figure figcaption { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: baseline; margin: 0; letter-spacing: 0; text-transform: none; font-weight: 400; }
-.cs-cap__id { font: 500 11px var(--cs-mono); color: var(--cs-g); }
+.cs-cap__id { font: 500 11px var(--cs-mono); color: var(--cs-fa); }
 .cs-cap__t { display: flex; flex-direction: column; gap: 3px; }
 .cs-cap__cap { font: 500 14px / 1.45 'Archivo Variable', Archivo, 'PingFang SC', sans-serif; color: var(--cs-ink); }
 .cs-cap__sub { font: 400 13px / 1.5 'Archivo Variable', Archivo, 'PingFang SC', sans-serif; color: var(--cs-dim); }
@@ -266,7 +272,7 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 /* 活件框（InteractiveSlot）：稿 lab 块——渐变底 + 内环 + 顶线 + 四角标，上下各一条标签行，台架在中间 */
 .cs-lab { margin: 8px 0; display: flex; flex-direction: column; gap: 12px; }
 .cs-lab__frame { position: relative; overflow: hidden; background: linear-gradient(135deg, oklch(0.165 0.03 210), oklch(0.145 0.03 250)); box-shadow: inset 0 0 0 1px oklch(0.95 0.032 120 / 0.1); padding: 44px 32px 48px; }
-.cs-lab__frame::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--cs-g); z-index: 3; }
+.cs-lab__frame::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--cs-fa); z-index: 3; }
 .cs-lab__c { position: absolute; width: 12px; height: 12px; z-index: 3; pointer-events: none; border: 0 solid oklch(0.9 0.058 124 / 0.5); }
 .cs-lab__c--tl { left: 12px; top: 12px; border-left-width: 1px; border-top-width: 1px; }
 .cs-lab__c--tr { right: 12px; top: 12px; border-right-width: 1px; border-top-width: 1px; }
@@ -274,17 +280,39 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 .cs-lab__c--br { right: 12px; bottom: 12px; border-right-width: 1px; border-bottom-width: 1px; }
 .cs-lab__top, .cs-lab__bot { position: absolute; left: 32px; right: 32px; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .cs-lab__top { top: 16px; font: 500 11px var(--cs-mono); }
-.cs-lab__top .cs-id { color: var(--cs-gh); }
+.cs-lab__top .cs-id { color: var(--cs-fah); }
 .cs-lab__bot { bottom: 12px; font: 400 11px var(--cs-mono); color: oklch(0.78 0.015 150); }
-.cs-lab__bot a { padding: 6px 11px; border: 1px solid var(--ld-control); background: oklch(0.15 0.03 235 / 0.6); font: 500 11px var(--cs-mono); }
+.cs-lab__bot a { padding: 6px 11px; border: 1px solid var(--ld-control); background: oklch(0.15 0.03 235 / 0.6); font: 500 11px var(--cs-mono); white-space: nowrap; }
 .cs.pg-dark .cs-lab__bot a { color: var(--cs-ink); }
 .cs.pg-dark .cs-lab__bot a:hover { background: oklch(0.95 0.032 120 / 0.12); }
 .cs-lab__stage { position: relative; z-index: 1; }
 /* 2D 连杆（SVG、浅色配色封盘）：台架自己的纸面放在框里 */
 .cs-lab__stage--paper { background: oklch(0.955 0.009 118); border: 1px solid oklch(0.95 0.032 120 / 0.1); }
 .cs-lab__cap { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: baseline; margin: 0; }
-.cs-lab__cap .cs-cap__id { font: 500 11px var(--cs-mono); color: var(--cs-g); }
+.cs-lab__cap .cs-cap__id { font: 500 11px var(--cs-mono); color: var(--cs-fa); }
 .cs-lab__cap span:last-child { font: 400 13.5px / 1.5 'Archivo Variable', Archivo, 'PingFang SC', sans-serif; color: oklch(0.8 0.035 162); }
+
+/* 画面在左、说明在右的活件（2026-12-07）。台架的底与框收掉，直接画在这个框的底上；角上的字由右边一栏写 */
+.cs-lab--side { position: relative; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 0; background: linear-gradient(135deg, oklch(0.165 0.03 210), oklch(0.145 0.03 250)); box-shadow: inset 0 0 0 1px oklch(0.95 0.032 120 / 0.1); }
+.cs-lab--side::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--cs-fa); z-index: 3; }
+.cs-lab--side .lab-wrap.on-light .lab-fig { background: transparent; border: 0; }
+.cs-lab--side .lab-hud { display: none; }
+.cs-lab__aside { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 26px 28px 24px; border-left: 1px solid oklch(0.95 0.032 120 / 0.1); letter-spacing: 0; text-transform: none; }
+.cs-lab__asidetop { display: flex; justify-content: space-between; gap: 12px; font: 500 11px var(--cs-mono); }
+.cs-lab__asidetop .cs-id { color: var(--cs-fah); }
+.cs-lab__say { font: 400 15px / 1.6 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-body); text-wrap: pretty; }
+.cs-lab__foot { margin-top: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; font: 400 12px / 1.5 var(--cs-mono); color: var(--cs-dim); }
+.cs-lab__foot a { padding: 7px 12px; border: 1px solid var(--ld-control); font: 500 12px var(--cs-mono); }
+.cs.pg-dark .cs-lab__foot a { color: var(--cs-ink); }
+.cs.pg-dark .cs-lab__foot a:hover { background: oklch(0.95 0.032 120 / 0.1); }
+/* 台架画面上下有空的，裁掉一截：--cut = 上边裁去的比例（占画面宽），--ar = 裁完的宽高比 */
+.cs-cut { position: relative; overflow: hidden; aspect-ratio: var(--ar); }
+.cs-cut > * { margin-top: calc(var(--cut) * -1); }
+@media (max-width: 900px) {
+  .cs-lab--side { grid-template-columns: minmax(0, 1fr); }
+  .cs-lab__aside { gap: 12px; padding: 16px 18px 18px; border-left: 0; border-top: 1px solid oklch(0.95 0.032 120 / 0.1); }
+  .cs-lab__foot { margin-top: 4px; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+}
 
 /* 分镜条（FrameStrip，2026-10-28）：同一台台架在几个时刻的截图排成一行，每格编号 + 读数 + 一句说明。
    格子按 --cols 等分正文列；窄屏折成三列、两列。点格子在页内看图器里看大图（.iv，见下）。 */
@@ -311,7 +339,7 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 /* ═══ 构件 ═══════════════════════════════════════════════════════════════════ */
 .cs-panel { margin: 8px 0; display: flex; flex-direction: column; gap: 16px; padding: 22px 22px 20px; background: oklch(0.165 0.03 222 / 0.7); box-shadow: inset 0 0 0 1px oklch(0.95 0.032 120 / 0.1); }
 .cs-panel__row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; font: 500 11px var(--cs-mono); letter-spacing: 0; text-transform: none; }
-.cs-panel__row .cs-id { color: var(--cs-gh); }
+.cs-panel__row .cs-id { color: var(--cs-fah); }
 .cs-panel__row .cs-dim { color: var(--cs-dim); }
 .cs-note { margin: 0; font: 400 13px / 1.55 'Archivo Variable', Archivo, 'PingFang SC', sans-serif; color: var(--cs-dim); }
 
@@ -352,6 +380,7 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 .cs-touch:active { transform: scale(0.97); }
 .cs-touch i { width: 8px; height: 8px; border-radius: 50%; display: block; }
 .cs-pz__note { padding: 12px 0 0; }
+.cs-pz__more { margin-top: 12px; }
 .cs-table-wrap { margin-top: 22px; overflow-x: auto; overflow-y: hidden; }
 .cs-table { min-width: 680px; display: flex; flex-direction: column; }
 .cs-table__row { display: grid; grid-template-columns: 132px repeat(4, minmax(0, 1fr)); border-bottom: 1px solid oklch(0.95 0.032 120 / 0.08); }
@@ -419,8 +448,8 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 .cs-sys__out span i { font: 500 11px var(--cs-mono); font-style: normal; }
 .cs-sys__out span:nth-child(1) { background: oklch(0.74 0.1 150 / 0.12); }
 .cs-sys__out span:nth-child(1) i { color: var(--cs-g); }
-.cs-sys__out span:nth-child(2) { background: oklch(0.72 0.095 291 / 0.14); }
-.cs-sys__out span:nth-child(2) i { color: var(--cs-v); }
+.cs-sys__out span:nth-child(2) { background: oklch(0.95 0.032 120 / 0.07); }
+.cs-sys__out span:nth-child(2) i { color: var(--cs-mute); }
 
 /* 自干扰 */
 .cs-interf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 20px 28px; }
@@ -671,7 +700,7 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 .cs-rule__sheet { background: var(--rf-paper); color: var(--rf-ink); padding: 18px 24px 14px; font-family: 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; letter-spacing: 0; text-transform: none; }
 .cs-rule .mono { font-family: var(--cs-mono); font-style: normal; }
 .cs-rule__head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; padding-bottom: 11px; border-bottom: 1.5px solid var(--rf-ink); }
-.cs-rule__state { display: inline-flex; align-items: center; gap: 8px; font: 600 12.5px / 1.3 var(--cs-mono); letter-spacing: 0.08em; }
+.cs-rule__state { display: inline-flex; align-items: baseline; gap: 8px; font: 600 12.5px / 1.3 var(--cs-mono); letter-spacing: 0.08em; }
 .cs-rule__icon { display: inline-flex; align-self: center; }
 .cs-rule__icon svg { display: block; }
 .cs-rule__title { font-size: 16px; line-height: 1.35; font-weight: 600; }
@@ -721,114 +750,10 @@ body:has(.cs) .ld-header__in, .cs .ld-footer__in { max-width: 1240px; }
 @media (max-width: 760px) {
   /* 窄屏：图里的字缩到读不出，藏起来，换成图下一行只写时间轴两端 */
   .cs-stage__figure { padding: 22px 14px 66px; }
-  .cs-stage__figure .cs-sl-field text { display: none; }
+  .cs-stage__figure .cs-sl-field text, .cs-stage__figure .cs-sl-field .slb__f { display: none; }
   .cs-sl-field__ends { display: flex; }
 }
 
 .cs-sl { margin: 8px 0; display: flex; flex-direction: column; gap: 14px; }
 .cs-sl .cs-panel__row .cs-id { color: var(--cs-bl); }
-.cs-sl-note { font: 400 11px var(--cs-mono); }
-.cs-sl-scroll { overflow-x: auto; }
-.cs-sl-scroll > svg { display: block; width: 100%; min-width: 620px; height: auto; }
-/* 九件的位置图只是一张带编号的侧面，宽度封顶，不占满一屏 */
-.cs-sl-scroll > svg.cs-sl-parts { max-width: 640px; }
-
-/* 早上三十分钟的先后 */
-.cs-sl-wake__guide { stroke: oklch(0.95 0.032 120 / 0.22); stroke-width: 1; stroke-dasharray: 2 4; }
-.cs-sl-wake__base { stroke: oklch(0.95 0.032 120 / 0.16); stroke-width: 1; }
-.cs-sl-wake__axis { stroke: oklch(0.95 0.032 120 / 0.45); stroke-width: 1; }
-.cs-sl-wake__light { fill: var(--cs-bl); }
-.cs-sl-wake__pt { fill: var(--cs-ink); }
-.cs-sl-wake__on { fill: var(--cs-ink); }
-.cs-sl-wake__if { fill: none; stroke: var(--cs-ink); stroke-width: 1.2; }
-.cs-sl-wake__event { font: 500 11.5px var(--cs-mono); fill: var(--cs-ink); }
-.cs-sl-wake__row { font: 500 12px var(--cs-mono); fill: var(--cs-ink); }
-.cs-sl-wake__num { font: 400 10.5px var(--cs-mono); fill: var(--cs-mute); }
-.cs-sl-wake__phase { font: 400 11px var(--cs-mono); fill: var(--cs-mute); }
-
-/* 床的侧面（BedArt）：细线是床，粗线是人，项目色是正在工作的那几样 */
-.cs-sl-bed__line { fill: none; stroke: oklch(0.95 0.032 120 / 0.42); stroke-width: 1px; vector-effect: non-scaling-stroke; }
-.cs-sl-bed__mat { fill: none; stroke: oklch(0.95 0.032 120 / 0.2); stroke-linejoin: round; }
-.cs-sl-bed__mat.is-on { stroke: color-mix(in oklch, var(--cs-bl) 55%, transparent); }
-.cs-sl-bed__body circle { fill: var(--cs-ink); }
-.cs-sl-bed__body line, .cs-sl-bed__body polyline { fill: none; stroke: var(--cs-ink); stroke-linecap: round; stroke-linejoin: round; }
-.cs-sl-bed__part { fill: none; stroke: oklch(0.95 0.032 120 / 0.6); stroke-width: 1px; vector-effect: non-scaling-stroke; }
-.cs-sl-bed__on { fill: var(--cs-bl); }
-.cs-sl-bed__glow { fill: var(--cs-bl); opacity: 0.3; }
-.cs-sl-bed__glow.is-dim { opacity: 0.14; }
-.cs-sl-bed__wave { fill: none; stroke: var(--cs-bl); stroke-width: 1.4px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
-.cs-sl-bed__wave.is-strong { stroke-width: 2.6px; }
-.cs-sl-bed__lead { stroke: oklch(0.95 0.032 120 / 0.35); stroke-width: 1; }
-.cs-sl-bed__tag { font: 500 12px var(--cs-mono); fill: var(--cs-ink); }
-
-/* 一晚到早上 */
-.cs-sl-night__row { font: 500 10px var(--cs-mono); fill: var(--cs-mute); }
-.cs-sl-night__title { font: 500 12px var(--cs-mono); fill: var(--cs-ink); }
-.cs-sl-night__no { fill: var(--cs-bl); }
-.cs-sl-night__note { font: 400 10.5px var(--cs-mono); fill: var(--cs-mute); }
-
-/* 九件硬件 */
-.cs-sl-parts__dot { fill: var(--cs-bg, #04141c); stroke: var(--cs-bl); stroke-width: 1.2; }
-.cs-sl-parts__n { font: 500 12px var(--cs-mono); fill: var(--cs-ink); }
-.cs-body ol.cs-sl-partlist { list-style: none; counter-reset: part; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 28px; max-width: none; }
-.cs-body .cs-sl-partlist li { counter-increment: part; display: grid; grid-template-columns: 1.6em 1fr; gap: 0 6px; margin: 0; padding: 9px 0; border-top: 1px solid oklch(0.95 0.032 120 / 0.1); font-size: 13.5px; line-height: 1.5; }
-.cs-body .cs-sl-partlist li::before { content: counter(part); grid-row: 1 / 3; font: 500 11px / 1.9 var(--cs-mono); color: var(--cs-bl); }
-.cs-body .cs-sl-partlist li::marker { content: none; }
-.cs-sl-partlist b { font-weight: 600; color: var(--cs-ink); }
-.cs-sl-partlist span { color: var(--cs-mute); }
-
-/* 床头灯两用：两个侧面并排，窄屏上下排 */
-.cs-sl-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 28px; }
-.cs-sl-pair svg { display: block; width: 100%; height: auto; }
-.cs-sl-pair.is-three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.cs-body .cs-sl-pair p { margin: 6px 0 0; max-width: none; font: 400 12px / 1.5 var(--cs-mono); color: var(--cs-mute); }
-
-/* App 两屏线框 */
-.cs-sl-app { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px 36px; }
-.cs-sl-phone { flex: 0 1 290px; display: flex; flex-direction: column; gap: 0; padding: 18px 16px 16px; border: 1px solid oklch(0.95 0.032 120 / 0.4); border-radius: 22px; font: 400 12.5px / 1.45 'Archivo Variable', Archivo, 'PingFang SC', sans-serif; color: var(--cs-body); }
-.cs-sl-phone i, .cs-sl-phone em, .cs-sl-phone u { font-style: normal; text-decoration: none; }
-.cs-sl-phone__head { margin-bottom: 10px; font-size: 19px; font-weight: 600; color: var(--cs-ink); }
-.cs-sl-phone__field { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid oklch(0.95 0.032 120 / 0.12); }
-.cs-sl-phone__field > i { color: var(--cs-mute); }
-.cs-sl-phone__field > em { color: var(--cs-ink); font-variant-numeric: tabular-nums; text-align: right; }
-.cs-sl-phone__seg { display: inline-flex; border: 1px solid oklch(0.95 0.032 120 / 0.4); }
-.cs-sl-phone__seg u { padding: 2px 9px; font: 400 11px var(--cs-mono); color: var(--cs-mute); }
-.cs-sl-phone__seg u + u { border-left: 1px solid oklch(0.95 0.032 120 / 0.25); }
-.cs-sl-phone__seg u.is-on { background: var(--cs-bl); color: #04141c; }
-.cs-sl-phone__sub { margin: 14px 0 4px; font: 500 10px var(--cs-mono); letter-spacing: 0.04em; color: var(--cs-dim); }
-.cs-sl-phone__line { display: grid; grid-template-columns: 5.4em 1fr; gap: 0 10px; padding: 6px 0; border-top: 1px solid oklch(0.95 0.032 120 / 0.08); }
-.cs-sl-phone__line > i { font: 400 11px / 1.7 var(--cs-mono); color: var(--cs-bl); }
-.cs-sl-phone__line > em { color: var(--cs-ink); }
-.cs-sl-phone__line small { display: block; font-size: 11.5px; color: var(--cs-mute); }
-.cs-sl-phone__foot { margin-top: 12px; font: 400 10.5px var(--cs-mono); color: var(--cs-dim); }
-.cs-sl-phone__sum { margin-top: 8px; border-top-color: oklch(0.95 0.032 120 / 0.4); }
-
-/* 三个参照人体 */
-.cs-sl-body__name { font: 400 10px var(--cs-mono); fill: var(--cs-ink); }
-.cs-sl-body__num { font: 400 9.5px var(--cs-mono); fill: var(--cs-dim); }
-.cs-sl-body__lead { stroke: oklch(0.95 0.032 120 / 0.2); stroke-width: 1; }
-.cs-sl-body__fan { fill: none; stroke: oklch(0.95 0.032 120 / 0.28); stroke-width: 1; }
-.cs-sl-body__len { stroke: oklch(0.95 0.032 120 / 0.5); stroke-width: 1; }
-.cs-sl-body__dot { fill: var(--cs-ink); }
-.cs-sl-body__dot.is-hip { fill: var(--cs-bl); }
-.cs-sl-body__hip { stroke: var(--cs-bl); stroke-width: 1; }
-.cs-sl-body__bed { fill: none; stroke: oklch(0.95 0.032 120 / 0.5); stroke-width: 1; }
-.cs-sl-body__spread { font: 400 10px var(--cs-mono); fill: var(--cs-dim); }
-.cs-sl-body__spread.is-noted { font-weight: 600; fill: var(--cs-ink); }
-
-.cs-sl-gap { display: block; width: 100%; height: auto; overflow: visible; }
-.cs-sl-gap__axis, .cs-sl-gap__tick { stroke: oklch(0.95 0.032 120 / 0.35); stroke-width: 1; }
-.cs-sl-gap__base { stroke: oklch(0.95 0.032 120 / 0.35); stroke-width: 1; stroke-dasharray: 3 3; }
-.cs-sl-gap__num { font: 400 9px var(--cs-mono); fill: var(--cs-dim); }
-.cs-sl-gap__dot { fill: none; stroke: oklch(0.95 0.032 120 / 0.5); stroke-width: 1; }
-.cs-sl-gap__dot.is-noted { fill: var(--cs-ink); stroke: var(--cs-ink); }
-.cs-sl-gap__dot.is-marked { fill: var(--cs-bl); stroke: var(--cs-bl); }
-.cs-sl-gap__letter { font: 500 9px var(--cs-mono); fill: var(--cs-ink); }
-.cs-body table.cs-sl-key { display: table; width: 100%; }
-.cs-body .cs-sl-key th { text-align: right; padding-right: 0; padding-left: 16px; }
-.cs-body .cs-sl-key thead td { padding: 0; border-bottom-color: oklch(0.95 0.032 120 / 0.2); }
-.cs-body .cs-sl-key td { padding-right: 0; font-size: 13.5px; }
-.cs-body .cs-sl-key td:first-child { width: 1.6em; font: 500 11px / 1.9 var(--cs-mono); color: var(--cs-dim); }
-.cs-body .cs-sl-key td:nth-child(n + 3) { width: 4.4em; padding-left: 16px; text-align: right; white-space: nowrap; font: 400 12px / 1.9 var(--cs-mono); color: var(--cs-mute); }
-.cs-body .cs-sl-key tr.is-marked td:first-child, .cs-body .cs-sl-key tr.is-marked td:last-child { color: var(--cs-bl); }
-.cs-body .cs-sl-key tr.is-marked td:nth-child(2) { color: var(--cs-ink); }
+/* 项目三各张图自己的样式在 components/site/case/figs/SleepFigures.css（2026-12-07） */

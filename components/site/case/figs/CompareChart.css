@@ -1,0 +1,25 @@
+/* 第一组比较：以固定层架为 0 的点与区间 */
+.cc__legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; min-height: 20px; font: 400 12px var(--cs-mono); color: var(--cs-mute); }
+.cc__legend > span { display: inline-flex; align-items: center; gap: 8px; }
+.cc__dot { width: 11px; height: 11px; border-radius: 50%; background: var(--cf-a); box-sizing: border-box; }
+.cc__dot--o { width: 9px; height: 9px; background: none; border: 1.5px solid oklch(0.62 0.015 180); }
+.cc__int { color: var(--cs-dim); }
+.cc__tip { color: var(--cs-ink); margin-left: auto; }
+.cc__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+.cc__cell { padding: 20px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.cc__t { padding: 0 6px; font: 600 14.5px / 1.3 'Archivo Variable', Archivo, 'PingFang SC', 'Microsoft YaHei', sans-serif; color: var(--cs-ink); }
+.cc__tick { stroke: oklch(0.95 0.032 120 / 0.1); stroke-width: 1; }
+.cc__zero { stroke: var(--cs-ink); stroke-opacity: 0.7; stroke-width: 1; }
+.cf text.cc__base, .cf text.cc__val { fill: var(--cs-ink); }
+.cf text.cc__val { font-size: 12px; font-weight: 500; }
+.cf text.cc__scene { font-size: 12.5px; fill: var(--cs-mute); }
+.cc__bar { fill: none; stroke: var(--cf-a); stroke-width: 2; }
+.cc__bar--o { stroke: oklch(0.52 0.015 180); stroke-width: 1.4; }
+.cc__live { fill: var(--cf-a); stroke: oklch(0.165 0.03 222); stroke-width: 2; }
+.cc__empty { fill: oklch(0.165 0.03 222); stroke: oklch(0.62 0.015 180); stroke-width: 1.5; }
+.cc__hit { fill: transparent; }
+.cc g[tabindex] { outline: none; }
+.cc g[tabindex]:hover .cc__hit, .cc g[tabindex]:focus-visible .cc__hit { fill: oklch(0.95 0.032 120 / 0.05); }
+@media (max-width: 760px) { .cc__tip { margin-left: 0; width: 100%; min-height: 18px; } }
+/* 手机上整张图缩到七成，字按比例放大回来 */
+@media (max-width: 480px) { .cf.cc text.cc__scene { font-size: 17px; } .cf.cc text.n { font-size: 15.5px; } .cf.cc text.cc__val { font-size: 16.5px; } }

@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef } from 'react';
 import {
   AGEING_END,
-  AGEING_MARKS,
+  ageingMarks,
   BLOCK_UI,
+  PAPER,
   PERSONAS,
   ageTrace,
   deathLabel,
@@ -120,20 +121,25 @@ export function AgeingCurve({ id = 'N17', lang = 'en' }: { id?: string; lang?: L
           <span>
             {id} · {ui.agKicker}
           </span>
-          <span>{tx(death, lang)}</span>
+          {/* 停止方式在参数表里小写开头，当标题时首字母大写 */}
+          <span>{tx(death, lang).replace(/^[a-z]/, (c) => c.toUpperCase())}</span>
         </span>
-        <span className="cs-seg cs-seg--mono" role="group" aria-label={ui.pzPick}>
-          {PERSONAS.map((x, i) => (
-            <button key={x.k} type="button" aria-pressed={i === pzi} onClick={() => setPersona(i)}>
-              {x.k}
-            </button>
-          ))}
+        <span className="cs-seg" role="group" aria-label={ui.pzPick}>
+          {PERSONAS.map((x, i) => {
+            const on = i === pzi;
+            return (
+              <button key={x.k} type="button" aria-pressed={on} onClick={() => setPersona(i)}>
+                <span style={{ color: on ? PAPER : x.ink }}>{x.k}</span>
+                {tx(x.name, lang)}
+              </button>
+            );
+          })}
         </span>
       </div>
       <div className="cs-plate cs-plate--ag" ref={plate}>
         <canvas ref={cv} aria-hidden />
-        {AGEING_MARKS.map((m, i) => (
-          <span key={i} className="cs-ageing__mark" data-agmark={m.at} style={{ left: `${(m.at * 100).toFixed(1)}%` }}>
+        {ageingMarks(pzi).map((m, i) => (
+          <span key={i} className="cs-ageing__mark" data-agmark={m.at} style={{ left: `calc(24px + (100% - 48px) * ${m.at})` }}>
             <span>{tx(m.label, lang)}</span>
           </span>
         ))}

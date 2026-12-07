@@ -23,7 +23,7 @@
 import { PLAN, planLayout, type PlanLayout, type PlanUnit } from './unit-activation';
 import { RING } from './skin-ring';
 import { COHABIT, bandAngle, furnKind, furnRect, squarePlanLayout, tableFor, type FurnRect, type FurnSpec, type Link, type SpaceMode } from './cohabit';
-import { RING_SIDE, TABLE_TOP } from './cohabit-solid';
+import { RING_SIDE, SHELTER, TABLE_TOP, unitFormPlan } from './cohabit-solid';
 import {
   DESIGN,
   aisleDesign,
@@ -244,7 +244,7 @@ export function seatPoints(specs: readonly FurnSpec[]): SimSeat[] {
  * （桌子 / 路上的一步 / 座位前方那台 / 站桌 / 接上邻台 / 合腔 / 先低后高 / 让路），再由它按之前的研究给形，并记下用上了哪几台研究
  * （design.uses），台架按它挂标签、列图例。脚本只管人、猫与时刻。
  */
-export type VignetteKey = 'guide' | 'tea' | 'cavity' | 'counter' | 'step' | 'giveway' | 'stillguide' | 'stillwatch' | 'stillhead' | 'stillcorner';
+export type VignetteKey = 'guide' | 'tea' | 'cavity' | 'counter' | 'step' | 'giveway' | 'stillguide' | 'stillwatch' | 'stillhead' | 'stillcorner' | 'stillsit' | 'stillunit';
 export const VIGNETTES = [
   { key: 'guide', n: 3, zh: '坐下，把地上的猫引过来', en: 'Sitting down draws a cat up from the floor' },
   { key: 'tea', n: 3, zh: '茶几兼猫台', en: 'Coffee table and cat shelf' },
@@ -262,6 +262,8 @@ export const STILL_SCENES = [
   { key: 'stillwatch', n: 3, zh: '站着看猫满 3 秒，猫旁边朝人的一台落下；猫换台，要去的台先落', en: 'Three seconds of standing and watching lowers a unit beside the cat; when the cat moves on, its target comes down first' },
   { key: 'stillhead', n: 3, zh: '猫朝坐着的人靠近：人头顶上方那台不落，猫停在旁边那台', en: 'A cat approaches a seated visitor: the unit over the visitor’s head stays up and the cat stops beside the seat' },
   { key: 'stillcorner', n: 3, zh: '猫要去的台的角会碰到站着的人：暂不落', en: 'A corner of the cat’s target would touch a standing visitor: it waits' },
+  { key: 'stillsit', n: 3, zh: '坐下那一刻桌子落下，地上的猫被逐台引到座位前方；每台成什么形与仿真相同', en: 'On sitting, the table comes down and the cat is led unit by unit to the front of the seat; every unit forms as in the simulation' },
+  { key: 'stillunit', n: 3, zh: '一台单元落下、成形、收回，其余八台收在天花板下', en: 'One unit comes down, forms and retracts while the other eight stay beneath the ceiling' },
 ] as const satisfies readonly { key: VignetteKey; n: number; zh: string; en: string }[];
 
 /** 3×3 / 2×2 的格心坐标（行优先，与 vignetteLayout 同序） */
@@ -761,7 +763,7 @@ function stepScript(l: PlanLayout): VignetteScript {
   };
 }
 
-// ── 只用于出静帧的三个场景（STILL_SCENES）：时刻照规则文档 §4、§5 排 ──────────────────────────
+// ── 只用于出静帧的场景（STILL_SCENES）：时刻照规则文档 §4、§5 排 ──────────────────────────
 /** 开场就落着、t1 开始收的那台（猫离开后收回） */
 function heldUntil(t1: number): Keys {
   return [[0, 1], [t1, 1], [t1 + RAMP.unform, COHABIT.WALL_AT], [t1 + RAMP.unform + RAMP.hoist, 0]];
@@ -937,6 +939,107 @@ function cornerStill(l: PlanLayout): VignetteScript {
   };
 }
 
+/** 一台照仿真的规则定形（unitFormPlan，2-15 里每台落下时用的那个判断）：坐着的人 1.5 m 以内两层、朝他敞开，别处是 1.05 m 的平台 */
+function ruleDesign(l: PlanLayout, u: { x: number; y: number }, seated: readonly SimSeat[], rects: readonly FurnRect[]): UnitDesign {
+  const f = unitFormPlan({ layout: l, at: u, seated, rects, tableUnit: false });
+  const top = f.form === 'flat' ? TABLE_TOP.stand : SHELTER.lowerTop;
+  return { role: f.form === 'flat' ? 'step' : 'meet', top, slope: null, open: f.toward, come: top, jump: 0, form: { bands: f.bands, toward: f.toward }, uses: ['guide'] };
+}
+
+/**
+ * §4 ③ ④ 与 §5 的桌子：案例页 FIG.05、FIG.06 的线稿（2026-12-08）。时刻与 stillguide 相同，两处不同：
+ *   - 路上的台是平台，座位前方那台两层，都由仿真的判断给；stillguide 用的是小样的斜台，规则里没有；
+ *   - 访客坐在画面左边、朝右，猫从右边过来，座位前方那台不叠在他头顶，猫也不被立杆挡住。
+ * 同样的椅子、人和猫放进 8×8 的仿真，桌子、路线与每台的形都相同（守门核对）。椅子比那一排的中线低 2 cm：
+ * 仿真挑座位前方那台时避开座位入口的四角，这样摆挑中的是 (1,1)。
+ */
+function sitStill(l: PlanLayout): VignetteScript {
+  const n = 3;
+  const p = l.pitchM;
+  const half = l.roomM / 2;
+  const seatCell = cell(n, p, 2, 0);
+  const furniture: FurnSpec[] = [{ kind: 'chair', x: seatCell.x + 0.04, y: seatCell.y + 0.02, face: [1, 0], ergo: true }];
+  const rects = furniture.map(furnRect);
+  const seats = seatPoints(furniture);
+  const S = seats[0];
+  const T = l.units[tableFor(l, rects, seats, S)]; // (2,1)
+  const A = cell(n, p, 0, 2); // 猫身边的一台
+  const B = cell(n, p, 0, 1);
+  const M = cell(n, p, 1, 1); // 座位前方那台
+  const dT = designUnit(restSnap(l, n, rects, seats, [], A.i, T.i, true), T.i, []);
+  const dA = ruleDesign(l, A, seats, rects), dB = ruleDesign(l, B, seats, rects), dM = ruleDesign(l, M, seats, rects);
+  const sit = 6; // 坐下那一刻，桌子与猫的第一步一起落
+  const on1 = sit + RAMP.drop + RAMP.form + 2.5; // 猫跳上第一步（之前一直坐在地上，FIG.05 取桌子落好那一刻时好把它藏掉）
+  const t2 = on1 + 0.5;
+  const x2 = t2 + RAMP.drop + RAMP.form + 3; // 到第二步
+  const t3 = x2 + 0.5;
+  const x3 = t3 + RAMP.drop + RAMP.form + 3; // 到座位前方那台
+  const leave = x3 + 16;
+  const end = leave + 4.5;
+  const units: (UnitScript | null)[] = Array.from({ length: n * n }, () => null);
+  units[T.i] = unitOf(unitRamp(sit, leave + 0.5), dT, 'A');
+  units[A.i] = unitOf(unitRamp(sit, x2 + 3), dA, 'B');
+  units[B.i] = unitOf(unitRamp(t2, x3 + 3), dB, 'C');
+  units[M.i] = unitOf(unitRamp(t3), dM, 'D');
+  const enter: [number, number] = [p / 2, half + 0.3];
+  const front: [number, number] = [S.x + 0.4, S.y];
+  const [E, SO, W] = [0, Math.PI / 2, Math.PI];
+  const floor = { x: half, y: A.y, on: [], h: 0 };
+  const cat: CatBeat[] = [
+    { t: 0, ...floor, heading: SO, state: 'sit' },
+    { t: on1 - 0.6, ...floor, heading: W, state: 'walk' },
+    onRing(A, dA, E, on1, 'walk', SO),
+    onRing(A, dA, SO / 2, on1 + 0.7, 'walk', SO),
+    onRing(A, dA, SO, on1 + 1.4, 'walk', W),
+    onRing(A, dA, (3 * SO) / 2, on1 + 2.1, 'sit', W), // 立杆靠镜头的一侧，不被挡住
+    onRing(A, dA, (3 * SO) / 2, x2 - 2.6, 'walk', W),
+    ...crossBeats(A, B, dB, x2 - 2.5),
+    onRing(B, dB, SO / 2, x2 + 0.8, 'walk', SO),
+    onRing(B, dB, SO, x2 + 1.5, 'sit', SO),
+    onRing(B, dB, SO, x3 - 2.6, 'walk', SO),
+    { t: x3 - 2.5, x: B.x, y: B.y, heading: SO, on: [B.i, M.i], state: 'walk', h: dB.top },
+    { t: x3, x: M.x, y: M.y, heading: SO, on: [B.i, M.i], state: 'walk', h: dM.top },
+    // 坐进有顶的那半边（台架按敞开的方向摆）
+    { t: x3 + 0.1, x: M.x, y: M.y, heading: SO, on: [M.i], state: 'sit', h: dM.top },
+  ];
+  return {
+    n,
+    duration: end,
+    furniture,
+    units,
+    people: [{ path: [[0, ...enter], [1.5, ...enter], [sit - 1, ...front], [leave + 0.5, ...front], [leave + 3.5, ...enter], [end, ...enter]], sit: [sit, leave, 0], watch: [[x3, leave, 0]] }],
+    cats: [cat],
+    beats: [
+      { t: 0, zh: '猫在地上，单元都收在天花板下', en: 'The cat is on the floor and every unit is beneath the ceiling' },
+      { t: sit, zh: `访客坐下。面前那台落下当桌子（${m2(dT.top)} m），猫身边的一台落下`, en: `The visitor sits. The unit in front comes down as a table (${m2(dT.top)} m), and so does the unit beside the cat` },
+      { t: t2, zh: '猫踏上以后，下一台落下', en: 'Once the cat steps on, the next unit comes down' },
+      { t: t3, zh: `座位前方那台落成两层，下层 ${m2(dM.top)} m`, en: `The unit in front of the seat forms two levels, the lower at ${m2(dM.top)} m` },
+      { t: x3, zh: '猫到了座位前方那台，路上的台收回', en: 'The cat reaches the unit in front of the seat and the units along the way retract' },
+    ],
+  };
+}
+
+/** §6：一台单元的落下、成形与收回，其余八台一直收在天花板下（案例页 FIG.02 的线稿，2026-12-08）。没有人、猫和家具 */
+function unitStill(l: PlanLayout): VignetteScript {
+  const n = 3;
+  const U = cell(n, l.pitchM, 2, 2); // 离镜头最近的一台，收着的台都在它后面
+  const units: (UnitScript | null)[] = Array.from({ length: n * n }, () => null);
+  units[U.i] = unitOf(unitRamp(3, 17), ruleDesign(l, U, [], []), 'A');
+  return {
+    n,
+    duration: 28,
+    furniture: [],
+    units,
+    people: [],
+    cats: [],
+    beats: [
+      { t: 0, zh: '单元都收在天花板下', en: 'Every unit is beneath the ceiling' },
+      { t: 3, zh: '一台落下，成形', en: 'One unit comes down and forms' },
+      { t: 17, zh: '它收回天花板下', en: 'It retracts beneath the ceiling' },
+    ],
+  };
+}
+
 export function vignetteScript(key: VignetteKey): VignetteScript {
   const n = [...VIGNETTES, ...STILL_SCENES].find((v) => v.key === key)!.n;
   const l = vignetteLayout(n);
@@ -961,6 +1064,10 @@ export function vignetteScript(key: VignetteKey): VignetteScript {
       return headStill(l);
     case 'stillcorner':
       return cornerStill(l);
+    case 'stillsit':
+      return sitStill(l);
+    case 'stillunit':
+      return unitStill(l);
   }
 }
 
