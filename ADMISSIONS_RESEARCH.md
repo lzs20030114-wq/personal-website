@@ -3,6 +3,7 @@
 > 调研范围：CMU（HCII/MSCD/设计学院）、美国主流 HCI 项目、空间/计算设计项目、MIT 全系。
 > 全部信息来自各项目**官方页面**，英文为原文引用。
 > ⚠️ 周期警告：标注「已确认」的是 Fall 2027 周期日期；其余页面在调研时仍显示 Fall 2026 旧周期，**2026 年 9–10 月必须逐一复核**。
+> 2026-12-08 复核了各校的页数规定与截止日期，见第六节。第六节与上面的表不一致的地方，以第六节为准。
 
 ## 一、总表：个人网站在申请中的角色
 
@@ -66,3 +67,54 @@
 - 美国 HCI：mhcid.washington.edu/apply · mshci.gatech.edu/admissions/requirements · si.umich.edu（403，经搜索索引，需人工复核）· itp.nyu.edu/itp/itp-graduate-admissions · newschool.edu/parsons/portfolio-requirements-graduate · media.mit.edu/posts/portfolio-requirements（屏蔽抓取，经搜索索引）· oge.mit.edu/programs/media-arts-and-sciences · sva.edu/academics/graduate/mfa-interaction-design/apply
 - 空间/计算：gsd.harvard.edu（MDes application requirements + navigating-application-faq）· architecture.mit.edu/graduate-admissions · ucl.ac.uk（DfPI / Architectural Computation 项目页）· rca.ac.uk（master-application-process / portfolio-advice / 各项目页）
 - MIT 补充：act.mit.edu/academics/admissions（+FAQ）· sdm.mit.edu · catalog.mit.edu/degree-charts · oge.mit.edu/programs
+
+## 六、2026-12-08 复核：PDF 的页怎么数，总页数定多少
+
+起因是课后记录第 9 条：一个横页是一张 A3 横向，从中间分成左右两个 A4，每个项目 6 个横页。要定 PDF 的总页数，先要知道各校怎么数页。逐校的英文原句、网址和把握程度在 `research_notes/作品集页数规定核对_2026-12-08.md`，这里只写结论。
+
+### 6.1 各校怎么数
+
+| 项目 | 上限 | 一个横页算几页 | 封面和目录 | 尺寸与文件大小 |
+|---|---|---|---|---|
+| Harvard GSD MDes | 30 页 | 按 PDF 文件里的单页数。学校建议把跨页并成一张 12″ × 18″（A3），这样算 1 页 | 不计 | 建议 A3，40 MB，150 dpi |
+| MIT SMArchS | 30 页 | 原文写明跨页算 1 页 | 计入 | 没有规定尺寸，5 GB 以内 |
+| CMU MSCD | 25–30 页 | 原文是 "25-30 pages in single spreads"，没有明说。细则在 SlideRoom 里，要登录才看得到 | 没有写 | 横竖都可，20 MB，150 dpi |
+| UC Berkeley MDes（对照） | 20 页 | 没有提跨页，建议 A3 | 计入 | 20 MB，150 dpi |
+| RCA Innovation Design Engineering | 20 页 | 没有明说 | 没有写 | 没有写 |
+| Cornell M.S. Design Tech（对照） | "max. 20 pages / spreads" | 页和跨页并列当单位 | 没有写 | 20 MB |
+| TU Delft（对照） | 30 页 | 一屏只能是一张 A4 或 A3，不许做成对开的册子 | 没有写 | A4 或 A3 横向，20 MB |
+| MIT ACT | 10 页 | 系里通用的说明写跨页算 1 页 | 计入 | 8.5″ × 11″ |
+| RCA Information Experience Design | 一个 PDF，最多两个项目 | 不按页数 | 不涉及 | 没有写 |
+| CMU Design MDes、SVA MFA Design | 5–9 件、5–7 个项目，不限页数 | 不按页数 | 不涉及 | 网址或 PDF |
+
+把一个横页做成 PDF 里的一张 A3 横向单页，在 GSD、MIT、Berkeley 三处都算 1 页，在 TU Delft 也合规。做成两张 A4 竖页的对开，在 GSD 会被算成 2 页。所以 PDF 里一个横页就是一页 A3。
+
+### 6.2 总页数的算法
+
+下面是按规定算出来的数，取哪一种由作者定。
+
+- **完整版**：封面 1 + 目录 1 + 三个主项目各 6（共 18）+ 第四个项目 2–3 + 其他作品 2–3 = 24–26 页。GSD 不计封面和目录，算 22–24 页。MIT 计入，算 24–26 页。两处都在 30 页以内。CMU MSCD 写的是 25–30 页，按字面是一个范围，完整版做到 25 页或以上才落在范围里。
+- **20 页版**：Berkeley MDes、RCA IDE、Cornell Design Tech 的上限是 20 页，Berkeley 明说含封面和目录。三个主项目各 6 页已经是 18 页，加封面和目录正好 20 页，放不下第四个项目和其他作品。要放第四个项目，主项目就得各减到 5 页。
+- **文件大小**：CMU MSCD、Berkeley、Cornell、TU Delft 都是 20 MB、150 dpi。一张 A3 在 150 dpi 下是 2480 × 1754 像素。26 页放进 20 MB，平均每页不到 0.77 MB（研究员估算）。线稿留矢量、照片和渲染图压成 JPEG，才压得进去。
+- **链接**：GSD 上传后 PDF 里的链接会失效，动态内容只能放进那个可选的 60 秒视频。
+
+### 6.3 与 7 月那次调研不同的地方
+
+1. CMU School of Design 的 MA 现在不收作品集（原文 "Portfolio: Not Considered"），只有 MDes 收。MDes 仍要求至少 1 年全职工作经验。
+2. UW MHCI+D 的截止改为 2027-01-18（7 月记的是 01-15）。
+3. NYU ITP 在 12-01 之外加开了第二个截止 2027-01-08。作品集除了网址，也可以给一个公开的 Google Drive 文件夹链接。
+4. MIT Media Lab 的作品集现在写 "Recommended formats: URL or PDF"（7 月记的是只收网址）。页面网址也换了。
+5. CMU MHCI 的作品样例是可选交，视频短文是 1 分钟（7 月记 1–2 分钟），截止 2027-01-15 15:00 EST。
+6. SVA 的 MFA Interaction Design 在 2027 秋不再单独招生，并入新的 MFA Design：5–7 个项目，网址优先或单个 PDF，视频不超过 60 秒，截止 2027-01-15。
+7. CMU 建筑学院从 2026-27 周期起改用 GradCAS 填申请，作品集仍经 SlideRoom 上传。
+8. RCA 三轮截止：2027-01-08、03-23、06-02，都是英国时间中午 12 点。
+
+### 6.4 没查到的
+
+- Parsons MFA Design and Technology：官网当天一直返回 429，只看到搜索摘要。7 月记的「不超过 20 件、3 分钟视频、只给网址不算数」这次没有核实到，也没有看到相反的说法。
+- UCL Bartlett 两个项目：官网返回 403，只看到搜索摘要，页数上限没有看到。
+- SlideRoom 对 PDF 页数的计法没有找到原文。CMU MSCD 在 SlideRoom 里的细则要登录申请系统才看得到。
+- ETH MAS DFAB 只见第三方页面。Royal Danish Academy CITA、UAL 这次没有查。
+
+这四处要人工打开官网再核对一次。
+
