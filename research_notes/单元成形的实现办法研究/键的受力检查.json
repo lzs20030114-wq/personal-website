@@ -1,0 +1,414 @@
+{
+ "note": "引擎内的检查：二维剖面、台上不放重物。1 px = 4.063 mm（8×8 铺满）。",
+ "relaxSteps": 600,
+ "report": [
+  {
+   "tier": "面",
+   "keys": 10,
+   "tipNode": 118,
+   "tipReachMm": 225.81,
+   "single": [
+    {
+     "span": 58,
+     "len": 16,
+     "dPx": -11.5,
+     "dMm": -46.7,
+     "reads": "受压"
+    },
+    {
+     "span": 52,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 46,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 42,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 36,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 30,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 24,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 20,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 14,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 8,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    }
+   ],
+   "groups": [
+    {
+     "name": "全部留着（基准）",
+     "kept": 10,
+     "movePx": 0,
+     "moveMm": 0,
+     "tipDropMm": 0,
+     "tipReachMm": 0
+    },
+    {
+     "name": "只留最外一颗",
+     "kept": 1,
+     "movePx": 8.1,
+     "moveMm": 32.85,
+     "tipDropMm": -2.25,
+     "tipReachMm": -6.14
+    },
+    {
+     "name": "只留最外与最里两颗",
+     "kept": 2,
+     "movePx": 1.8,
+     "moveMm": 7.18,
+     "tipDropMm": 4.97,
+     "tipReachMm": 2.82
+    },
+    {
+     "name": "留最外、中间、最里三颗",
+     "kept": 3,
+     "movePx": 0.2,
+     "moveMm": 0.78,
+     "tipDropMm": 0.34,
+     "tipReachMm": 0.16
+    },
+    {
+     "name": "隔一颗留一颗",
+     "kept": 5,
+     "movePx": 4.5,
+     "moveMm": 18.16,
+     "tipDropMm": -2.31,
+     "tipReachMm": 10.01
+    },
+    {
+     "name": "松开最外一颗",
+     "kept": 9,
+     "movePx": 6.1,
+     "moveMm": 24.64,
+     "tipDropMm": -4.51,
+     "tipReachMm": -1.69
+    },
+    {
+     "name": "全部松开",
+     "kept": 0,
+     "movePx": 9.7,
+     "moveMm": 39.59,
+     "tipDropMm": -2.26,
+     "tipReachMm": -7.27
+    }
+   ]
+  },
+  {
+   "tier": "边",
+   "keys": 10,
+   "tipNode": 113,
+   "tipReachMm": 265.94,
+   "single": [
+    {
+     "span": 68,
+     "len": 16,
+     "dPx": -13.34,
+     "dMm": -54.2,
+     "reads": "受压"
+    },
+    {
+     "span": 62,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 54,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 48,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 42,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 34,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 28,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 22,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 14,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 8,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    }
+   ],
+   "groups": [
+    {
+     "name": "全部留着（基准）",
+     "kept": 10,
+     "movePx": 0,
+     "moveMm": 0,
+     "tipDropMm": 0,
+     "tipReachMm": 0
+    },
+    {
+     "name": "只留最外一颗",
+     "kept": 1,
+     "movePx": 9.5,
+     "moveMm": 38.72,
+     "tipDropMm": -2.4,
+     "tipReachMm": -17.38
+    },
+    {
+     "name": "只留最外与最里两颗",
+     "kept": 2,
+     "movePx": 2.8,
+     "moveMm": 11.5,
+     "tipDropMm": 11.33,
+     "tipReachMm": 2.02
+    },
+    {
+     "name": "留最外、中间、最里三颗",
+     "kept": 3,
+     "movePx": 0.2,
+     "moveMm": 0.85,
+     "tipDropMm": 0.2,
+     "tipReachMm": -0.09
+    },
+    {
+     "name": "隔一颗留一颗",
+     "kept": 5,
+     "movePx": 4.7,
+     "moveMm": 19.23,
+     "tipDropMm": -2.51,
+     "tipReachMm": 10.49
+    },
+    {
+     "name": "松开最外一颗",
+     "kept": 9,
+     "movePx": 7.2,
+     "moveMm": 29.23,
+     "tipDropMm": -6.21,
+     "tipReachMm": 0.46
+    },
+    {
+     "name": "全部松开",
+     "kept": 0,
+     "movePx": 12.5,
+     "moveMm": 50.94,
+     "tipDropMm": -2.41,
+     "tipReachMm": -19.78
+    }
+   ]
+  },
+  {
+   "tier": "角",
+   "keys": 10,
+   "tipNode": 101,
+   "tipReachMm": 362.27,
+   "single": [
+    {
+     "span": 92,
+     "len": 16,
+     "dPx": -13.28,
+     "dMm": -53.9,
+     "reads": "受压"
+    },
+    {
+     "span": 82,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 74,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 64,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 54,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 46,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 36,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 26,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 18,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    },
+    {
+     "span": 8,
+     "len": 16,
+     "dPx": 0,
+     "dMm": 0,
+     "reads": "不受力"
+    }
+   ],
+   "groups": [
+    {
+     "name": "全部留着（基准）",
+     "kept": 10,
+     "movePx": 0,
+     "moveMm": 0,
+     "tipDropMm": 0,
+     "tipReachMm": 0
+    },
+    {
+     "name": "只留最外一颗",
+     "kept": 1,
+     "movePx": 15.4,
+     "moveMm": 62.47,
+     "tipDropMm": -2.18,
+     "tipReachMm": -50.92
+    },
+    {
+     "name": "只留最外与最里两颗",
+     "kept": 2,
+     "movePx": 7.1,
+     "moveMm": 28.68,
+     "tipDropMm": 28.61,
+     "tipReachMm": -1.5
+    },
+    {
+     "name": "留最外、中间、最里三颗",
+     "kept": 3,
+     "movePx": 0.1,
+     "moveMm": 0.53,
+     "tipDropMm": 0.07,
+     "tipReachMm": 0.01
+    },
+    {
+     "name": "隔一颗留一颗",
+     "kept": 5,
+     "movePx": 6.4,
+     "moveMm": 25.92,
+     "tipDropMm": -2.59,
+     "tipReachMm": 9.79
+    },
+    {
+     "name": "松开最外一颗",
+     "kept": 9,
+     "movePx": 7.2,
+     "moveMm": 29.13,
+     "tipDropMm": -7.15,
+     "tipReachMm": -1.27
+    },
+    {
+     "name": "全部松开",
+     "kept": 0,
+     "movePx": 17.3,
+     "moveMm": 70.18,
+     "tipDropMm": -2.26,
+     "tipReachMm": -51.17
+    }
+   ]
+  }
+ ]
+}
