@@ -233,7 +233,7 @@ export function BackrestBench({
   const [paused, setPaused] = useState(false);
   const [pose, setPose] = useState<Pose>({ knee: 0, back: 0, tip: 0 });
   const [stage, setStage] = useState(0);
-  const [matt, setMatt] = useState(0.3);
+  const [matt, setMatt] = useState(0.6);
   const [showBody, setShowBody] = useState(true);
   const [showAxes, setShowAxes] = useState(true);
   const [showBar, setShowBar] = useState(true);
