@@ -6,9 +6,10 @@ import { OrbitCamera } from '../../src/lib/linkage/camera3d';
 import { FlatRenderer } from '../../src/lib/linkage/gl3d';
 import {
   A_HEAD, GETUP, HALF, HIP, KNEE, LEN, PELVIS_EDGE, T_MAT,
-  bodyPolys, clipPoly, moving, pieces, slatGeom, slatPoly, slatPt, slatState, xf,
-  type BedPose, type SlatGeom, type V2, type V3,
+  bedPieces, bodyPolys, pieceMap, slatGeom, slatPt, slatState, xf,
+  type BedPiece, type BedPose, type SlatGeom, type V2, type V3,
 } from '../../src/lib/sleep/backrest';
+import { blendAt, cellTris, drapeOnGrid, layerFrame, mattressGrid, mattressSkins, polyCentre, skinLayer, type MattressSkin, type SurfacePatch } from '../../src/lib/sleep/mattress';
 import { useBenchLoop } from './useBenchLoop';
 import { LabFold, LabPause, LabViewDock } from './LabCtl';
 import { LabControlLabel } from './LabControlLabel';
@@ -23,8 +24,12 @@ import { planFromHash } from './planHash';
  * 方案见 项目三_背板分块设计.md）；这里只管摆、画、交互。装备沿用 3D 台架那一套：
  * gl3d FlatRenderer + OrbitCamera 转盘（Z 朝上），装备零改。
  *
- * 画的是：床板（每块 25 厚）、床垫（按块画，半透明，示意）、人（中间那个参照人体的平面轮廓，贴在床垫顶面）、
- * 转轴（髋线、翻身的斜线、板条的长铰）与直杆（示意）。床垫上面那层连续的舒适层不画。
+ * 画的是：床板（每块 25 厚）、床垫（一整块，半透明，示意）、人（中间那个参照人体的平面轮廓，贴在床垫顶面）、
+ * 转轴（髋线、翻身的斜线、板条的长铰）与直杆（示意）。
+ *
+ * 床垫（2026-12-09 作者：「床垫是一整块，不是现在这种和底板绑定的状态」）：此前按床板的块切开、每块跟着自己那块板，
+ * 座板远侧那块不抬的三角（设计稿 §13.3）上面的床垫也留在下面。现在是一张连续的面，跟着下面的板走、板缝处过渡，
+ * 那块三角不带床垫；算法在 src/lib/sleep/mattress.ts，是形的示意，不算泡沫。
  *
  * 一处装备的约定要绕开：gl3d 的视空间是「屏幕 x 右、y 下、z 朝人」，从右手系的世界转进去会镜像，
  * 所以这里把 x 取反再交给渲染器（往 +X 翻才真的画成往人的右手边翻）。
@@ -107,16 +112,6 @@ const C_MEDGE: RGB = [0.62, 0.6, 0.56];
 const C_AXIS: RGB = [0.62, 0.8, 0.93];
 const C_FLOOR: RGB = [0.3, 0.32, 0.34];
 
-/** 平面上的一块：role 决定它怎么动 */
-interface PlanPiece {
-  key: string;
-  role: 'tip' | 'back' | 'seat' | 'leg' | 'slat';
-  poly: V2[];
-  slat?: number;
-  /** 贴在这块床垫顶面上的人（已按这块裁好的凸多边形） */
-  body: V2[][];
-}
-
 /** 简单多边形的耳切三角化（人体轮廓只做一次） */
 function earcut(poly: V2[]): [V2, V2, V2][] {
   let pts = [...poly];
@@ -147,40 +142,6 @@ function earcut(poly: V2[]): [V2, V2, V2][] {
 let BODY_TRIS: [V2, V2, V2][] | null = null;
 const bodyTris = () => (BODY_TRIS ??= bodyPolys().flatMap(earcut));
 
-/** 一个方案（加板条时连板条数）的全部平面块；按往 +X 翻算，往 −X 翻时整体取镜像 */
-function planPieces(scheme: SchemeKey, G: SlatGeom | null): PlanPiece[] {
-  const b = BACKREST_SCHEMES.find((s) => s.key === scheme)!.bHip;
-  const P = pieces(b);
-  const out: Omit<PlanPiece, 'body'>[] = [];
-  for (const k of ['T', 'Pm', 'Pp', 'B'] as const) {
-    const poly = P[k];
-    if (poly) out.push({ key: k, role: moving(k, 1) ? 'tip' : 'back', poly });
-  }
-  if (scheme === 'slats' && G) {
-    out.push({ key: 'seat', role: 'seat', poly: [[-b, HIP], [b, HIP], [b, KNEE], [-b, KNEE]] });
-    for (const sd of [-1, 1]) {
-      // sd = −1：远侧（跟着翻）；+1：近侧，同样切开、这次不动（往另一边翻时用）
-      const mir = (poly: V2[]): V2[] => (sd < 0 ? poly : poly.map(([x, y]) => [-x, y] as V2).reverse());
-      out.push({ key: `lip${sd}`, role: 'seat', poly: mir([[-HALF, HIP], [-b, HIP], [-HALF, HIP + G.F]]) });
-      for (let k = 1; k <= G.n; k++) out.push({ key: `s${sd}${k}`, role: sd < 0 ? 'slat' : 'seat', poly: mir(slatPoly(G, k)), slat: k });
-    }
-  } else {
-    out.push({ key: 'seat', role: 'seat', poly: [[-HALF, HIP], [HALF, HIP], [HALF, KNEE], [-HALF, KNEE]] });
-  }
-  out.push({ key: 'leg', role: 'leg', poly: [[-HALF, KNEE], [HALF, KNEE], [HALF, LEN], [-HALF, LEN]] });
-  const tris = bodyTris();
-  return out.map((pc) => ({
-    ...pc,
-    body: tris.map((t) => clipPoly(t, pc.poly)).filter((q) => q.length > 2),
-  }));
-}
-
-/** 平面上的这条边是不是床的外边（床边、床头、床尾） */
-const onRim = (p: V2, q: V2): boolean => {
-  const eq = (a: number, b: number) => Math.abs(a - b) < 1e-6;
-  return (eq(p[0], q[0]) && eq(Math.abs(p[0]), HALF)) || (eq(p[1], q[1]) && (eq(p[1], 0) || eq(p[1], LEN)));
-};
-
 /** 平面着色三角形流（位置 + 法向，步长 6） */
 class Tris {
   a: number[] = [];
@@ -207,8 +168,9 @@ class Tris {
       this.tri(top[i], bot[j], bot[i]);
     }
   }
-  fan(poly: V3[]): void {
-    for (let i = 1; i + 1 < poly.length; i++) this.tri(poly[0], poly[i], poly[i + 1]);
+  /** 三个顶点的法向由调用方给（曲面上的片用顶点法向，明暗才连得上） */
+  tri3(p: V3, q: V3, r: V3, np: V3, nq: V3, nr: V3): void {
+    this.a.push(p[0], p[1], p[2], np[0], np[1], np[2], q[0], q[1], q[2], nq[0], nq[1], nq[2], r[0], r[1], r[2], nr[0], nr[1], nr[2]);
   }
   f32(): Float32Array {
     return new Float32Array(this.a);
@@ -229,7 +191,7 @@ const COPY = {
     fwd: '往脚',
     slatEnds: '板条远端',
     trough: '沟宽',
-    surplus: '上面那层多',
+    surplus: '床垫顶面多',
     noGl: '这台机器跑不了 3D',
   },
   en: {
@@ -245,7 +207,7 @@ const COPY = {
     fwd: 'toward feet',
     slatEnds: 'Slat ends',
     trough: 'gap',
-    surplus: 'top layer longer by',
+    surplus: 'mattress top longer by',
     noGl: '3D is not available on this device',
   },
 } as const;
@@ -308,8 +270,17 @@ export function BackrestBench({
     }
     const renderer = R;
 
-    // 平面块按（方案, 板条数）缓存；板条几何按（板条数, 转轴层）缓存
-    const planCache = new Map<string, PlanPiece[]>();
+    // 平面块与床垫的权重按（方案, 板条数）缓存；板条几何按（板条数, 转轴层）缓存
+    // 权重两套：转轴所在那一层的（过渡带窄）与另一层的（宽），见 mattress.ts 的 blendAt
+    const planCache = new Map<string, { plan: BedPiece[]; sup: number[]; ref: V2[]; near: MattressSkin; far: MattressSkin }>();
+    // 床垫的网格对各种切法都一样：顶面、底面的顶点与法向各一份缓冲，人贴在顶面上的小片只裁一次
+    const grid = mattressGrid();
+    const NV = grid.nx * grid.ny;
+    const topP = new Float64Array(NV * 3);
+    const botP = new Float64Array(NV * 3);
+    const topN = new Float32Array(NV * 3);
+    const topData = new Float32Array((grid.nx - 1) * (grid.ny - 1) * 36);
+    let bodyPatches: SurfacePatch[] | null = null;
     const geoCache = new Map<string, SlatGeom>();
     const geoOf = (bHip: number, n: number, zAxis: number) => {
       const key = `${bHip}:${n}:${zAxis}`;
@@ -333,27 +304,33 @@ export function BackrestBench({
       const Z = c.axis === 'top' ? T_MAT : 0;
       const G = geoOf(b, c.slatN, Z);
       const planKey = `${c.scheme}:${c.slatN}`;
-      let plan = planCache.get(planKey);
-      if (!plan) { plan = planPieces(c.scheme, c.scheme === 'slats' ? G : null); planCache.set(planKey, plan); }
+      let pc0 = planCache.get(planKey);
+      if (!pc0) {
+        const plan0 = bedPieces(b, c.scheme === 'slats' ? G : null);
+        const sup = plan0.map((pc, i) => (pc.carries ? i : -1)).filter((i) => i >= 0);
+        const polys = sup.map((i) => plan0[i].poly);
+        const [near, far] = mattressSkins(polys, [blendAt(0, 0), blendAt(T_MAT, 0)]);
+        pc0 = { plan: plan0, sup, ref: polys.map(polyCentre), near, far };
+        planCache.set(planKey, pc0);
+      }
+      const { plan, sup } = pc0;
+      const skinTop = Z === T_MAT ? pc0.near : pc0.far;
+      const skinBot = Z === T_MAT ? pc0.far : pc0.near;
       const st: BedPose = { back: P.back, knee: P.knee, tip: P.tip, side: 1 };
       const S = slatState(st, G);
       const sx = -c.side; // 先按往 +X 翻算，再按方向取镜像；渲染器要的 x 再取一次反（文件头）
       const toR = (p: V3): V3 => [sx * p[0], p[1], p[2]];
       const vec = (p: V3): Vec3 => ({ x: sx * p[0], y: p[1], z: p[2] });
-      const mapOf = (pc: PlanPiece) => {
-        if (pc.role === 'slat') { const th = S.ang[(pc.slat ?? 1) - 1]; return (p: V3) => slatPt(p, th, st, b, Z); }
-        if (pc.role === 'seat') return (p: V3) => xf(p, 'seat', st, b, Z);
-        if (pc.role === 'leg') return (p: V3) => xf(p, 'leg', st, b, Z);
-        return (p: V3) => xf(p, pc.key, st, b, Z);
-      };
+      const maps = plan.map((pc) => pieceMap(pc, st, b, Z, S));
 
       renderer.beginFrame(cam);
       const groups = { board: new Tris(), tip: new Tris(), slat: new Tris(), body: new Tris() };
       const edges: { a: Vec3; b: Vec3 }[] = [];
       const medges: { a: Vec3; b: Vec3 }[] = [];
       const matts: { data: Float32Array; depth: number }[] = [];
-      for (const pc of plan) {
-        const f = mapOf(pc);
+      // 床板：按块画
+      plan.forEach((pc, k) => {
+        const f = maps[k];
         const top = pc.poly.map(([x, y]) => toR(f([x, y, 0])));
         const bot = pc.poly.map(([x, y]) => toR(f([x, y, -PLATE])));
         const g = pc.role === 'tip' ? groups.tip : pc.role === 'slat' ? groups.slat : groups.board;
@@ -362,25 +339,117 @@ export function BackrestBench({
           const j = (i + 1) % top.length;
           edges.push({ a: { x: top[i][0], y: top[i][1], z: top[i][2] }, b: { x: top[j][0], y: top[j][1], z: top[j][2] } });
         }
-        const mtop = pc.poly.map(([x, y]) => toR(f([x, y, T_MAT])));
-        if (c.matt > 0.02) {
-          // 床垫只画顶面与床边外围的侧面：块与块之间的隔面在半透明下会叠成一排条纹，
-          // 块缝改由顶面描线交代；折处挤进去的地方顶面会叠成两层，张开的地方露出下面的床板
-          const mt = new Tris();
-          mt.fan(mtop);
-          for (let i = 0; i < pc.poly.length; i++) {
-            const j = (i + 1) % pc.poly.length;
-            if (!onRim(pc.poly[i], pc.poly[j])) continue;
-            mt.tri(mtop[i], mtop[j], top[j]);
-            mt.tri(mtop[i], top[j], top[i]);
+      });
+      // 床垫：一整块。顶面、底面各按同一套权重跟着下面的板走（src/lib/sleep/mattress.ts）
+      const showMatt = c.matt > 0.02;
+      const nx = grid.nx;
+      const ny = grid.ny;
+      const at = (buf: Float64Array, v: number): V3 => [sx * buf[v * 3], buf[v * 3 + 1], buf[v * 3 + 2]];
+      if (showMatt || c.showBody) {
+        skinLayer(skinTop, sup.map((i, k) => layerFrame(maps[i], T_MAT, pc0.ref[k])), topP);
+        // 顶面的顶点法向：沿网格两个方向取差分，折处读成圆的
+        for (let j = 0; j < ny; j++) {
+          for (let i = 0; i < nx; i++) {
+            const v = j * nx + i;
+            const a = (j * nx + Math.max(0, i - 1)) * 3;
+            const e = (j * nx + Math.min(nx - 1, i + 1)) * 3;
+            const d = (Math.max(0, j - 1) * nx + i) * 3;
+            const u = (Math.min(ny - 1, j + 1) * nx + i) * 3;
+            const ax = topP[e] - topP[a], ay = topP[e + 1] - topP[a + 1], az = topP[e + 2] - topP[a + 2];
+            const bx = topP[u] - topP[d], by = topP[u + 1] - topP[d + 1], bz = topP[u + 2] - topP[d + 2];
+            const qx = ay * bz - az * by;
+            const qy = az * bx - ax * bz;
+            const qz = ax * by - ay * bx;
+            const l = Math.hypot(qx, qy, qz) || 1;
+            topN[v * 3] = (sx * qx) / l;
+            topN[v * 3 + 1] = qy / l;
+            topN[v * 3 + 2] = qz / l;
           }
-          let cx = 0, cy = 0, cz = 0;
-          for (const q of mtop) { cx += q[0]; cy += q[1]; cz += q[2]; }
-          const n = mtop.length;
-          matts.push({ data: mt.f32(), depth: cam.project({ x: cx / n, y: cy / n, z: cz / n - T_MAT / 2 }).depth });
-          for (let i = 0; i < n; i++) { const j = (i + 1) % n; medges.push({ a: { x: mtop[i][0], y: mtop[i][1], z: mtop[i][2] }, b: { x: mtop[j][0], y: mtop[j][1], z: mtop[j][2] } }); }
         }
-        if (c.showBody) for (const q of pc.body) groups.body.fan(q.map(([x, y]) => toR(f([x, y, T_MAT + 2]))));
+      }
+      if (showMatt) {
+        skinLayer(skinBot, sup.map((i, k) => layerFrame(maps[i], 0, pc0.ref[k])), botP);
+        // 半透明的面之间不排序，所以顶面按行从远的一头画到近的一头
+        const headDepth = cam.project(vec([0, 0, T_MAT])).depth;
+        const footDepth = cam.project(vec([0, LEN, T_MAT])).depth;
+        const asc = headDepth <= footDepth;
+        let o = 0;
+        let cx = 0, cy = 0, cz = 0;
+        for (let r = 0; r + 1 < ny; r++) {
+          const j = asc ? r : ny - 2 - r;
+          for (let i = 0; i + 1 < nx; i++) {
+            for (const tri of cellTris(grid, i, j)) {
+              for (const v of tri) {
+                topData[o++] = sx * topP[v * 3];
+                topData[o++] = topP[v * 3 + 1];
+                topData[o++] = topP[v * 3 + 2];
+                topData[o++] = topN[v * 3];
+                topData[o++] = topN[v * 3 + 1];
+                topData[o++] = topN[v * 3 + 2];
+              }
+            }
+          }
+        }
+        for (let v = 0; v < NV; v++) { cx += sx * topP[v * 3]; cy += topP[v * 3 + 1]; cz += topP[v * 3 + 2]; }
+        matts.push({ data: topData, depth: cam.project({ x: cx / NV, y: cy / NV, z: cz / NV - T_MAT / 2 }).depth });
+        // 四周的侧面：床头、床尾、两条床边各一条带，从顶面的边到底面的边
+        const rims: number[][] = [[], [], [], []];
+        for (let i = 0; i < nx; i++) { rims[0].push(i); rims[1].push((ny - 1) * nx + i); }
+        for (let j = 0; j < ny; j++) { rims[2].push(j * nx); rims[3].push(j * nx + nx - 1); }
+        for (const rim of rims) {
+          const mt = new Tris();
+          let rx = 0, ry = 0, rz = 0;
+          // 每个边上顶点一个法向（沿边的方向 × 厚度方向），侧面才不会一格一格地明暗相间
+          const rn = rim.map((v, k): V3 => {
+            const p = at(topP, rim[Math.max(0, k - 1)]);
+            const q = at(topP, rim[Math.min(rim.length - 1, k + 1)]);
+            const t = at(topP, v);
+            const d = at(botP, v);
+            const ax = q[0] - p[0], ay = q[1] - p[1], az = q[2] - p[2];
+            const bx = t[0] - d[0], by = t[1] - d[1], bz = t[2] - d[2];
+            const nx0 = ay * bz - az * by;
+            const ny0 = az * bx - ax * bz;
+            const nz0 = ax * by - ay * bx;
+            const l = Math.hypot(nx0, ny0, nz0) || 1;
+            return [nx0 / l, ny0 / l, nz0 / l];
+          });
+          for (let k = 0; k + 1 < rim.length; k++) {
+            const t0 = at(topP, rim[k]);
+            const t1 = at(topP, rim[k + 1]);
+            const b0 = at(botP, rim[k]);
+            const b1 = at(botP, rim[k + 1]);
+            mt.tri3(t0, t1, b1, rn[k], rn[k + 1], rn[k + 1]);
+            mt.tri3(t0, b1, b0, rn[k], rn[k + 1], rn[k]);
+            medges.push({ a: { x: t0[0], y: t0[1], z: t0[2] }, b: { x: t1[0], y: t1[1], z: t1[2] } });
+            medges.push({ a: { x: b0[0], y: b0[1], z: b0[2] }, b: { x: b1[0], y: b1[1], z: b1[2] } });
+            rx += t0[0] + b0[0]; ry += t0[1] + b0[1]; rz += t0[2] + b0[2];
+          }
+          const n = 2 * (rim.length - 1);
+          matts.push({ data: mt.f32(), depth: cam.project({ x: rx / n, y: ry / n, z: rz / n }).depth });
+        }
+        for (const v of [0, nx - 1, (ny - 1) * nx, NV - 1]) {
+          const t0 = at(topP, v);
+          const b0 = at(botP, v);
+          medges.push({ a: { x: t0[0], y: t0[1], z: t0[2] }, b: { x: b0[0], y: b0[1], z: b0[2] } });
+        }
+      }
+      // 人：平面轮廓按床垫的网格裁成小片，每一片贴在它所在的那个三角形上，抬高 2.5 mm（床垫半透明、后画，人要在它上面）
+      if (c.showBody) {
+        bodyPatches ??= drapeOnGrid(grid, bodyTris());
+        const LIFT = 2.5;
+        const nAt = (v: number): V3 => [topN[v * 3], topN[v * 3 + 1], topN[v * 3 + 2]];
+        for (const pt of bodyPatches) {
+          // 每个角先沿它自己的顶点法向抬高，再按重心坐标取：相邻的片共用顶点，抬起来以后仍然接得上
+          const N = pt.v.map(nAt);
+          const V = pt.v.map((v, k): V3 => { const p = at(topP, v); return [p[0] + N[k][0] * LIFT, p[1] + N[k][1] * LIFT, p[2] + N[k][2] * LIFT]; });
+          const q: V3[] = [];
+          const qn: V3[] = [];
+          for (const [wa, wb, wc] of pt.poly) {
+            q.push([wa * V[0][0] + wb * V[1][0] + wc * V[2][0], wa * V[0][1] + wb * V[1][1] + wc * V[2][1], wa * V[0][2] + wb * V[1][2] + wc * V[2][2]]);
+            qn.push([wa * N[0][0] + wb * N[1][0] + wc * N[2][0], wa * N[0][1] + wb * N[1][1] + wc * N[2][1], wa * N[0][2] + wb * N[1][2] + wc * N[2][2]]);
+          }
+          for (let i = 1; i + 1 < q.length; i++) groups.body.tri3(q[0], q[i], q[i + 1], qn[0], qn[i], qn[i + 1]);
+        }
       }
       renderer.drawDynamicMesh(groups.board.f32(), BOARD[0], BOARD[1]);
       renderer.drawDynamicMesh(groups.tip.f32(), TIP[0], TIP[1]);
@@ -583,7 +652,7 @@ export function BackrestBench({
               {seg(slatN, SLAT_COUNTS.map((n) => ({ key: n, label: String(n), disabled: scheme !== 'slats' })), (k) => setSlatN(k))}
             </div>
             <div className="grp">
-              <LabControlLabel help={['髋与翻身的转轴放在床垫顶面（设计稿的设定，默认）：床垫顶面不挤，板在下面绕一条看不见的轴转、底下张开缝。放在床板面：板直接用铰连起来，床垫在折处被挤（半透明的块会叠在一起）。两种情况下转轴那一层的动作完全一样。膝那道铰两种都在床板面。', 'Hip and tipping pivots at the mattress top (the design draft’s setting, the default): the top is not squeezed, and the boards turn about a pivot above them, opening gaps underneath. Pivots on the boards: the boards are hinged directly and the mattress is squeezed at the folds (the translucent blocks overlap). The motion at the pivot layer is the same either way. The knee hinge is on the boards in both.']} lang={lang}>
+              <LabControlLabel help={['髋与翻身的转轴放在床垫顶面（设计稿的设定，默认）：床垫顶面不挤，板在下面绕一条看不见的轴转，板与板之间在床垫底下张开。放在床板面：板直接用铰连起来，床垫顶面在折处被挤短，画面上叠出一道褶。两种情况下转轴那一层的动作完全一样。膝那道铰两种都在床板面。', 'Hip and tipping pivots at the mattress top (the design draft’s setting, the default): the top is not squeezed, and the boards turn about a pivot above them and move apart under the mattress. Pivots on the boards: the boards are hinged directly and the top of the mattress is squeezed at the folds, which shows as a crease where the surface doubles over. The motion at the pivot layer is the same either way. The knee hinge is on the boards in both.']} lang={lang}>
                 {tx2('转轴在', 'Pivots')}
               </LabControlLabel>
               {seg(axis, [{ key: 'top' as const, label: tx2('床垫顶面', 'Mattress top') }, { key: 'deck' as const, label: tx2('床板面', 'Boards') }], (k) => setAxis(k))}
@@ -601,7 +670,7 @@ export function BackrestBench({
             {slider('tip', '翻', 'Tip', 30, ['向一侧翻转的角度；动作里翻到 20°。板条的切法按 30° / 10° / 20° 这个姿态定，停在别的角度时可以看对不对得上。', 'Angle the bed tilts to one side; 20° in the movement. The slat cuts are set for the 30° / 10° / 20° pose, so other angles show how far they drift.'])}
             <LabFold>
               <div className="grp">
-                <LabControlLabel help={['床垫的不透明度；调到 0 只看床板。床垫按块画，上面那层连续的舒适层没画。', 'Mattress opacity; at 0 only the boards show. The mattress is drawn block by block; the continuous top layer is not drawn.']} lang={lang}>
+                <LabControlLabel help={['床垫的不透明度；调到 0 只看床板。床垫画成一整块，跟着下面的床板走，板缝处平滑过渡；座板远侧那块不抬的三角不带床垫。画的是形，没有算泡沫。', 'Mattress opacity; at 0 only the boards show. The mattress is drawn as one piece that follows the boards under it and is smoothed across the joints; the fixed triangle on the far side of the seat carries none of it. It is a drawn shape, not a foam calculation.']} lang={lang}>
                   {tx2('床垫', 'Mattress')} <b className="v">{Math.round(matt * 100)}%</b>
                 </LabControlLabel>
                 <input type="range" min={0} max={1} step={0.01} value={matt} style={{ width: 92 }} aria-label={tx2('床垫不透明度', 'Mattress opacity')} onChange={(e) => setMatt(Number(e.target.value))} />

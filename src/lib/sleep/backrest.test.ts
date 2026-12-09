@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   A_HEAD, GETUP, HALF, HIP, KNEE, LEN, PELVIS_EDGE, T_MAT,
-  hipStep, lineX, pieces, slatGeom, slatPoly, slatPt, slatState, xf, yCross, type V2, type V3,
+  bedPieces, hipStep, lineX, pieceMap, pieces, slatGeom, slatPoly, slatPt, slatState, xf, yCross, type V2, type V3,
 } from './backrest';
 
 /**
@@ -131,5 +131,33 @@ describe('座板远侧切成板条（设计稿 §13.2）', () => {
     const onHinge = slatPt([-PELVIS_EDGE, 1100, T_MAT], 0.2, st, PELVIS_EDGE);
     const seat = xf([-PELVIS_EDGE, 1100, T_MAT], 'seat', st, PELVIS_EDGE);
     for (let i = 0; i < 3; i++) expect(onHinge[i]).toBeCloseTo(seat[i], 9);
+  });
+});
+
+describe('整张床的分块（Lab 3-1 与床垫共用）', () => {
+  it('各块正好拼满床面；加板条时只有远侧那块不抬的三角不带床垫', () => {
+    const G = slatGeom(PELVIS_EDGE, 6);
+    for (const plan of [bedPieces(0, null), bedPieces(PELVIS_EDGE, null), bedPieces(PELVIS_EDGE, G)]) {
+      expect(plan.reduce((a, p) => a + area(p.poly), 0)).toBeCloseTo(2 * HALF * LEN, 4);
+    }
+    expect(bedPieces(PELVIS_EDGE, null).every((p) => p.carries)).toBe(true);
+    const slats = bedPieces(PELVIS_EDGE, G);
+    expect(slats.filter((p) => !p.carries).map((p) => p.key)).toEqual(['lip-1']);
+    expect(slats.filter((p) => p.role === 'slat').length).toBe(6);
+  });
+
+  it('各块按自己的角色动：板条跟 slatPt，那块三角跟座板', () => {
+    const st = { back: GETUP.back, knee: GETUP.knee, tip: GETUP.tip, side: 1 as const };
+    const G = slatGeom(PELVIS_EDGE, 6);
+    const S = slatState(st, G);
+    const plan = bedPieces(PELVIS_EDGE, G);
+    const p: V3 = [-500, HIP + 150, 0];
+    const s2 = plan.find((q) => q.key === 's-12')!;
+    expect(pieceMap(s2, st, PELVIS_EDGE, T_MAT, S)(p)).toEqual(slatPt(p, S.ang[1], st, PELVIS_EDGE, T_MAT));
+    const lip = plan.find((q) => q.key === 'lip-1')!;
+    const q: V3 = [-590, HIP + 20, 0];
+    expect(pieceMap(lip, st, PELVIS_EDGE, T_MAT, S)(q)).toEqual(xf(q, 'seat', st, PELVIS_EDGE, T_MAT));
+    const pm = plan.find((r) => r.key === 'Pm')!;
+    expect(pieceMap(pm, st, PELVIS_EDGE, T_MAT, S)([-400, 300, 0])).toEqual(xf([-400, 300, 0], 'Pm', st, PELVIS_EDGE, T_MAT));
   });
 });

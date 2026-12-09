@@ -270,3 +270,48 @@ export function slatPoly(G: SlatGeom, k: number): V2[] {
   const c1 = G.cut(k);
   return [[-G.bHip, HIP + c0.near], [-G.bHip, HIP + c1.near], [-HALF, HIP + c1.far], [-HALF, HIP + c0.far]];
 }
+
+// ───────────────────────── 整张床分成哪几块板、各块怎么动（Lab 3-1 与守门共用） ─────────────────────────
+
+/** 平面上的一块床板：role 决定它怎么动 */
+export interface BedPiece {
+  key: string;
+  role: 'tip' | 'back' | 'seat' | 'leg' | 'slat';
+  poly: V2[];
+  /** 第几根板条（1 起） */
+  slat?: number;
+  /** 这块板带不带床垫。座板远侧髋线到第一刀之间那块三角不抬（设计稿 §13.3），床垫不跟它，由旁边的板带过去 */
+  carries: boolean;
+}
+
+/** 一种切法的全部平面块；按往 +X 翻算，往 −X 翻时整体取镜像。G 给了就把座板两侧切成板条 */
+export function bedPieces(bHip: number, G: SlatGeom | null): BedPiece[] {
+  const P = pieces(bHip);
+  const out: BedPiece[] = [];
+  for (const k of ['T', 'Pm', 'Pp', 'B'] as const) {
+    const poly = P[k];
+    if (poly) out.push({ key: k, role: moving(k, 1) ? 'tip' : 'back', poly, carries: true });
+  }
+  if (G) {
+    const b = bHip;
+    out.push({ key: 'seat', role: 'seat', poly: [[-b, HIP], [b, HIP], [b, KNEE], [-b, KNEE]], carries: true });
+    for (const sd of [-1, 1]) {
+      // sd = −1：远侧（跟着翻）；+1：近侧，同样切开、这次不动（往另一边翻时用）
+      const mir = (poly: V2[]): V2[] => (sd < 0 ? poly : poly.map(([x, y]) => [-x, y] as V2).reverse());
+      out.push({ key: `lip${sd}`, role: 'seat', poly: mir([[-HALF, HIP], [-b, HIP], [-HALF, HIP + G.F]]), carries: sd > 0 });
+      for (let k = 1; k <= G.n; k++) out.push({ key: `s${sd}${k}`, role: sd < 0 ? 'slat' : 'seat', poly: mir(slatPoly(G, k)), slat: k, carries: true });
+    }
+  } else {
+    out.push({ key: 'seat', role: 'seat', poly: [[-HALF, HIP], [HALF, HIP], [HALF, KNEE], [-HALF, KNEE]], carries: true });
+  }
+  out.push({ key: 'leg', role: 'leg', poly: [[-HALF, KNEE], [HALF, KNEE], [HALF, LEN], [-HALF, LEN]], carries: true });
+  return out;
+}
+
+/** 这块板上的点（床板坐标）在这个姿态下去到哪。S = 这一刻板条的状态（没切板条时可以不给） */
+export function pieceMap(pc: BedPiece, st: BedPose, bHip: number, zAxis: number, S: SlatState | null): (p: V3) => V3 {
+  if (pc.role === 'slat' && S) { const th = S.ang[(pc.slat ?? 1) - 1]; return (p) => slatPt(p, th, st, bHip, zAxis); }
+  if (pc.role === 'seat' || pc.role === 'slat') return (p) => xf(p, 'seat', st, bHip, zAxis);
+  if (pc.role === 'leg') return (p) => xf(p, 'leg', st, bHip, zAxis);
+  return (p) => xf(p, pc.key, st, bHip, zAxis);
+}
