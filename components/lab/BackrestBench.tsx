@@ -36,7 +36,7 @@ import { planFromHash } from './planHash';
  */
 
 type SchemeKey = 'mid' | 'edge' | 'slats';
-type AxisKey = 'deck' | 'top';
+type AxisKey = 'deck' | 'inner' | 'top';
 type ViewKey = 'axon' | 'foot' | 'left' | 'right' | 'top';
 type Pose = { knee: number; back: number; tip: number };
 type RGB = [number, number, number];
@@ -47,21 +47,32 @@ export const BACKREST_SCHEMES: readonly { key: SchemeKey; bHip: number; zh: stri
   { key: 'slats', bHip: PELVIS_EDGE, zh: '加板条', en: '+ Slats' },
 ];
 const SLAT_COUNTS = [6, 8, 10] as const;
+/**
+ * 髋与翻身的转轴高出床板面多少（毫米）。2026-12-10 作者选了做法一：转轴在床垫上面那层连续层里，高出床板面 195，
+ * 床垫底面在髋处开横槽（项目三_背板运动表.md §4、项目三_床架机构设计.md），默认就用它；另两档留着对照。
+ */
+const AXIS_Z: Record<AxisKey, number> = { deck: 0, inner: 195, top: T_MAT };
 const PLATE = 25; // 床板厚（画图用）
 const BAR_OUT = 16; // 直杆在床边外面多远
 
 /**
- * 一遍床体动作（2026-12-07 照案例页「用于唤醒的床体动作」改）：腿 10° → 上身 30° → 向一侧翻 20° → 放平。
- * 动作的作用是唤醒，做完就放平，人一直躺着。前三步的时长取设计稿 §7 的目标值，放平快放。
+ * 一遍床体动作：腿 10° → 上身 30° → 向一侧翻 20° → 停住 → 依次放平。动作的作用是唤醒，做完就放平，人一直躺着。
+ * 2026-12-10 按床架机构设计（项目三_床架机构设计.md 第七版，立体查看页 scripts/sleep-backrest/frame-3d/scene.ts 的 SEQ）改：
+ * 翻之前停 3 s（杠杆顶上、锥销拔出，板不动），放平按倒过来的顺序一步一步来（先翻回、锁上，再放背、放腿），
+ * 时长与那边逐段相同；只把机构那两步并成一段、不写零件。
  */
 type Step = { to: Partial<Pose>; dur: number; zh: string; en: string };
 const SEQ: Step[] = [
-  { to: {}, dur: 1.6, zh: '平躺', en: 'Flat' },
+  { to: {}, dur: 1.5, zh: '平躺', en: 'Flat' },
   { to: { knee: GETUP.knee }, dur: 5, zh: '1 · 腿抬起 10°', en: '1 · Legs raised 10°' },
   { to: { back: GETUP.back }, dur: 7, zh: '2 · 上身抬起 30°', en: '2 · Upper body raised 30°' },
+  { to: {}, dur: 3, zh: '翻之前先解锁', en: 'Unlocking the tilt' },
   { to: { tip: GETUP.tip }, dur: 7, zh: '3 · 向一侧翻转 20°', en: '3 · Tilted 20° to one side' },
-  { to: {}, dur: 1.6, zh: '停住', en: 'Hold' },
-  { to: { knee: 0, back: 0, tip: 0 }, dur: 6, zh: '4 · 放平', en: '4 · Back to flat' },
+  { to: {}, dur: 2.5, zh: '停住', en: 'Hold' },
+  { to: { tip: 0 }, dur: 5, zh: '4 · 翻回', en: '4 · Tilted back' },
+  { to: {}, dur: 1.5, zh: '锁上', en: 'Locked' },
+  { to: { back: 0 }, dur: 5, zh: '5 · 放下上身', en: '5 · Upper body lowered' },
+  { to: { knee: 0 }, dur: 5, zh: '6 · 放下腿', en: '6 · Legs lowered' },
 ];
 const SEQ_T = SEQ.reduce((a, s) => a + s.dur, 0);
 const ease = (u: number) => u * u * (3 - 2 * u);
@@ -179,13 +190,13 @@ class Tris {
 
 const COPY = {
   zh: {
-    aria: '项目三用于唤醒的床体动作：床板、床垫与人的立体模型；腿抬起 10°（膝往上拱）、上身抬起 30°、向一侧翻转 20°，然后放平；可切切法、方向、板条数、转轴放在哪一层，可拖拽旋转',
+    aria: '项目三用于唤醒的床体动作：床板、床垫与人的立体模型；腿抬起 10°（膝往上拱）、上身抬起 30°、向一侧翻转 20°，然后翻回、放下上身、放下腿；可切切法、方向、板条数、转轴放在哪一层，可拖拽旋转',
     kicker: '实验 3-1 / 项目三',
     title: '背板怎么抬',
     sub: { mid: '第一版 · 两条斜线从髋的中点出发', edge: '两条斜线从骨盆外缘出发，在下背交叉', slats: '骨盆外缘 · 座板远侧切成板条，往膝一级级降到 0' },
     hint: '拖拽旋转 · 右键平移 · 滚轮缩放（放大后）',
     dir: { 1: '向右侧翻转', [-1]: '向左侧翻转' } as Record<number, string>,
-    axis: { deck: '转轴在床板面', top: '转轴在床垫顶面' },
+    axis: { deck: '转轴在床板面', inner: '转轴高出床板 195（选定）', top: '转轴在床垫顶面' },
     corner: '远侧髋角',
     up: '高',
     fwd: '往脚',
@@ -195,13 +206,13 @@ const COPY = {
     noGl: '这台机器跑不了 3D',
   },
   en: {
-    aria: 'Project III, the bed movement for waking: a 3D model of the bed boards, mattress and a person; the legs rise 10° with the knee rising, the upper body 30°, the bed tilts 20° to one side, then returns to flat; the cut pattern, direction, number of slats and the layer the pivots sit on can be switched; drag to orbit',
+    aria: 'Project III, the bed movement for waking: a 3D model of the bed boards, mattress and a person; the legs rise 10° with the knee rising, the upper body 30°, the bed tilts 20° to one side, then tilts back and lowers the upper body and the legs; the cut pattern, direction, number of slats and the layer the pivots sit on can be switched; drag to orbit',
     kicker: 'Lab 3-1 / Project III',
     title: 'How the backrest lifts',
     sub: { mid: 'First draft · both diagonals start at the middle of the hip line', edge: 'Both diagonals start at the pelvis edges and cross at the lower back', slats: 'Pelvis edge · the far side of the seat cut into slats that step down to the knee' },
     hint: 'Drag to orbit · right-drag to pan · wheel zooms when expanded',
     dir: { 1: 'Tilts to the right', [-1]: 'Tilts to the left' } as Record<number, string>,
-    axis: { deck: 'Pivots on the boards', top: 'Pivots at the mattress top' },
+    axis: { deck: 'Pivots on the boards', inner: 'Pivots 195 above the boards (chosen)', top: 'Pivots at the mattress top' },
     corner: 'Far hip corner',
     up: 'up',
     fwd: 'toward feet',
@@ -229,7 +240,7 @@ export function BackrestBench({
   const [scheme, setScheme] = useState<SchemeKey>('slats');
   const [side, setSide] = useState<1 | -1>(1);
   const [slatN, setSlatN] = useState<(typeof SLAT_COUNTS)[number]>(6);
-  const [axis, setAxis] = useState<AxisKey>('top');
+  const [axis, setAxis] = useState<AxisKey>('inner');
   const [paused, setPaused] = useState(false);
   const [pose, setPose] = useState<Pose>({ knee: 0, back: 0, tip: 0 });
   const [stage, setStage] = useState(0);
@@ -270,9 +281,9 @@ export function BackrestBench({
     }
     const renderer = R;
 
-    // 平面块与床垫的权重按（方案, 板条数）缓存；板条几何按（板条数, 转轴层）缓存
-    // 权重两套：转轴所在那一层的（过渡带窄）与另一层的（宽），见 mattress.ts 的 blendAt
-    const planCache = new Map<string, { plan: BedPiece[]; sup: number[]; ref: V2[]; near: MattressSkin; far: MattressSkin }>();
+    // 平面块与床垫的权重按（方案, 板条数, 转轴高度）缓存；板条几何按（板条数, 转轴高度）缓存
+    // 床垫顶面、底面各一套权重：离转轴那一层越远，板缝处的过渡带越宽，见 mattress.ts 的 blendAt
+    const planCache = new Map<string, { plan: BedPiece[]; sup: number[]; ref: V2[]; top: MattressSkin; bot: MattressSkin }>();
     // 床垫的网格对各种切法都一样：顶面、底面的顶点与法向各一份缓冲，人贴在顶面上的小片只裁一次
     const grid = mattressGrid();
     const NV = grid.nx * grid.ny;
@@ -301,21 +312,22 @@ export function BackrestBench({
       const c = cfg.current;
       const sch = BACKREST_SCHEMES.find((s) => s.key === c.scheme)!;
       const b = sch.bHip;
-      const Z = c.axis === 'top' ? T_MAT : 0;
+      const Z = AXIS_Z[c.axis];
       const G = geoOf(b, c.slatN, Z);
-      const planKey = `${c.scheme}:${c.slatN}`;
+      const planKey = `${c.scheme}:${c.slatN}:${Z}`;
       let pc0 = planCache.get(planKey);
       if (!pc0) {
         const plan0 = bedPieces(b, c.scheme === 'slats' ? G : null);
         const sup = plan0.map((pc, i) => (pc.carries ? i : -1)).filter((i) => i >= 0);
         const polys = sup.map((i) => plan0[i].poly);
-        const [near, far] = mattressSkins(polys, [blendAt(0, 0), blendAt(T_MAT, 0)]);
-        pc0 = { plan: plan0, sup, ref: polys.map(polyCentre), near, far };
+        // 转轴在床板面或床垫顶面时与此前逐位相同（那两档原来是按「转轴那一层窄、另一层宽」两套互换取的）
+        const [bot, top] = mattressSkins(polys, [blendAt(0, Z), blendAt(T_MAT, Z)]);
+        pc0 = { plan: plan0, sup, ref: polys.map(polyCentre), top, bot };
         planCache.set(planKey, pc0);
       }
       const { plan, sup } = pc0;
-      const skinTop = Z === T_MAT ? pc0.near : pc0.far;
-      const skinBot = Z === T_MAT ? pc0.far : pc0.near;
+      const skinTop = pc0.top;
+      const skinBot = pc0.bot;
       const st: BedPose = { back: P.back, knee: P.knee, tip: P.tip, side: 1 };
       const S = slatState(st, G);
       const sx = -c.side; // 先按往 +X 翻算，再按方向取镜像；渲染器要的 x 再取一次反（文件头）
@@ -468,7 +480,7 @@ export function BackrestBench({
         if (c.scheme === 'slats') ax.push({ a: vec(xf([-b, HIP, Z], 'seat', st, b, Z)), b: vec(xf([-b, KNEE, Z], 'seat', st, b, Z)) });
         renderer.drawLines(ax, C_AXIS, 0.012);
       }
-      // 直杆（示意）：只在转轴放在床板面时画——转轴放在床垫顶面时，板在转轴下面 245，背板角走的是另一条路
+      // 直杆（示意，12-06 的设想；12-10 的床架设计里板条改由凸轮轴带）：只在转轴放在床板面时画——转轴高出床板时背板角走的是另一条路
       if (c.scheme === 'slats' && c.showBar && Z === 0) {
         const xb = -HALF - BAR_OUT;
         const bar = (fwd: number): V3 => xf([xb, HIP + fwd, Z - PLATE + S.barTop(fwd)], 'seat', st, b, Z);
@@ -652,10 +664,10 @@ export function BackrestBench({
               {seg(slatN, SLAT_COUNTS.map((n) => ({ key: n, label: String(n), disabled: scheme !== 'slats' })), (k) => setSlatN(k))}
             </div>
             <div className="grp">
-              <LabControlLabel help={['髋与翻身的转轴放在床垫顶面（设计稿的设定，默认）：床垫顶面不挤，板在下面绕一条看不见的轴转，板与板之间在床垫底下张开。放在床板面：板直接用铰连起来，床垫顶面在折处被挤短，画面上叠出一道褶。两种情况下转轴那一层的动作完全一样。膝那道铰两种都在床板面。', 'Hip and tipping pivots at the mattress top (the design draft’s setting, the default): the top is not squeezed, and the boards turn about a pivot above them and move apart under the mattress. Pivots on the boards: the boards are hinged directly and the top of the mattress is squeezed at the folds, which shows as a crease where the surface doubles over. The motion at the pivot layer is the same either way. The knee hinge is on the boards in both.']} lang={lang}>
+              <LabControlLabel help={['髋与翻身的转轴放在哪一层。高出床板 195（12-10 选定的做法，默认）：转轴在床垫上面那层连续的层里，床垫顶面在髋处只被挤短 17 mm；板在下面绕一条看不见的轴转，髋处板与板在床垫底下张开约 133 mm，由床垫底面开的横槽吃掉（槽没画）。床垫顶面：顶面不挤，底下张开得更多。床板面：板直接用铰连起来，床垫顶面在折处被挤短，画面上叠出一道褶。三种放法下转轴那一层的动作完全一样；膝那道铰都在床板面。', 'Which layer the hip and tipping pivots sit in. 195 above the boards (the version chosen on 12-10, the default): the pivots sit in the continuous upper layer of the mattress, so its top is squeezed by only 17 mm at the hip; the boards turn about a pivot above them and open about 133 mm apart under the mattress at the hip, taken up by crosswise grooves cut in the mattress underside (not drawn). Mattress top: the top is not squeezed, and the gap underneath is wider. Boards: the boards are hinged directly and the top is squeezed at the folds, which shows as a crease. The motion at the pivot layer is the same in all three; the knee hinge is on the boards in each.']} lang={lang}>
                 {tx2('转轴在', 'Pivots')}
               </LabControlLabel>
-              {seg(axis, [{ key: 'top' as const, label: tx2('床垫顶面', 'Mattress top') }, { key: 'deck' as const, label: tx2('床板面', 'Boards') }], (k) => setAxis(k))}
+              {seg(axis, [{ key: 'inner' as const, label: tx2('高出床板 195', '195 up') }, { key: 'top' as const, label: tx2('床垫顶面', 'Mattress top') }, { key: 'deck' as const, label: tx2('床板面', 'Boards') }], (k) => setAxis(k))}
             </div>
           </div>
           <div className="lab-ctl__row">
@@ -678,7 +690,7 @@ export function BackrestBench({
               <div className="grp">
                 <label><input type="checkbox" checked={showBody} onChange={(e) => setShowBody(e.target.checked)} />{tx2('人', 'Person')}</label>
                 <label><input type="checkbox" checked={showAxes} onChange={(e) => setShowAxes(e.target.checked)} />{tx2('转轴', 'Pivots')}</label>
-                <label title={tx2('示意：直杆在远侧床边外面，膝那头一个支点，背板角上一根销插在杆的长槽里带着杆转；只在转轴放在床板面时画（这根杆是按板那一层的转轴算的）', 'Sketch: a bar outside the far edge, pivoted at the knee end and carried by a pin on the back corner in a slot; drawn only with the pivots on the boards (it is worked out for pivots at the board layer)')}>
+                <label title={tx2('12-06 的示意：直杆在远侧床边外面，膝那头一个支点，背板角上一根销插在杆的长槽里带着杆转；只在转轴放在床板面时画（这根杆是按板那一层的转轴算的）。12-10 的床架设计里板条改由一根凸轮轴带', 'A sketch from 12-06: a bar outside the far edge, pivoted at the knee end and carried by a pin on the back corner in a slot; drawn only with the pivots on the boards (it is worked out for pivots at the board layer). In the frame design of 12-10 the slats are driven by a cam shaft instead')}>
                   <input type="checkbox" checked={showBar} disabled={scheme !== 'slats'} onChange={(e) => setShowBar(e.target.checked)} />{tx2('直杆', 'Bar')}
                 </label>
                 <label><input type="checkbox" checked={persp} onChange={(e) => { setPersp(e.target.checked); apiRef.current?.setPersp(e.target.checked); }} />{tx2('透视', 'Perspective')}</label>

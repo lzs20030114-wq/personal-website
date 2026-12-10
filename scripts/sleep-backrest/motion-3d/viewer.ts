@@ -37,7 +37,7 @@ const SIDE = 1; // 往人的右手边（出口）翻
 // ───────────── 步序（项目三_背板运动表.md §2）─────────────
 type Seg = { name: string; dur: number; to: Partial<Pose>; move: Move; group: string };
 const st = {
-  h: T_MAT as number,
+  h: 195 as number, // 2026-12-10 作者选了做法一（转轴高出床板面 195），打开就停在这一档
   back: GETUP.back as number,
   knee: GETUP.knee as number,
   pre: false,
@@ -502,8 +502,8 @@ function draw(P: Pose, stage: number): void {
 // ───────────── 面板 ─────────────
 const f0 = (v: number) => (Math.abs(v) < 0.5 ? '0' : v.toFixed(0));
 const PRACTICES = [
-  { key: 'now', name: '现在的设定', sub: '转轴在床垫顶面 · h 220 · 背 30 腿 10', h: 220, back: 30, knee: 10 },
-  { key: 'p1', name: '做法一', sub: '转轴在上面 50 的连续层里 · h 195 · 底面髋处开横槽（槽图上不画）', h: 195, back: 30, knee: 10 },
+  { key: 'now', name: '原来的设定', sub: '转轴在床垫顶面 · h 220 · 背 30 腿 10', h: 220, back: 30, knee: 10 },
+  { key: 'p1', name: '做法一（选定）', sub: '转轴在上面 50 的连续层里 · h 195 · 底面髋处开横槽（槽图上不画）', h: 195, back: 30, knee: 10 },
   { key: 'p2', name: '做法二', sub: '转轴在厚度一半 · h 110 · 不开槽', h: 110, back: 30, knee: 10 },
   { key: 'p3', name: '做法三', sub: '少折 · 背 20 腿 5 · h 220', h: 220, back: 20, knee: 5 },
 ];
