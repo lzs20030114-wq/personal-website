@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>床架机构 · 立体</title>
+<meta name="claude:search" content="一张会抬背、抬腿、往一侧翻的床的床架机构立体模型：床板半透明，下面的圆弧槽板、滚轮、三根推杆、翻身杠杆、锥销与凸轮鼓、带板条的凸轮轴跟着动作一起动，可拖动旋转、按步播放、点零件单独看。深色底，石板蓝标出这一步在出力的件，琥珀标出拔出的锥销。也可以叫电动床机构演示或床架结构示意。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 站上 /lab 深色外壳的几样颜色；项目三石板蓝 = 这一步在出力、在动的件，琥珀只给拔出的锥销 */
+:root {
+  --bg: oklch(0.19 0.032 228);
+  --panel: oklch(0.235 0.026 220);
+  --panel-2: oklch(0.27 0.024 214);
+  --ink: oklch(0.95 0.032 120);
+  --soft: oklch(0.82 0.03 160);
+  --mute: oklch(0.68 0.028 175);
+  --line: oklch(0.95 0.032 120 / 0.11);
+  --line-2: oklch(0.95 0.032 120 / 0.24);
+  --slate: oklch(0.8 0.06 235);
+  --amber: oklch(0.82 0.13 75);
+  --rose: oklch(0.74 0.13 356);
+  --sans: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.5 var(--sans); }
+.wrap { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 0; min-height: 100vh; }
+.fig { position: relative; display: flex; flex-direction: column; }
+.fig header { padding: 16px 20px 6px; }
+.fig h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: 0.01em; }
+.fig .sub { color: var(--mute); margin-top: 2px; }
+.cv-box { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 12px; }
+.cvw { position: relative; width: 100%; max-width: 1140px; aspect-ratio: 760 / 540; }
+canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+#tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.tag { position: absolute; transform: translate(0, -50%); white-space: nowrap; font-size: 12px; line-height: 1.3; padding: 1px 5px; border-radius: 3px; background: oklch(0.19 0.032 228 / 0.72); color: var(--soft); }
+.tag.left { transform: translate(-100%, -50%); }
+.tag.ref { color: var(--mute); transform: translate(-50%, -50%); background: transparent; }
+.tag.axis { color: oklch(0.85 0.07 235); }
+.tag.axis.dim { color: oklch(0.6 0.03 235); }
+.tag.gap { color: var(--amber); transform: translate(-50%, -50%); }
+.tag.top { color: var(--rose); transform: translate(-50%, -50%); }
+.tag.mark { color: var(--ink); }
+canvas:active { cursor: grabbing; }
+.hud { position: absolute; left: 24px; bottom: 14px; color: var(--mute); font-size: 12px; pointer-events: none; }
+.hud b { color: var(--ink); font-weight: 600; font-family: var(--mono); }
+.stage { position: absolute; left: 24px; top: 8px; font-size: 14px; color: var(--slate); pointer-events: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 4px 20px 16px; color: var(--mute); font-size: 12px; }
+.legend i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 2px; }
+.legend .dot { width: 8px; height: 8px; border-radius: 50%; }
+aside { background: var(--panel); border-left: 1px solid var(--line); padding: 14px 16px 24px; overflow-y: auto; max-height: 100vh; position: sticky; top: 0; }
+h2 { font-size: 12px; font-weight: 600; color: var(--soft); margin: 16px 0 6px; letter-spacing: 0.04em; }
+h2:first-child { margin-top: 0; }
+button { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line-2); border-radius: 4px; padding: 3px 9px; cursor: pointer; }
+button:hover { border-color: var(--ink); }
+button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.prac { display: block; width: 100%; text-align: left; padding: 6px 10px; margin-bottom: 5px; }
+.prac b { display: block; font-weight: 600; }
+.prac span { display: block; color: var(--mute); font-size: 12px; }
+.prac.on span { color: var(--bg); opacity: 0.8; }
+.row-btn { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.row-btn .lab { color: var(--mute); margin-right: 4px; }
+.play { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+input[type=range] { width: 100%; accent-color: var(--slate); }
+ol { list-style: none; margin: 6px 0 0; padding: 0; border-top: 1px solid var(--line); }
+ol li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 6px; border-bottom: 1px solid var(--line); cursor: pointer; color: var(--soft); }
+ol li em { font-style: normal; color: var(--mute); font-family: var(--mono); font-size: 12px; }
+ol li.pre { color: var(--mute); font-size: 12px; padding-left: 14px; }
+ol li.cur { background: var(--panel-2); color: var(--ink); box-shadow: inset 2px 0 0 var(--slate); }
+.reads .row { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.reads .row span { color: var(--soft); }
+.reads .row b { font-family: var(--mono); font-weight: 600; white-space: nowrap; }
+.reads .row.gap span, .reads .row.gap b { color: var(--amber); }
+.pose { font-family: var(--mono); color: var(--ink); margin-bottom: 4px; }
+.checks label { display: inline-flex; gap: 4px; align-items: center; margin: 2px 12px 2px 0; color: var(--soft); }
+.note { color: var(--mute); font-size: 12px; margin-top: 6px; }
+#nogl { padding: 40px; color: var(--amber); }
+@media (max-width: 900px) {
+  .wrap { grid-template-columns: 1fr; }
+  aside { max-height: none; position: static; border-left: 0; border-top: 1px solid var(--line); }
+}
+#tags .tag { pointer-events: auto; cursor: pointer; transform: translate(-50%, -50%); font-family: var(--mono); font-weight: 600; color: var(--ink); border: 1px solid var(--line-2); padding: 0 5px; min-width: 18px; text-align: center; }
+#tags .tag:hover, #tags .tag.on { background: var(--slate); color: var(--bg); border-color: var(--slate); }
+.part { display: flex; gap: 8px; width: 100%; text-align: left; padding: 3px 8px; margin-bottom: 3px; border-color: var(--line); }
+.part b { font-family: var(--mono); min-width: 18px; color: var(--mute); }
+.part.on b { color: var(--bg); }
+#pnote { min-height: 4.5em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="fig">
+    <header>
+      <h1>床架机构 · 立体</h1>
+      <div class="sub">做法一：四类转轴都在床垫里、高出床板面 195。床板下面装圆心落在转轴上的圆弧槽，滚轮在槽里走，板就绕那条看不见的轴转。床板画成半透明，床垫不画。</div>
+    </header>
+    <div class="cv-box">
+      <div class="cvw">
+        <canvas id="cv" width="1520" height="1080" aria-label="项目三床架机构的立体模型：床板下的圆弧槽、滚轮、推杆、翻身杠杆、锥销与凸轮轴，按步序播放，可拖拽旋转"></canvas>
+        <div id="tags"></div>
+      </div>
+      <div class="stage" id="stage"></div>
+      <div class="hud">拖拽转动 · 右键平移 · 滚轮缩放 · 点编号单独看那个件</div>
+      <div id="nogl" hidden>这台机器跑不了 WebGL。</div>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--slate)"></i>这一步在出力、在动的件与板</span>
+      <span><i style="background:oklch(0.72 0.005 100)"></i>跟着板动、这一步不动的件</span>
+      <span><i style="background:oklch(0.42 0.005 230)"></i>床架（不动）</span>
+      <span><i style="background:var(--amber)"></i>拔出的锥销</span>
+      <span><i style="background:oklch(0.82 0.07 235)"></i>转轴（虚线，在床垫里；这一步在转的那条亮）</span>
+    </div>
+  </div>
+  <aside>
+    <h2>播放</h2>
+    <div class="play">
+      <button id="play">暂停</button>
+      <button id="again">从头</button>
+      <span id="speed" class="row-btn"><button data-v="0.5">×0.5</button><button data-v="1" class="on">×1</button><button data-v="2">×2</button></span>
+    </div>
+    <div id="side" class="row-btn" style="margin:6px 0"></div>
+    <input id="scrub" type="range" min="0" max="40" step="0.01" value="0" aria-label="时间">
+    <ol id="steps"></ol>
+
+    <h2>分开看</h2>
+    <div id="topics" class="row-btn"></div>
+    <h2>零件（编号对设计稿 §3）</h2>
+    <div id="parts"></div>
+    <div class="note" id="pnote"></div>
+
+    <h2>读数</h2>
+    <div class="reads" id="reads"></div>
+    <div class="note">单位 mm。推杆的力、电机都是估算，见设计稿 §2、§3。托架、座板框、床架的梁是为了让件连得上补的示意，截面没定。</div>
+
+    <h2>显示</h2>
+    <div class="row-btn"><span class="lab">床板 <b id="boardsv">22%</b></span></div>
+    <input id="boards" type="range" min="0" max="1" step="0.01" value="0.22" aria-label="床板不透明度">
+    <div class="checks">
+      <label><input type="checkbox" id="fixed" checked> 床架</label>
+      <label><input type="checkbox" id="axes" checked> 转轴</label>
+      <label><input type="checkbox" id="tagsOn" checked> 编号</label>
+    </div>
+    <h2>视角</h2>
+    <div id="views" class="row-btn"></div>
+  </aside>
+</div>
+<script>/*__JS__*/</script>
+</body>
+</html>
