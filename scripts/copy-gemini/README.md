@@ -25,15 +25,15 @@
 ## 平时怎么用
 
 ```
-npm run copy:gemini -- list    project-ii zh                  # 看各节编号、每节可改几段
-npm run copy:gemini -- rewrite project-ii zh                  # 改全文
-npm run copy:gemini -- rewrite project-ii zh --section 2,3    # 只改第 2、3 节
-npm run copy:gemini -- rewrite project-ii zh --note "这一节再精简一些"
-npm run copy:gemini -- rewrite project-ii zh --dry-run        # 不调用 API，只看要发出去什么
-npm run copy:gemini -- apply   project-ii zh                  # 用最近一次草稿覆盖原文件
+npm run copy:gemini -- list    letting-agent zh                  # 看各节编号、每节可改几段
+npm run copy:gemini -- rewrite letting-agent zh                  # 改全文
+npm run copy:gemini -- rewrite letting-agent zh --section 2,3    # 只改第 2、3 节
+npm run copy:gemini -- rewrite letting-agent zh --note "这一节再精简一些"
+npm run copy:gemini -- rewrite letting-agent zh --dry-run        # 不调用 API，只看要发出去什么
+npm run copy:gemini -- apply   letting-agent zh                  # 用最近一次草稿覆盖原文件
 ```
 
-slug：`reincarnation-machine` = 项目一，`project-ii` = 项目二。语言：`zh` / `en`，两侧各改各的。
+slug：`reincarnation-machine` = 项目一，`letting-agent` = 项目二（Letting Agent）。语言：`zh` / `en`，两侧各改各的。
 
 每次 rewrite 在 `.local/copy-drafts/<slug>-<语言>/<时间>/` 下留四个文件：
 

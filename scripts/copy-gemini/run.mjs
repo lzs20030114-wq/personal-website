@@ -30,7 +30,7 @@ const USAGE = `用法：
       --dry-run         只生成请求内容，不调用 API（不需要 key）
   npm run copy:gemini -- apply   <slug> <zh|en> [--run <时间戳>]   用草稿覆盖原文件
 
-slug：reincarnation-machine（项目一）· project-ii（项目二）`;
+slug：reincarnation-machine（项目一）· letting-agent（项目二）`;
 
 // ---------- 入口 ----------
 
@@ -65,7 +65,8 @@ try {
   }
 } catch (e) {
   console.error(`\n出错：${e.message}`);
-  process.exit(1);
+  // 不用 process.exit：Windows 上 fetch 的连接还没关时强退会触发 libuv 断言
+  process.exitCode = 1;
 }
 
 // ---------- 命令 ----------
@@ -343,6 +344,15 @@ async function request(url, init) {
     }
     if (r.ok) return r.json();
     const text = await r.text();
+    // 额度用完（免费档额度为 0、按天的额度耗尽）不会自己恢复，重试只是白等
+    if (r.status === 429 && /free_tier|per day|limit: 0|billing/i.test(text)) {
+      const free = /free_tier/i.test(text);
+      throw new Error(
+        free
+          ? '这个 key 在免费档，这个模型的免费额度用完了（或本来就是 0）。去 Google AI Studio 给项目绑定结算账号开通付费档，或在 .env.local 换一个有免费额度的模型。'
+          : `额度用完了，重试也不会恢复。Google 原文：${text.slice(0, 400)}`,
+      );
+    }
     if ([429, 500, 502, 503, 504].includes(r.status) && attempt < waits.length) {
       console.log(`  Google 返回 ${r.status}，${waits[attempt]} 秒后重试…`);
       await sleep(waits[attempt]);
