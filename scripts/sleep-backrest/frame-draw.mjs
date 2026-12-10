@@ -7,7 +7,7 @@
 //   bed-frame-slat  第 1 根板条处的横剖：R 270 圆弧板、钢杆上的滚轮
 //
 // 用法：node scripts/sleep-backrest/frame-draw.mjs [输出目录=项目三_床架机构]
-import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -294,11 +294,16 @@ for (const [name, p] of files) writeFileSync(join(OUT, `${name}.svg`), p.svg);
 const browsers = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'];
 const exe = browsers.find((p) => existsSync(p));
 if (!exe) console.log('（没有找到 Chrome / Edge，只出 SVG）');
-else for (const [name, p] of files) {
-  const html = join(OUT, `.${name}.html`);
-  writeFileSync(html, `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;overflow:hidden}svg{display:block}</style></head><body>${p.svg}</body></html>`);
-  const r = spawnSync(exe, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=2', `--window-size=${Math.ceil(p.W)},${Math.ceil(p.H)}`, `--screenshot=${join(OUT, `${name}.png`)}`, pathToFileURL(html).href], { stdio: 'pipe' });
-  if (r.status !== 0) console.log(name, 'PNG 失败', String(r.stderr).slice(0, 300));
-  rmSync(html);
+else {
+  // 中间的 HTML 写到系统临时目录，不落在仓库里（12-10 有四个被一起提交过）
+  const tmpPng = mkdtempSync(join(tmpdir(), 'frame-draw-'));
+  const extra = process.getuid?.() === 0 ? ['--no-sandbox'] : [];
+  for (const [name, p] of files) {
+    const html = join(tmpPng, `${name}.html`);
+    writeFileSync(html, `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;overflow:hidden}svg{display:block}</style></head><body>${p.svg}</body></html>`);
+    const r = spawnSync(exe, ['--headless=new', ...extra, '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=2', `--window-size=${Math.ceil(p.W)},${Math.ceil(p.H)}`, `--screenshot=${join(OUT, `${name}.png`)}`, pathToFileURL(html).href], { stdio: 'pipe' });
+    if (r.status !== 0) console.log(name, 'PNG 失败', String(r.stderr).slice(0, 300));
+  }
+  try { rmSync(tmpPng, { recursive: true, force: true }); } catch { /* Windows 上浏览器可能还占着文件，留在临时目录里无妨 */ }
 }
 console.log('已出', files.map(([n]) => n).join(', '), '→', OUT);

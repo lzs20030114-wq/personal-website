@@ -5,8 +5,10 @@
 // 全部从 src/lib/sleep/backrest.ts（与 Lab 3-1、draft.mjs、lip-check.mjs 同一份）现算，一个数不改。
 // 另算「床垫不切以后，髋线处床板张开的约 150 mm 从哪来」：几种做法各自的数。
 //
-// 用法：node scripts/sleep-backrest/motion.mjs [输出 JSON 路径]
-//   不给路径只打表；给了另写一份 JSON，出图脚本 motion-draw.mjs 读它。
+// 用法：node scripts/sleep-backrest/motion.mjs [输出 JSON 路径] [--h 195]
+//   不给路径只打表；给了另写一份 JSON。
+//   --h 转轴高出床板面多少。缺省取 backrest.ts 的 Z_PIVOT（195，作者 12-10 选定的做法一）；
+//   --h 220 就是 12-10 上午第一版运动表用的「转轴在床垫顶面」，数与那一版逐个相同。
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,38 +18,45 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const server = await createServer({ root, configFile: false, server: { middlewareMode: true, watch: null, hmr: false }, appType: 'custom', logLevel: 'error' });
 const BR = await server.ssrLoadModule('/src/lib/sleep/backrest.ts');
 await server.close();
-const { HIP, KNEE, LEN, HALF, T_MAT, A_HEAD, PELVIS_EDGE: b, GETUP, sub, deg, xf, tipAxis, tipSign, yCross, slatGeom, slatState, slatPt } = BR;
+const { HIP, KNEE, LEN, HALF, T_MAT, A_HEAD, Z_PIVOT, PELVIS_EDGE: b, GETUP, sub, deg, xf, tipAxis, tipSign, yCross, slatGeom, slatState, slatPt } = BR;
+
+const flag = (k, d) => { const i = process.argv.indexOf(k); return i > 1 ? process.argv[i + 1] : d; };
+const HZ = Number(flag('--h', Z_PIVOT)); // 髋、翻身、板条三类转轴高出床板面多少
+const OUT_JSON = process.argv.slice(2).find((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--h');
+const WHERE = HZ === T_MAT ? '床垫顶面' : HZ === 0 ? '床板面' : `床垫顶面往下 ${T_MAT - HZ}`;
 
 const PLATE = 25; // 床板厚
 const N = 6;
 const f1 = (v) => (Math.abs(v) < 0.05 ? '0' : v.toFixed(1));
 const rad2deg = (r) => (r * 180) / Math.PI;
 const dist = (p, q) => Math.hypot(...sub(p, q));
-const out = {};
+const out = { h: HZ };
 
 // ───────────────────────── 0. 动作的步序与时长 ─────────────────────────
 // 设计稿 §7、§8：到点前三小步（假设，可删）→ 腿 → 背 → 翻 → 人自己下床或躺着 → 放平。
-// Lab 3-1 的播放（12-07 起动作的作用是唤醒，做完放平）没有三小步，背 0° → 30° 一次走完，放平 6 s。
+// 12-10 床架机构设计定了两件：翻之前停约 3 s（杠杆顶上、拔销，板不动）；放平倒着一样一样来
+// （翻回 → 插销锁上 → 放背 → 放腿），因为锥销只在三角板放平时插得进。Lab 3-1 与床架立体页逐段同时长。
 const STEPS = [
   { k: 'pre', zh: '到点前 9 / 6 / 3 分钟，背各抬一小下', to: { back: 10 }, dur: '3 × 约 1 s', note: '设计稿 §8 的假设，可整段删掉；删了背从 0° 起' },
   { k: 'knee', zh: '腿（座板）抬起', from: { knee: 0 }, to: { knee: 10 }, dur: '约 5 s', note: '先抬膝再抬背，人不往床尾滑' },
   { k: 'back', zh: '背抬起', from: { back: 10 }, to: { back: 30 }, dur: '约 7 s', note: '有三小步时 10° → 30°；没有时 0° → 30°' },
-  { k: 'tip', zh: '往出口那边翻', from: { tip: 0 }, to: { tip: 20 }, dur: '约 7 s', note: '插销先选好边（只能在放平时换）' },
-  { k: 'flat', zh: '放平：先翻回，再背，再腿', to: { back: 0, knee: 0, tip: 0 }, dur: '建议各 ≥ 5 s', note: '倒着走；设计稿离床后约 60 s，Lab 播放 6 s' },
+  { k: 'unlock', zh: '解锁：杠杆顶上、拔出要翻那条斜线上的两根锥销', to: {}, dur: '约 3 s', note: '板不动；12-10 床架机构设计加的一步' },
+  { k: 'tip', zh: '往出口那边翻', from: { tip: 0 }, to: { tip: 20 }, dur: '约 7 s', note: '锥销先选好边（只能在放平时换）' },
+  { k: 'flat', zh: '放平：翻回 → 锁上 → 放背 → 放腿', to: { back: 0, knee: 0, tip: 0 }, dur: '5 + 1.5 + 5 + 5 s', note: '倒着走，锥销只在三角板放平时插得进；时长是演示值，可调' },
 ];
 out.steps = STEPS;
 
 // ───────────────────────── 1. 每块板绕哪条轴 ─────────────────────────
-const tip = tipAxis(1, b);
+const tip = tipAxis(1, b, HZ);
 const tsg = tipSign(1, b);
 const yc = yCross(b);
-const G = slatGeom(b, N);
 const design = { back: GETUP.back, knee: GETUP.knee, tip: GETUP.tip, side: 1 };
+const G = slatGeom(b, N, design, HZ);
 const S = slatState(design, G);
 out.axes = {
-  hip: { a: [0, HIP, T_MAT], u: [1, 0, 0] },
+  hip: { a: [0, HIP, HZ], u: [1, 0, 0] },
   tip: { a: tip.a, u: tip.u, sign: tsg },
-  slat: { a: [-b, null, T_MAT], u: [0, 1, 0] },
+  slat: { a: [-b, null, HZ], u: [0, 1, 0] },
   knee: { a: [0, KNEE, 0], u: [1, 0, 0] },
   yCross: yc,
   tipLineAngleToY: rad2deg(Math.atan2(A_HEAD + b, HIP)),
@@ -57,11 +66,11 @@ console.log('\n## 1. 认可的那一版：每块板挂在谁上、绕哪条轴\n
 console.log(`斜线交点 y = ${f1(yc)}；翻身那条斜线 (−${b}, ${HIP}) → (+${A_HEAD}, 0)，和床长方向夹 ${f1(out.axes.tipLineAngleToY)}°`);
 console.log('| 块 | 挂在 | 转轴 | 设计姿态下转多少 |');
 console.log('|---|---|---|---|');
-console.log(`| 背板托架（骨盆下三角 B、出口侧侧板 Pp 插在上面） | 床架 | 髋横线 y = ${HIP}，高出板面 ${T_MAT}（床垫顶面） | 背 30°（床头端抬起） |`);
-console.log(`| 床头三角 T + 远侧侧板 Pm（远侧斜线插销插上、连成一块） | 背板托架 | 出口那条斜线，高出板面 ${T_MAT} | 翻 20°（远侧抬起） |`);
+console.log(`| 背板托架（骨盆下三角 B、出口侧侧板 Pp 插在上面） | 床架 | 髋横线 y = ${HIP}，高出板面 ${HZ}（${WHERE}） | 背 30°（床头端抬起） |`);
+console.log(`| 床头三角 T + 远侧侧板 Pm（远侧斜线插销插上、连成一块） | 背板托架 | 出口那条斜线，高出板面 ${HZ} | 翻 20°（远侧抬起） |`);
 console.log(`| 座板（中段 ±${b}、近侧 6 根板条、远侧那块三角） | 床架 | 同一条髋横线 | 腿 10°（膝那头抬起） |`);
 const angs = S.ang.map((a) => rad2deg(a));
-console.log(`| 远侧 6 根板条 | 座板 | 骨盆外缘那条纵线 x = −${b}，高出板面 ${T_MAT} | ${angs.map(f1).join(' / ')}°（由直杆带，示意） |`);
+console.log(`| 远侧 6 根板条 | 座板 | 骨盆外缘那条纵线 x = −${b}，高出板面 ${HZ} | ${angs.map(f1).join(' / ')}°（床架机构设计里由凸轮轴带；12-06 的直杆是示意） |`);
 console.log(`| 小腿板 | 膝处和座板铰在板面，床尾那头搭在床架上滑 | 膝横线 y = ${KNEE}（板面） | 随腿，见下表 |`);
 out.slatAngles = angs;
 
@@ -77,7 +86,7 @@ const P = {
   knee: { piece: 'seat', p: [0, KNEE, 0], zh: '膝铰' },
   foot: { piece: 'leg', p: [0, LEN, 0], zh: '小腿板床尾端' },
 };
-const at = (k, st) => xf(P[k].p, P[k].piece, st, b);
+const at = (k, st) => xf(P[k].p, P[k].piece, st, b, HZ);
 const POSES = [
   { k: 'flat', zh: '平', st: { back: 0, knee: 0, tip: 0, side: 1 } },
   { k: 'pre', zh: '背 10°', st: { back: 10, knee: 0, tip: 0, side: 1 } },
@@ -101,7 +110,7 @@ for (const q of out.poses.slice(1)) {
 // 小腿板斜多少
 {
   const st = POSES[3].st;
-  const K = xf([0, KNEE, 0], 'seat', st, b);
+  const K = xf([0, KNEE, 0], 'seat', st, b, HZ);
   out.legSlope = rad2deg(Math.asin(K[2] / (LEN - KNEE)));
   console.log(`- 腿 10° 时小腿板往床尾斜下 ${f1(out.legSlope)}°`);
 }
@@ -109,24 +118,24 @@ for (const q of out.poses.slice(1)) {
 // 翻身那条斜线：板面上的铰点往外退多少（在托架上量，背 = 0）
 {
   const st0 = { back: 0, knee: 0, tip: 20, side: 1 };
-  // 斜线上任一点：板面那一层（z = 0）上，T 和 Pp 原本重合；T 绕高出 220 的轴转后与 Pp 的那点分开多少
+  // 斜线上任一点：板面那一层（z = 0）上，T 和 Pp 原本重合；T 绕高出板面 HZ 的轴转后与 Pp 的那点分开多少
   const yl = 500;
   const xl = BR.lineX(yl, 1, b);
-  const onT = xf([xl, yl, 0], 'T', st0, b);
-  const onP = xf([xl, yl, 0], 'Pp', st0, b);
+  const onT = xf([xl, yl, 0], 'T', st0, b, HZ);
+  const onP = xf([xl, yl, 0], 'Pp', st0, b, HZ);
   const d = sub(onT, onP);
   const perp = [tip.u[1], -tip.u[0], 0]; // 板面内垂直于斜线（朝 −X 那侧 = 三角板那侧）
   out.tipRetreat = { apart: Math.hypot(d[0], d[1]), rise: d[2], perp: d[0] * perp[0] + d[1] * perp[1] };
   console.log(`- 翻 20°：斜线处 T 的板边离开 Pp ${f1(out.tipRetreat.apart)}（板面内 ${f1(Math.abs(out.tipRetreat.perp))}、抬 ${f1(out.tipRetreat.rise)}）`);
   // 推杆顶在 T 的形心下（托架坐标）
   const cT = [0, yc / 3, 0];
-  const c1 = xf(cT, 'T', st0, b);
+  const c1 = xf(cT, 'T', st0, b, HZ);
   const dc = sub(c1, cT);
   out.pushRod = { y: yc / 3, rise: dc[2], lateral: Math.hypot(dc[0], dc[1]) };
   console.log(`- 推杆顶在 T 形心 (0, ${f1(yc / 3)}) 下：翻 20° 要顶起 ${f1(dc[2])}，顶端横移 ${f1(Math.hypot(dc[0], dc[1]))}（托架上量）`);
   // 远侧床头角在托架上抬多少
-  const hf = xf([-HALF, 0, 0], 'Pm', st0, b);
-  const fh = xf([-HALF, HIP, 0], 'Pm', st0, b);
+  const hf = xf([-HALF, 0, 0], 'Pm', st0, b, HZ);
+  const fh = xf([-HALF, HIP, 0], 'Pm', st0, b, HZ);
   out.tipFar = { headFar: hf[2], farHip: fh[2] };
   console.log(`- 翻 20°（托架上量）：远侧床头角抬 ${f1(hf[2])}，远侧侧板髋角抬 ${f1(fh[2])}`);
 }
@@ -139,18 +148,18 @@ for (const q of out.poses.slice(1)) {
     const th = S.ang[k - 1];
     const c = G.cut(k - 1);
     const pFar = [-HALF, HIP + c.far, 0];
-    const p0 = xf(pFar, 'seat', st, b);
-    const p1 = slatPt(pFar, th, st, b);
+    const p0 = xf(pFar, 'seat', st, b, HZ);
+    const p1 = slatPt(pFar, th, st, b, HZ);
     const pIn = [-b, HIP + c.near + 1, 0];
-    const q0 = xf(pIn, 'seat', st, b);
-    const q1 = slatPt(pIn, th, st, b);
+    const q0 = xf(pIn, 'seat', st, b, HZ);
+    const q1 = slatPt(pIn, th, st, b, HZ);
     rows.push({ k, deg: rad2deg(th), farRise: dist(p0, p1), innerGap: dist(q0, q1) });
   }
   out.slats = rows;
   console.log('- 远侧板条（设计姿态，相对座板）：' + rows.map((r) => `第 ${r.k} 根 ${f1(r.deg)}° 远端抬 ${f1(r.farRise)} 内边退 ${f1(r.innerGap)}`).join('；'));
 }
 
-// 板条在各姿态下转多少（直杆过背板远侧角，所以背抬时板条已经开始动）
+// 板条在各姿态下转多少（按设计：只在翻身那一步动）
 out.slatByPose = POSES.map((q) => ({ zh: q.zh, ang: slatState(q.st, G).ang.map(rad2deg) }));
 console.log('- 远侧板条在各姿态下：' + out.slatByPose.map((r) => `${r.zh} [${r.ang.map(f1).join(' ')}]`).join('；'));
 
@@ -159,13 +168,13 @@ console.log('- 远侧板条在各姿态下：' + out.slatByPose.map((r) => `${r.
   let best = { y: 0, at: 0 }, bestTop = { y: 0, at: 0 };
   for (let a = 0; a <= 30.0001; a += 0.1) {
     const st = { back: a, knee: 0, tip: 0, side: 1 };
-    const yb = xf([0, 0, -PLATE], 'B', st, b)[1];
-    const yt = xf([0, 0, 0], 'B', st, b)[1];
+    const yb = xf([0, 0, -PLATE], 'B', st, b, HZ)[1];
+    const yt = xf([0, 0, 0], 'B', st, b, HZ)[1];
     if (yb < best.y) best = { y: yb, at: a };
     if (yt < bestTop.y) bestTop = { y: yt, at: a };
   }
   out.headSwing = { bottom: -best.y, bottomAt: best.at, top: -bestTop.y, topAt: bestTop.at };
-  console.log(`\n## 3. 背板床头端往床头板那边摆（转轴高出板面 ${T_MAT}）\n`);
+  console.log(`\n## 3. 背板床头端往床头板那边摆（转轴高出板面 ${HZ}）\n`);
   console.log(`- 板底那条棱：最多越过原位 ${f1(-best.y)} mm（背 ${f1(best.at)}° 时）；板面那条棱 ${f1(-bestTop.y)} mm（${f1(bestTop.at)}°）`);
 }
 
@@ -218,9 +227,9 @@ out.stretch = [200, 300, 400, 600].map((L) => ({ L, strain: (r220.plate / L) * 1
 for (const s of out.stretch) console.log(`- 摊在 ${s.L} mm 上：h = 220 伸长 ${f1(s.strain)}%，h = 110 伸长 ${f1(s.strain110)}%`);
 
 // 斜线与板条的同一个问题
-console.log(`\n同一件事在别的折线上：翻身斜线处板面退开 ${f1(out.tipRetreat.apart)}（底面要多出约这么多，按 2·220·sin10° = ${f1(2 * T_MAT * Math.sin(deg(10)))}）；第 1 根板条内边退开 ${f1(out.slats[0].innerGap)}。`);
+console.log(`\n同一件事在别的折线上：翻身斜线处板面退开 ${f1(out.tipRetreat.apart)}（底面要多出约这么多，按 2·${HZ}·sin10° = ${f1(2 * HZ * Math.sin(deg(10)))}）；第 1 根板条内边退开 ${f1(out.slats[0].innerGap)}。`);
 
-if (process.argv[2]) {
-  writeFileSync(process.argv[2], JSON.stringify(out, null, 1));
-  console.log(`\n已写 ${process.argv[2]}`);
+if (OUT_JSON) {
+  writeFileSync(OUT_JSON, JSON.stringify(out, null, 1));
+  console.log(`\n已写 ${OUT_JSON}`);
 }

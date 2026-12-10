@@ -5,23 +5,31 @@
 //   backrest-motion-side  中线剖面：平 → 背 10° → 腿 10° → 背 30°，最后一格看向床头的翻 20°
 //   backrest-hip-gap      髋线处放大：转轴高出板面 0 / 110 / 195 / 220 时，床垫上面挤多少、下面拉开多少
 //
-// 用法：node scripts/sleep-backrest/motion-draw.mjs [输出目录=项目三_背板分块]
+// 用法：node scripts/sleep-backrest/motion-draw.mjs [输出目录=项目三_背板分块] [--h 195]
+//   --h 前两张图按转轴高出床板面多少画，缺省取 backrest.ts 的 Z_PIVOT（195，作者 12-10 选定的做法一）；第三张四档并排，不受它影响。
 //   PNG 用本机的 Chrome（或 Edge）无头截图；找不到就只出 SVG。
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const OUT = resolve(process.argv[2] ?? join(root, '项目三_背板分块'));
+const flag = (k, d) => { const i = process.argv.indexOf(k); return i > 1 ? process.argv[i + 1] : d; };
+const OUT = resolve(process.argv.slice(2).find((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--h') ?? join(root, '项目三_背板分块'));
 mkdirSync(OUT, { recursive: true });
 const server = await createServer({ root, configFile: false, server: { middlewareMode: true, watch: null, hmr: false }, appType: 'custom', logLevel: 'error' });
 const BR = await server.ssrLoadModule('/src/lib/sleep/backrest.ts');
 await server.close();
-const { HIP, KNEE, LEN, HALF, T_MAT, A_HEAD, PELVIS_EDGE: b, GETUP, xf, lineX, yCross, slatGeom, slatState, bedPieces, pieceMap, clipPoly, sub } = BR;
+const { HIP, KNEE, LEN, HALF, T_MAT, A_HEAD, Z_PIVOT, PELVIS_EDGE: b, GETUP, xf: xf0, lineX, yCross, slatGeom, slatState, bedPieces, pieceMap, clipPoly, sub } = BR;
 const PLATE = 25;
-const G = slatGeom(b, 6);
+const HZ = Number(flag('--h', Z_PIVOT)); // 前两张图的转轴高度
+const WHERE = HZ === T_MAT ? '床垫顶面' : HZ === 0 ? '床板面' : `床垫顶面往下 ${T_MAT - HZ}`;
+const xf = (p, piece, st, bHip, z = HZ) => xf0(p, piece, st, bHip, z); // 第三张图各格自己传 h
+const G = slatGeom(b, 6, { back: GETUP.back, knee: GETUP.knee, tip: GETUP.tip, side: 1 }, HZ);
+// 两条直线的交点（画面坐标）
+const meet = (a, b2, c, d) => { const r = [b2[0] - a[0], b2[1] - a[1]], q = [d[0] - c[0], d[1] - c[1]]; const den = r[0] * q[1] - r[1] * q[0]; if (Math.abs(den) < 1e-9) return b2; const t = ((c[0] - a[0]) * q[1] - (c[1] - a[1]) * q[0]) / den; return [a[0] + r[0] * t, a[1] + r[1] * t]; };
 
 const FONT = `font-family="'Noto Sans CJK SC','Microsoft YaHei','PingFang SC','Source Han Sans SC',sans-serif"`;
 const PAPER = '#fbfaf7', INK = '#222', MUTE = '#8a847a', HAIR = '#cfc8ba', SOFT = '#e4dfd5', ACC = '#315b72', ACC_L = '#c9d8e2';
@@ -58,7 +66,7 @@ const files = [];
   // 角度
   const lx = X(HALF + 48);
   g += T(lx, Y(HIP) + 4, '髋 · 背 30° / 腿 10°', { size: 11, bold: true });
-  g += T(lx, Y(HIP) + 18, `轴高出板面 ${T_MAT}`, { size: 10, fill: MUTE });
+  g += T(lx, Y(HIP) + 18, `轴高出板面 ${HZ}`, { size: 10, fill: MUTE });
   g += T(lx, Y(KNEE) + 4, '膝 · 板面铰', { size: 11 });
   g += T(lx, Y(LEN) + 4, '床尾 · 搭在床架上滑', { size: 10, fill: MUTE });
   g += T(X(lineX(330, 1, b)) + 10, Y(330), '翻 20°', { size: 12, bold: true, fill: ACC });
@@ -97,9 +105,10 @@ const files = [];
     { zh: '−9 / −6 / −3 min', dur: 9, kind: 'pre', sub: '背各 +3.3°（假设）' },
     { zh: '腿 0→10°', dur: 5, sub: '约 5 s' },
     { zh: '背 10→30°', dur: 7, sub: '约 7 s' },
+    { zh: '解锁', dur: 3, sub: '约 3 s', kind: 'flat' },
     { zh: '翻 0→20°', dur: 7, sub: '约 7 s', acc: true },
-    { zh: '人下床 / 躺着', dur: 5, kind: 'gap' },
-    { zh: '放平：翻 → 背 → 腿', dur: 9, sub: '倒着走', kind: 'flat' },
+    { zh: '躺着', dur: 3, kind: 'gap' },
+    { zh: '翻回 → 锁 → 背 → 腿', dur: 10, sub: '倒着放平', kind: 'flat' },
   ];
   let x = tx0;
   for (const s of seg) {
@@ -145,13 +154,13 @@ const files = [];
     g += seg('B', 0, HIP, q.st.back > 0);
     g += seg('seat', HIP, KNEE, q.st.knee > 0);
     g += seg('leg', KNEE, LEN, q.st.knee > 0);
-    // 床垫顶面（转轴在顶面，顶面连续）：背板一段 + 座板一段 + 小腿板一段
-    const top = [[0, 0, T_MAT], [0, HIP, T_MAT]].map((p) => P2(xf(p, 'B', q.st, b)))
-      .concat([[0, KNEE, T_MAT]].map((p) => P2(xf(p, 'seat', q.st, b))))
-      .concat([[0, LEN, T_MAT]].map((p) => P2(xf(p, 'leg', q.st, b))));
+    // 床垫顶面：背板一段 + 座板一段 + 小腿板一段；转轴不在顶面时，髋处取两段延长线的交点（顶面在那里被挤短一点）
+    const tb0 = P2(xf([0, 0, T_MAT], 'B', q.st, b)), tb1 = P2(xf([0, HIP, T_MAT], 'B', q.st, b));
+    const ts0 = P2(xf([0, HIP, T_MAT], 'seat', q.st, b)), ts1 = P2(xf([0, KNEE, T_MAT], 'seat', q.st, b));
+    const top = [tb0, meet(tb0, tb1, ts0, ts1), ts1, P2(xf([0, LEN, T_MAT], 'leg', q.st, b))];
     g += poly(top, { open: true, stroke: INK, w: 0.8, dash: '4 3' });
     // 转轴
-    const ax = P2([0, HIP, T_MAT]);
+    const ax = P2([0, HIP, HZ]);
     g += `<circle cx="${ax[0]}" cy="${ax[1]}" r="3" fill="${PAPER}" stroke="${INK}" stroke-width="1"/>`;
     // 两块板在髋处板面的缝
     const pb = xf([0, HIP, 0], 'B', q.st, b), ps = xf([0, HIP, 0], 'seat', q.st, b);
@@ -182,7 +191,7 @@ const files = [];
     g += band('Pp', xl, HALF, false);
     g += band('T', lineX(yS, -1, b), xl, true);
     g += band('Pm', -HALF, lineX(yS, -1, b), true);
-    const ax = P2([xl, yS, T_MAT]);
+    const ax = P2([xl, yS, HZ]);
     g += `<circle cx="${ax[0]}" cy="${ax[1]}" r="3" fill="${PAPER}" stroke="${ACC}" stroke-width="1.1"/>`;
     const far = xf([-HALF, yS, 0], 'Pm', st, b);
     const fp = P2(far);
@@ -193,7 +202,7 @@ const files = [];
   }
   {
     const lx = 40 + cw + 40 + 20, ly = 90 + 2 * RH + 90;
-    g += `<circle cx="${lx + 6}" cy="${ly - 4}" r="3" fill="${PAPER}" stroke="${INK}"/>` + T(lx + 18, ly, '转轴（高出板面 220，床垫顶面）', { size: 11 });
+    g += `<circle cx="${lx + 6}" cy="${ly - 4}" r="3" fill="${PAPER}" stroke="${INK}"/>` + T(lx + 18, ly, `转轴（高出板面 ${HZ}，${WHERE}）`, { size: 11 });
     g += L(lx, ly + 22, lx + 28, ly + 22, { dash: '4 3' }) + T(lx + 36, ly + 26, '床垫顶面', { size: 11 });
     g += `<rect x="${lx}" y="${ly + 40}" width="16" height="11" fill="${ACC_L}" stroke="${ACC}"/>` + T(lx + 24, ly + 50, '这一步在动的板', { size: 11 });
     g += T(lx, ly + 76, '蓝色数字：髋处两块板板面的缝；05 里是远侧抬高（mm）', { size: 11, fill: MUTE });
@@ -235,7 +244,7 @@ const files = [];
     const gapT = Math.hypot(...sub(xf([0, HIP, T_MAT], 'B', st, b, h), xf([0, HIP, T_MAT], 'seat', st, b, h)));
     const back = HIP - xf([0, HIP, 0], 'B', st, b, h)[1];
     g += T(ox, 80, `h = ${h}`, { size: 13, bold: true });
-    g += T(ox, 98, h === 0 ? '普通铰（对照）' : h === 110 ? '床垫厚度一半' : h === 195 ? '上面 50 的连续层中间' : '床垫顶面（现在的设定）', { size: 10, fill: MUTE });
+    g += T(ox, 98, h === 0 ? '普通铰（对照）' : h === 110 ? '床垫厚度一半' : h === 195 ? '上面 50 的连续层中间（12-10 选定）' : '床垫顶面（第一版的设定）', { size: 10, fill: MUTE });
     g += T(ox, base + 52, `下面拉开 ${gapB.toFixed(0)}`, { size: 11, fill: ACC, bold: true });
     g += T(ox, base + 68, `上面挤短 ${gapT.toFixed(0)}`, { size: 11, bold: true });
     g += T(ox, base + 84, `背板往床头退 ${back.toFixed(0)}`, { size: 10, fill: MUTE });
@@ -256,12 +265,15 @@ const browsers = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/P
 const exe = browsers.find((p) => existsSync(p));
 if (!exe) console.log('（没有找到 Chrome / Edge，只出 SVG）');
 else {
+  // 中间的 HTML 写到系统临时目录，不落在仓库里（12-10 有四个被一起提交过）
+  const tmp = mkdtempSync(join(tmpdir(), 'motion-draw-'));
+  const extra = process.getuid?.() === 0 ? ['--no-sandbox'] : [];
   for (const [name, p] of files) {
-    const html = join(OUT, `.${name}.html`);
+    const html = join(tmp, `${name}.html`);
     writeFileSync(html, `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;overflow:hidden}svg{display:block}</style></head><body>${p.svg}</body></html>`);
-    const r = spawnSync(exe, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=2', `--window-size=${Math.ceil(p.W)},${Math.ceil(p.H)}`, `--screenshot=${join(OUT, `${name}.png`)}`, pathToFileURL(html).href], { stdio: 'pipe' });
+    const r = spawnSync(exe, ['--headless=new', ...extra, '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=2', `--window-size=${Math.ceil(p.W)},${Math.ceil(p.H)}`, `--screenshot=${join(OUT, `${name}.png`)}`, pathToFileURL(html).href], { stdio: 'pipe' });
     if (r.status !== 0) console.log(name, 'PNG 失败', String(r.stderr).slice(0, 300));
-    spawnSync(process.platform === 'win32' ? 'cmd' : 'rm', process.platform === 'win32' ? ['/c', 'del', html] : ['-f', html]);
   }
+  try { rmSync(tmp, { recursive: true, force: true }); } catch { /* Windows 上浏览器可能还占着文件，留在临时目录里无妨 */ }
 }
 console.log('已出', files.map(([n]) => n).join(', '), '→', OUT);
