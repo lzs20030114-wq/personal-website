@@ -21,22 +21,22 @@ type RGB = [number, number, number];
 type ViewKey = 'axon' | 'under' | 'side' | 'head' | 'top';
 
 // ───────────── 零件表（编号对 项目三_床架机构设计.md §3 与平面图 bed-frame-plan）─────────────
-const PARTS: { id: number; name: string; note: string }[] = [
-  { id: 1, name: '托架', note: '随背转的框。两根纵梁在床宽以内，尾端伸过髋线到座板下面。上面托着背板 B，再通过翻身站托着 T 和两块侧板；翻身杠杆、下挡、凸轮鼓都装在它上面。梁的截面与横梁位置是示意。' },
-  { id: 2, name: '髋处圆弧槽板与滚轮', note: '固定在床架上，两侧各两层，圆心都在髋的转轴上（床垫里、高出板面 195），R 300。内层走托架的滚轮（背抬时），外层走座板的滚轮（腿抬时）。滚轮在槽里走，板就只能绕那条看不见的轴转。' },
-  { id: 3, name: '背推杆', note: '尾端铰在床架横梁上，头端铰在托架下面。往床头推，托架带着背板绕髋的转轴抬起；两铰距 420 → 564，行程 144，推力约 1.7 kN（估算）。' },
-  { id: 4, name: '腿推杆', note: '尾端在床架上，头端在座板框下面。往床尾拉，座板绕同一条髋的转轴抬起；两铰距 222 → 173，行程 49。' },
-  { id: 5, name: '上半段圆弧板（翻身）', note: '每条斜线一块，在床头那段（y 100）。圆心落在斜线上、高出板面 195，R 280，板面垂直于斜线。弧板装在 T 旁边那块侧板上，滚轮装在 T 上。' },
-  { id: 6, name: '锥销 ×4', note: '每条斜线两根：上半段那站一根、下半段靠床头那块一根。弹簧往里插、推拉线往外拔。夜里四根全插；往 +X 翻时只拔 +X 斜线上那两根（这里拔出的标成琥珀色）。只管「不准翻」，不定平位。' },
-  { id: 7, name: '凸轮鼓', note: '托架中线上，拉着四根锥销的线。三个位置：往 −X 翻 · 中间（四根全插）· 往 +X 翻。掉电时弹簧把它拉回中间。' },
-  { id: 8, name: '下半段圆弧板（翻身）', note: '每条斜线两块，装在托架上，沿斜线相隔 56；滚轮装在侧板上。两块隔开一段，侧板对托架才像一根完整的铰。' },
-  { id: 9, name: '翻身杠杆、推杆、万向球、下挡', note: '翻身推杆躺在托架中线下面，推杠杆的下臂；杠杆另一头的万向球顶着 T 底面的钢垫，把 T 和远侧板绕 +X 斜线顶起来。放回靠重力，T 落在中线上那个可调的下挡上，平位只由它定。' },
-  { id: 10, name: '板条圆弧板与滚轮', note: '每根板条一对，固定在座板框上，圆心在板条的纵向转轴上（x −180、高出板面 195），R 270。滚轮装在板条伸进来的支架上，板条就只能绕那条纵轴转。' },
-  { id: 11, name: '凸轮轴、凸轮、减速电机', note: '每侧一根，装在座板框上（x ∓400），轴上每根板条一片凸轮，直接顶着板条底。翻身时远侧那根转 90°，凸起从床中间那侧转上来，六根板条一起抬到各自的角。电机挂在轴的床头端下面，经同步带带轴。' },
-  { id: 12, name: '膝铰', note: '座板中段与小腿板之间，只在 x ±45、±130 四处。两侧板条的膝端不铰，只留缝。' },
-  { id: 13, name: '床尾滚轮与导轨', note: '小腿板床尾两角的滚轮，在床架的导轨上滑。腿抬起时小腿板床尾端往床尾走约 24。' },
+const PARTS: { id: number; name: string; note: string; close?: number; yaw?: number }[] = [
+  { id: 1, name: '托架', note: '随背转的框，方钢管焊成：两根纵梁在床宽以内，尾端伸过髋线到座板下面。上面托着背板 B，再通过翻身站托着 T 和两块侧板；翻身杠杆、下挡、凸轮鼓都装在它上面。梁的截面与横梁位置是示意。' },
+  { id: 2, name: '髋处圆弧槽板与滚轮', note: '6 厚钢板激光切出一道 R 300 的圆弧槽，外沿折一道边，螺栓固定在床架的托块上；两侧各两层，圆心都在床垫里那条髋的转轴上。槽里走的是螺栓型滚轮轴承（凸轮从动件，Ø26）：外圈直接在槽里滚，螺栓穿过托架纵梁或座板框侧板，背面一只螺母。每侧有一只换成偏心螺栓的，拧它就能把间隙调到 0.1–0.2。', close: 1.6 },
+  { id: 3, name: '背推杆', note: '平行电机式电动推杆（医疗床、升降桌用的那一类）：24 V 直流电机挂在铝外管下面，经蜗杆减速带丝杆；两头是带关节轴承的圆耳环，尾端铰在床架横梁的叉耳上，头端铰在托架下面。往床头推，托架带着背板绕髋的转轴抬起；两铰距 420 → 564，推力约 1.7 kN（估算）。', close: 0.9 },
+  { id: 4, name: '腿推杆', note: '同一类电动推杆的短款，电机同样挂在外管下面。尾端在床架上，头端在座板框下面；往床尾拉，座板绕同一条髋的转轴抬起，两铰距 222 → 173。', close: 1.1 },
+  { id: 5, name: '上半段圆弧板（翻身）', note: '每条斜线一块，在床头那段。6 厚钢板切出 R 280 的槽、外沿折边，用两根吊柱挂在侧板底下。滚轮（同样是螺栓型滚轮轴承）装在一块与它同心的弧形滚轮架上，滚轮架从 T 自己那一侧伸过板缝。', close: 1.8 },
+  { id: 6, name: '锥销 ×4', note: 'Ø10 淬硬钢销，头部车成锥，只在放平时插得进。销座贴在弧板外面：一块底座、两根侧梁、一块弹簧座，里面一根压簧把销往里顶；推拉线从弹簧座中间穿过去挂在销头上，往外拉就拔出 14。侧梁上两只微动开关：一只管「插到底」，一只管「拔干净」。', close: 4 },
+  { id: 7, name: '凸轮鼓', note: '托架中线上一只小鼓，鼓上三道线槽，绕着四根锥销的推拉线；一头是带座轴承，另一头是小减速电机和位置编码器。三个位置：往 −X 翻 · 中间（四根全插）· 往 +X 翻。掉电时弹簧把它拉回中间。', close: 2.2 },
+  { id: 8, name: '下半段圆弧板（翻身）', note: '每条斜线两块，装在托架上，沿斜线相隔 56；做法和上半段一样（6 厚钢板、外沿折边），滚轮架装在侧板上。两块隔开一段，侧板对托架才像一根完整的铰。', close: 1.3 },
+  { id: 9, name: '翻身杠杆、推杆、万向球、下挡', note: '杠杆是两片 6 厚钢板夹一只轴套，铰在托架上。翻身推杆（电机放在外管上面）推它的下臂；另一头拧着一只万向球（牛眼）：钢球在球座里，顶着 T 底面那块用沉头螺钉固定的淬硬钢垫，把 T 和远侧板绕斜线顶起来。放回靠重力，T 落在中线上的下挡上：一根 M12 螺杆、一只锁紧螺母、顶上一块聚氨酯垫，平位只由它定。', close: 1.1 },
+  { id: 10, name: '板条圆弧板与滚轮', note: '每根板条一对 6 厚钢板，切出 R 270 的槽、外沿折边，挂在座板框中段下面的纵梁上。板条下面伸出一根支架，支架上一根滚轴、两头各一只 Ø20 小滚轮（各在一片弧板的槽里），滚轴两头卡簧。', close: 1.6 },
+  { id: 11, name: '凸轮轴、凸轮、减速电机', note: '每侧一根 Ø24 钢轴，两只立式带座轴承吊在座板框上。轴上六片淬硬钢凸轮，直接顶着板条底面的钢条。床头那头：蜗轮蜗杆减速箱（RV030 一类）吊在髋那头的横梁上，电机横着朝床中间伸出去，尾上一只绝对式编码器；减速箱输出轴经一对 Ø40 同步带轮带凸轮轴。', close: 1.0 },
+  { id: 12, name: '膝铰', note: '座板中段与小腿板之间的四段合页（x ±45、±130，各长 80）。两侧板条的膝端不铰，只留缝。', close: 1.4 },
+  { id: 13, name: '床尾滚轮与导轨', note: '小腿板床尾两角各一只带轮毂的滚轮，在一根短槽钢上滑；槽钢的两条立边管住滚轮不往外跑，两根短柱把它落到床架纵梁上。腿抬起时小腿板床尾端往床尾走约 24。', close: 1.4 },
   { id: 20, name: '座板框', note: '随腿转的框，托着座板中段、板条的弧板和凸轮轴；两侧外边上装座板走髋处外层槽的滚轮。设计稿里没单列编号，梁的截面与位置是示意。' },
-  { id: 0, name: '床架（不动）', note: '不动的件：两侧纵梁、横梁、腿、髋处槽板的托块。床架侧边低于床板底，床宽 1200 以外不放东西。梁的截面与位置是示意。' },
+  { id: 0, name: '床架（不动）', note: '不动的件：两侧纵梁、横梁、腿（底下是带锁紧螺母的调平脚）、髋处槽板的托块。床架侧边低于床板底，床宽 1200 以外不放东西。梁的截面与位置是示意。' },
 ];
 
 // ───────────── 视角 ─────────────
@@ -150,6 +150,7 @@ const dash = (p: V3, q: V3, on0 = 28, off = 14) => {
 };
 const FLOOR = -400;
 
+let lastTags = new Map<number, V3>();
 function draw(P: Pose, stage: number): { reads: Record<string, string> } {
   const act = SEQ[stage]?.act ?? '';
   const S = SC.build(P, act, st.side);
@@ -173,7 +174,7 @@ function draw(P: Pose, stage: number): { reads: Record<string, string> } {
   for (const [bk, arr] of buckets) if (bk !== 'dim') R.drawDynamicMesh(new Float32Array(arr), C[bk][0], C[bk][1]);
   R.drawLines(S.lines.map((l) => seg(l.a, l.b)), C_CABLE, 0.004);
   if (st.axes) for (const ax of S.axes) R.drawLines(dash(ax.a, ax.b), ax.live ? C_AXIS : C_AXIS_DIM, 0.01);
-  R.drawLines(S.boards.flatMap((bd) => bd.edges.map(([p, q]) => seg(p, q))), lit ? C_EDGE_DIM : C_EDGE, 0.004);
+  if (st.sel < 0) R.drawLines(S.boards.flatMap((bd) => bd.edges.map(([p, q]) => seg(p, q))), lit ? C_EDGE_DIM : C_EDGE, 0.004);
   // 参照：地面、床头板（离床板床头端 45）
   const FL: V3[] = [[-600, -45, FLOOR], [600, -45, FLOOR], [600, 2040, FLOOR], [-600, 2040, FLOOR]];
   R.drawLines(FL.map((p, i) => seg(p, FL[(i + 1) % 4])), C_FLOOR);
@@ -183,7 +184,7 @@ function draw(P: Pose, stage: number): { reads: Record<string, string> } {
 
   // 不在这一套里的件：半透明，只留个影子，不挡视线
   const dimArr = buckets.get('dim');
-  if (dimArr?.length) R.drawDynamicMesh(new Float32Array(dimArr), [0.25, 0.27, 0.29], [0.55, 0.57, 0.59], 0.1);
+  if (dimArr?.length) R.drawDynamicMesh(new Float32Array(dimArr), [0.25, 0.27, 0.29], [0.55, 0.57, 0.59], st.sel >= 0 ? 0.05 : 0.1);
   if (st.boards > 0.02) {
     const bds = S.boards.map((bd) => {
       const arr: number[] = [];
@@ -195,6 +196,7 @@ function draw(P: Pose, stage: number): { reads: Record<string, string> } {
   }
 
   // 编号
+  lastTags = tagAt;
   tagsEl.innerHTML = '';
   if (st.tags) {
     for (const [id, p] of tagAt) {
@@ -267,11 +269,18 @@ function renderParts(): void {
   }
   const note = $('pnote');
   const cur = PARTS.find((p) => p.id === st.sel);
-  note.textContent = cur ? cur.note : '点一个件，只亮它；再点一下回到全部。';
+  note.textContent = cur ? cur.note : '点一个件，只亮它，镜头拉近；再点一下回到原来的视角。';
 }
-function select(id: number): void {
+/** 点一个件：只亮它，镜头飞过去拉近（有 close 的才拉近）；再点一下回到原来那个视角 */
+function select(id: number, fly = true): void {
   st.sel = st.sel === id ? -1 : id;
   renderParts();
+  if (!fly) return;
+  const cur = PARTS.find((p) => p.id === st.sel);
+  const tag = lastTags.get(st.sel);
+  // 床板下面的件：从床底下斜着往上看（俯仰 +0.32），朝向保持现在的，或取这个件自己的
+  if (cur?.close && tag) flyTo({ yaw: cur.yaw ?? yawNow, pitch: 0.32, scale: cur.close, pivot: vec(tag) });
+  else if (st.sel < 0) { const q = TOPICS.find((x) => x.key === st.topic); if (q?.cam) flyTo(q.cam); else goView(st.view); }
 }
 function syncPlay(): void { $('play').textContent = st.playing ? '暂停' : '播放'; }
 
@@ -372,7 +381,7 @@ renderTopics();
 renderParts();
 if (qs.has('topic')) { const q = TOPICS.find((x) => x.key === qs.get('topic')); if (q) { st.topic = q.key; renderTopics(); renderParts(); if (q.cam) { flyTo(q.cam); if (viewAnim) viewAnim.u = 1; } } }
 if (qs.has('boards')) { st.boards = Number(qs.get('boards')); ($('boards') as HTMLInputElement).value = String(st.boards); $('boardsv').textContent = `${Math.round(st.boards * 100)}%`; }
-if (qs.has('sel')) select(Number(qs.get('sel')));
+if (qs.has('sel')) select(Number(qs.get('sel')), false);
 if (qs.has('t')) { st.t = Number(qs.get('t')); st.playing = false; syncPlay(); }
 if (qs.has('v')) {
   const k = qs.get('v') as ViewKey;

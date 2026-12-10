@@ -19,7 +19,7 @@ export type Map3 = (p: V3) => V3;
 export type Piece = { V: V3[]; F: number[][]; j?: string[] };
 export type ScenePart = { id: number; body: string; moving: boolean; pin?: boolean; pieces: Piece[]; tag?: V3; hangs: { p: V3; body: string; what: string }[] };
 export type SceneBoard = { key: string; body: string; moving: boolean; piece: Piece; poly: V2[]; edges: [V3, V3][]; centre: V3 };
-export type Scene = { parts: ScenePart[]; boards: SceneBoard[]; lines: { kind: 'cable' | 'belt'; a: V3; b: V3 }[]; axes: { a: V3; b: V3; live: boolean }[]; reads: Record<string, string>; psi: number; psiCam: number };
+export type Scene = { parts: ScenePart[]; boards: SceneBoard[]; lines: { kind: 'cable' | 'belt' | 'spring'; a: V3; b: V3 }[]; axes: { a: V3; b: V3; live: boolean }[]; reads: Record<string, string>; psi: number; psiCam: number };
 
 export const PLATE = 25;
 const d2r = (d: number) => (d * Math.PI) / 180;
@@ -99,6 +99,16 @@ class Builder {
     const ring = (c: V3): V3[] => Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n; return add(c, add(mul(s, r * Math.cos(a)), mul(o, r * Math.sin(a)))); });
     this.prism(ring(q), ring(p));
   }
+  /** 截锥：p 端半径 r0，q 端半径 r1 */
+  frustum(p: V3, q: V3, r0: number, r1: number, n = 14): void {
+    const ax = norm(sub(q, p));
+    const s = norm(Math.abs(ax[2]) < 0.9 ? cross(ax, [0, 0, 1]) : cross(ax, [1, 0, 0]));
+    const o = cross(ax, s);
+    const ring = (c: V3, r: number): V3[] => Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n; return add(c, add(mul(s, r * Math.cos(a)), mul(o, r * Math.sin(a)))); });
+    this.prism(ring(q, r1), ring(p, r0));
+  }
+  /** 六角（螺母、螺栓头）：af = 对边距 */
+  hex(p: V3, q: V3, af: number): void { this.cyl(p, q, af / Math.sqrt(3), 6); }
   sphere(c: V3, r: number, n = 8): void {
     const V: V3[] = [[c[0], c[1], c[2] + r]];
     for (let i = 1; i < n; i++) for (let k = 0; k < 2 * n; k++) { const th = (Math.PI * i) / n, ph = (Math.PI * k) / n; V.push([c[0] + r * Math.sin(th) * Math.cos(ph), c[1] + r * Math.sin(th) * Math.sin(ph), c[2] + r * Math.cos(th)]); }
@@ -128,6 +138,77 @@ function slotPlate(T: Builder, pt: (r: number, phi: number, s: number) => V3, R:
   T.sector(pt, R + g, R + g + wall, s0 - cw, s1 + cw);
   T.sector(pt, R - g, R + g, s0 - cw, s0, 1);
   T.sector(pt, R - g, R + g, s1, s1 + cw, 1);
+}
+
+/** 板的外沿折边：在圆弧板外壁的外圈（r0…r1）沿板面法向从 a0 伸到 a1（pt 的第三个参数按板厚一半计，±1 = 两块板面） */
+function flange(T: Builder, pt: (r: number, phi: number, s: number) => V3, r0: number, r1: number, f0: number, f1: number, a0: number, a1: number, steps = 12): void {
+  T.sector((r, phi, s) => pt(r, phi, s > 0 ? a1 : a0), r0, r1, f0, f1, steps);
+}
+
+/**
+ * 螺栓型滚轮轴承（凸轮从动件，KR 一类；可调的那只是偏心轴的 KRE）：外圈 + 两边倒角 + 外侧端面（带六角孔的那头）
+ * + 螺栓侧凸缘 + 螺栓 + 螺母。ax 指向螺栓那头；螺栓穿到支架的另一面（stud）再拧螺母。
+ */
+function trackRoller(T: Builder, p0: V3, ax: V3, r: number, w: number, stud: number, o: { rs?: number; nut?: boolean } = {}): void {
+  const a = norm(ax);
+  const h = w / 2;
+  const rs = o.rs ?? Math.max(3, Math.round(r * 0.3));
+  const at = (t: number) => add(p0, mul(a, t));
+  T.cyl(at(-h + 1), at(h - 1), r, 20); // 外圈
+  T.cyl(at(-h), at(-h + 1), r - 1.2, 20); // 外圈两边的倒角
+  T.cyl(at(h - 1), at(h), r - 1.2, 20);
+  T.cyl(at(-h - 1), at(-h), r * 0.42, 12); // 外侧端面（内圈 + 六角孔，调偏心时从这头拧）
+  T.cyl(at(h), at(h + 1.5), r * 0.62, 14); // 螺栓侧凸缘，靠在支架上
+  T.cyl(at(h + 1.5), at(stud), rs, 10); // 螺栓
+  if (o.nut !== false) T.hex(at(stud), at(stud + Math.max(4, rs * 1.1)), rs * 3); // 螺母
+}
+
+/**
+ * 电动推杆（平行电机式，医疗床、升降桌常用那一类）：尾端耳环 → 齿轮箱（蜗杆减速，电机和丝杆并排）→ 铝外管 → 端盖 → 不锈钢推杆 → 杆端耳环。
+ * 电机贴着外管、朝 motorSide 那边并排放，从齿轮箱伸向杆头那头。两端耳环的窄边沿销轴（x）。
+ */
+type ActSpec = { body: number; tubeW: number; tubeH: number; rod: number; motorR: number; motorLen: number; gear: number; motorSide: V3 };
+function linearActuator(T: Builder, key: string, tail: V3, head: V3, A: ActSpec): void {
+  const u = norm(sub(head, tail));
+  const s = norm(sub(A.motorSide, mul(u, dot(A.motorSide, u))));
+  const at = (t: number, ds = 0): V3 => add(add(tail, mul(u, t)), mul(s, ds));
+  const off = A.tubeH / 2 + A.motorR + 3; // 电机中心离外管中心
+  const lo = -A.tubeH / 2 - 3, hi = off + A.motorR + 3; // 齿轮箱沿 s 的范围
+  // 尾端：耳环 + 销
+  T.j = [`${key}T`];
+  T.bar(tail, at(24), 18, 18, s);
+  T.cyl(add(tail, [-9, 0, 0]), add(tail, [9, 0, 0]), 10, 16); // 圆耳环
+  T.cyl(add(tail, [-14, 0, 0]), add(tail, [14, 0, 0]), 6, 10);
+  T.j = undefined;
+  // 齿轮箱：外管与电机共用的那一块，两头倒一点角
+  T.bar(at(24, (lo + hi) / 2), at(A.gear - 4, (lo + hi) / 2), hi - lo, A.tubeW + 12, s);
+  T.bar(at(22, (lo + hi) / 2), at(24, (lo + hi) / 2), hi - lo - 6, A.tubeW + 6, s);
+  T.bar(at(A.gear - 4, (lo + hi) / 2), at(A.gear, (lo + hi) / 2), hi - lo - 6, A.tubeW + 6, s);
+  // 电机：机壳 + 后盖 + 出线
+  T.cyl(at(A.gear, off), at(A.gear + A.motorLen - 8, off), A.motorR, 18);
+  T.cyl(at(A.gear + A.motorLen - 8, off), at(A.gear + A.motorLen, off), A.motorR - 4, 18);
+  T.cyl(at(A.gear + A.motorLen - 30, off + A.motorR), at(A.gear + A.motorLen - 30, off + A.motorR + 5), 3.5, 8);
+  // 铝外管（矩形型材）+ 端盖
+  T.bar(at(A.gear), at(A.body - 6), A.tubeH, A.tubeW, s);
+  T.cyl(at(A.body - 6), at(A.body + 4), A.rod + 7, 16);
+  // 推杆 + 杆端耳环 + 销
+  T.j = [`${key}H`];
+  T.cyl(at(A.body + 4), sub(head, mul(u, 14)), A.rod, 14);
+  T.bar(sub(head, mul(u, 24)), head, 16, 16, s);
+  T.cyl(add(head, [-9, 0, 0]), add(head, [9, 0, 0]), 10, 16); // 圆耳环（内有关节轴承）
+  T.cyl(add(head, [-14, 0, 0]), add(head, [14, 0, 0]), 6, 10);
+  T.j = undefined;
+}
+
+/** 螺旋线（压簧），给 lines 用 */
+function helix(p: V3, q: V3, r: number, turns: number): [V3, V3][] {
+  const ax = norm(sub(q, p));
+  const s0 = norm(Math.abs(ax[2]) < 0.9 ? cross(ax, [0, 0, 1]) : cross(ax, [1, 0, 0]));
+  const o = cross(ax, s0);
+  const L = dist(p, q);
+  const n = Math.max(12, Math.round(turns * 12));
+  const pts: V3[] = Array.from({ length: n + 1 }, (_, i) => { const t = i / n, a = 2 * Math.PI * turns * t; return add(add(p, mul(ax, L * t)), add(mul(s0, r * Math.cos(a)), mul(o, r * Math.sin(a)))); });
+  return pts.slice(1).map((q2, i) => [pts[i], q2]);
 }
 
 /** 推杆两端的耳座：两片侧板夹一根销，中间让出推杆（cx 是推杆轴线的 x） */
@@ -212,7 +293,14 @@ export function createScene(F: any) {
     part(0, 'world', W, false, (T) => {
       for (const sd of [-1, 1]) {
         T.box(sd > 0 ? 560 : -600, sd > 0 ? 600 : -560, 0, LEN + 40, RZ0, RZ1);
-        for (const y of [0, 980, LEN]) T.box(sd > 0 ? 560 : -600, sd > 0 ? 600 : -560, y, y + 40, FLOOR, RZ0);
+        for (const y of [0, 980, LEN]) {
+          T.box(sd > 0 ? 560 : -600, sd > 0 ? 600 : -560, y, y + 40, FLOOR + 28, RZ0);
+          const c: V3 = [sd * 580, y + 20, FLOOR]; // 调平脚：螺杆 + 锁紧螺母 + 脚垫
+          T.cyl(add(c, [0, 0, 16]), add(c, [0, 0, 28]), 6, 10);
+          T.hex(add(c, [0, 0, 18]), add(c, [0, 0, 23]), 17);
+          T.frustum(c, add(c, [0, 0, 10]), 22, 17, 18);
+          T.cyl(add(c, [0, 0, 10]), add(c, [0, 0, 16]), 12, 14);
+        }
         T.box(sd > 0 ? 450 : -600, sd > 0 ? 600 : -450, 800, 1070, RZ0, -129); // 托髋处弧板（弧板外壁最低 −129）
       }
       for (const [y0, y1] of [[0, 25], [1142, 1172], [1340, 1370], [LEN - 10, LEN + 40]]) T.box(-600, 600, y0, y1, RZ0, RZ1);
@@ -229,14 +317,16 @@ export function createScene(F: any) {
       const live = who === 'carrier' ? on('back') : on('knee');
       for (const sd of [-1, 1]) {
         const x = sd * h.x;
-        part(2, 'world', W, false, (T) => slotPlate(T, hipPt(x), RH, 13, h.slot.phiMin, h.slot.phiMax, 10), { tag: sd < 0 && who === 'seat' ? [x, HIP, -139] : undefined });
+        const inward = who === 'carrier' ? -sd : sd; // 滚轮的螺栓朝哪边（穿进托架纵梁 / 座板框侧板）
+        part(2, 'world', W, false, (T) => {
+          slotPlate(T, hipPt(x), RH, 13, h.slot.phiMin, h.slot.phiMax, 10);
+          // 6 厚钢板激光切出、外沿折边（朝螺栓的另一边），折边让槽不被压开
+          const ca = r2d(14 / RH), cw = r2d(10 / RH);
+          flange(T, hipPt(x), RH + 21, RH + 24, h.slot.phiMin - ca - cw, h.slot.phiMax + ca + cw, -inward, -inward * 4.2);
+        }, { tag: sd < 0 && who === 'seat' ? [x, HIP, -139] : undefined });
         for (const row of h.rows) {
           const p0: V3 = [x, row.p0[1], row.p0[2]];
-          const inward = who === 'carrier' ? -sd : sd;
-          part(2, who === 'carrier' ? 'B' : 'seat', map, live, (T) => {
-            T.cyl(add(p0, [-8, 0, 0]), add(p0, [8, 0, 0]), 13);
-            T.cyl(p0, add(p0, [inward * 18, 0, 0]), 4, 8);
-          });
+          part(2, who === 'carrier' ? 'B' : 'seat', map, live, (T) => trackRoller(T, p0, [inward, 0, 0], 13, 16, who === 'carrier' ? 17 : 20, { rs: 5 }));
         }
       }
     }
@@ -254,7 +344,7 @@ export function createScene(F: any) {
       T.box(-448, 448, 40, 70, -150, -125); // 头端横梁（低于上半段弧板）
       T.box(-448, 448, 165, 195, -155, -130); // 托下挡的横梁（y ≥ 160、低于 −125）
       T.box(-448, 448, 790, 850, -150, -125); // 托下半段弧板的横梁
-      for (const [y0, y1] of [[300, 312], [572, 590], [690, 710]]) T.box(-45, 45, y0, y1, -150, -130); // 杠杆铰、推杆尾、凸轮鼓的小横梁（都不在推杆底下）
+      for (const [y0, y1, z1] of [[300, 312, -140], [572, 590, -130], [690, 710, -130]]) T.box(-45, 45, y0, y1, -150, z1); // 杠杆铰、推杆尾、凸轮鼓的小横梁（都不在推杆底下）
       T.box(30, 50, 850, 945, -150, -125); // 伸到髋下面、托背推杆头端的臂
       T.j = ['backH']; fork(T, F.backAct.head[0], 925, 945, -125, -78);
       T.j = undefined;
@@ -265,16 +355,13 @@ export function createScene(F: any) {
     // ───── 3 / 4. 背推杆、腿推杆 ─────
     const backTail: V3 = F.backAct.tail, backHead = MB(F.backAct.head as V3);
     const legTail: V3 = F.legAct.tail, legHead = MS(F.legAct.head as V3);
-    const actuator = (id: number, key: string, tail: V3, head: V3, bodyLen: number, live: boolean, rBody = 22) => {
+    const actuator = (id: number, key: string, tail: V3, head: V3, A: ActSpec, live: boolean) => {
       const u = norm(sub(head, tail));
-      const mid = add(tail, mul(u, bodyLen));
-      part(id, `act:${key}`, W, live, (T) => {
-        T.j = [`${key}T`]; T.cyl(tail, mid, rBody, 16); T.cyl(add(tail, [-14, 0, 0]), add(tail, [14, 0, 0]), 7, 8);
-        T.j = [`${key}H`]; T.cyl(mid, head, 9, 10); T.cyl(add(head, [-14, 0, 0]), add(head, [14, 0, 0]), 7, 8);
-      }, { tag: add(tail, mul(u, bodyLen * 0.5)) });
+      part(id, `act:${key}`, W, live, (T) => linearActuator(T, key, tail, head, A), { tag: add(tail, mul(u, A.body * 0.55)) });
     };
-    actuator(3, 'back', backTail, backHead, 360, on('back'));
-    actuator(4, 'leg', legTail, legHead, 130, on('knee'), 18);
+    // 两根都把电机放在外管下面：外管上方有座板框与板条的弧板，下面到床架横梁之前还有空
+    actuator(3, 'back', backTail, backHead, { body: 360, tubeW: 40, tubeH: 44, rod: 10, motorR: 19, motorLen: 100, gear: 62, motorSide: [0, 0, -1] }, on('back'));
+    actuator(4, 'leg', legTail, legHead, { body: 130, tubeW: 34, tubeH: 36, rod: 9, motorR: 16, motorLen: 84, gear: 58, motorSide: [0, 0, -1] }, on('knee'));
 
     // ───── 座板框（随腿转；示意）─────
     part(20, 'seat', MS, on('knee'), (T) => {
@@ -295,11 +382,13 @@ export function createScene(F: any) {
     for (const sd of [-1, 1]) {
       part(13, 'world', W, false, (T) => {
         T.j = ['footroll']; T.box(sd > 0 ? 545 : -575, sd > 0 ? 575 : -545, 1900, LEN + 60, -72, -55);
+        T.j = undefined; for (const xe of [545, 571]) T.box(sd * xe - (sd > 0 ? 0 : 4), sd * xe + (sd > 0 ? 4 : 0), 1900, LEN + 60, -55, -46); // 槽钢两边的立边，管住滚轮不往外跑
         T.j = undefined; for (const y of [1920, LEN + 30]) T.box(sd > 0 ? 560 : -575, sd > 0 ? 575 : -560, y - 10, y + 10, RZ1, -72); // 导轨落到床架纵梁上
       });
       part(13, 'leg', ML, on('knee'), (T) => {
         const c: V3 = [sd * 560, LEN, -40]; // 滚轮轴放在小腿板的尾端：腿抬起时这一点只抬 0.2
-        T.j = ['footroll']; T.cyl(add(c, [-9, 0, 0]), add(c, [9, 0, 0]), 15);
+        T.j = ['footroll']; T.cyl(add(c, [-8, 0, 0]), add(c, [8, 0, 0]), 15, 20);
+        T.cyl(add(c, [-9, 0, 0]), add(c, [9, 0, 0]), 7, 12); // 轮毂
         T.j = undefined; T.box(sd * 560 - 6, sd * 560 + 6, LEN - 40, LEN, -40, -25); T.box(sd * 560 - 6, sd * 560 + 6, LEN - 10, LEN + 8, -40, -25);
       }, { tag: sd < 0 ? [sd * 560, LEN, -40] : undefined });
     }
@@ -322,6 +411,7 @@ export function createScene(F: any) {
         const id = upper ? 5 : 8;
         part(id, plateBody, plateMap, plateMoving, (T, hang) => {
           slotPlate(T, pt, RT, 13, t.slot.phiMin, t.slot.phiMax, 10);
+          { const ca = r2d(14 / RT), cw = r2d(10 / RT); flange(T, pt, RT + 21, RT + 24, t.slot.phiMin - ca - cw, t.slot.phiMax + ca + cw, 1, 4.2); }
           if (upper) {
             // 吊柱只放在侧板自己那一侧（φ < 0）；弧板另一头伸到 T 底下，T 翻起来时离它越来越远
             for (const ph of [t.slot.phiMin - 7, -6]) { const q = pt(RT - 24, ph, 0); /* 从内壁上沿往上，不穿过槽 */ T.bar(q, [q[0], q[1], -PLATE], 12, 10, uu); hang([q[0], q[1], -PLATE], `上半段弧板吊柱 φ ${ph.toFixed(0)}`); }
@@ -345,18 +435,25 @@ export function createScene(F: any) {
           const top = cp(RT - 26, ROOT, 0);
           T.bar(cp(RT - 26, ROOT, 0), [top[0], top[1], -PLATE], 12, 10, uu);
           hang([top[0], top[1], -PLATE], `${upper ? '上' : '下'}半段滚轮架的柱 φ ${ROOT}`);
-          for (const r of t.rollers) {
-            const p0 = m(r.p0 as V3);
-            T.cyl(add(p0, mul(uu, -8)), add(p0, mul(uu, 8)), 13);
-            T.cyl(p0, add(p0, mul(uu, -12)), 4, 8);
-          }
+          for (const r of t.rollers) trackRoller(T, m(r.p0 as V3), mul(uu, -1), 13, 16, 21, { rs: 5 }); // 螺栓穿过滚轮架（u −21…−11）
         });
       }
     }
 
     // ───── 6 / 7. 锥销与凸轮鼓 ─────
     const drum: V3 = F.lock.drum;
-    part(7, 'B', MB, on('pins'), (T) => { T.cyl(add(drum, [0, -30, 0]), add(drum, [0, 30, 0]), 26, 18); T.box(-8, 8, drum[1] - 10, drum[1] + 10, -130, drum[2] - 20); }, { tag: add(drum, [0, 0, 26]) });
+    part(7, 'B', MB, on('pins'), (T) => {
+      const at = (dy: number): V3 => add(drum, [0, dy, 0]);
+      T.cyl(at(-30), at(30), 24, 20); // 鼓身：三道线槽之间的凸缘
+      for (const dy of [-30, -11, 9, 28]) T.cyl(at(dy), at(dy + 2), 27, 20);
+      T.cyl(at(-34), at(-30), 10, 12); // 轴头 + 轴承座
+      T.box(-14, 14, drum[1] - 40, drum[1] - 32, -130, drum[2] + 6);
+      T.box(-14, 14, drum[1] + 32, drum[1] + 38, -130, drum[2] + 6);
+      T.cyl(at(38), at(44), 16, 16); // 小减速电机：法兰 + 机壳 + 后面的位置编码器
+      T.cyl(at(44), at(70), 14, 16);
+      T.cyl(at(70), at(76), 10, 12);
+      T.box(-8, 8, drum[1] - 10, drum[1] + 10, -130, drum[2] - 22);
+    }, { tag: add(drum, [0, 0, 27]) });
     for (const pin of F.lock.pins) {
       const sd: number = pin.side;
       const upper = pin.station === 'upper';
@@ -370,11 +467,28 @@ export function createScene(F: any) {
       const p: V3 = add(pinP, mul(uu, 14 * pulled));
       part(6, body, map, false, (T) => {
         T.j = [`pin:${sd}:${pin.station}`];
-        T.cyl(add(p, mul(uu, -19)), add(p, mul(uu, 12)), 5, 10); // Ø10，整根在内壁的厚度里（R − 24…R − 14）
+        T.frustum(add(p, mul(uu, -19)), add(p, mul(uu, -13)), 2.6, 5, 12); // 锥头：只在放平时插得进
+        T.cyl(add(p, mul(uu, -13)), add(p, mul(uu, 12)), 5, 12); // Ø10，整根在内壁的厚度里（R − 24…R − 14）
         T.j = undefined;
-        T.cyl(add(p, mul(uu, 12)), add(p, mul(uu, 18)), 11, 10);
+        T.cyl(add(p, mul(uu, 12)), add(p, mul(uu, 18)), 10, 14); // 销头：弹簧顶在它上面，拉线挂在它中间
+        T.cyl(add(p, mul(uu, 18)), add(p, mul(uu, 21)), 3, 8);
       }, { pin: pulled > 0.5, tag: sd > 0 && upper ? add(p, mul(uu, 18)) : undefined });
-      lines.push({ kind: 'cable', a: map(add(p, mul(uu, 18))), b: MB(drum) });
+      // 销座（不跟着拔）：贴在弧板外面的底座 + 两根侧梁 + 弹簧座，侧梁上两只微动开关（插到底 · 拔干净）
+      const row = F.tipStations.rows.find((q: { k: string }) => q.k === pin.station);
+      const cS: V3 = [sd > 0 ? row.x : -row.x, row.y, H];
+      const rel = sub(pinP, cS);
+      const rd = norm(sub(rel, mul(uu, dot(rel, uu))));
+      const tg = norm(cross(uu, rd));
+      const U = (k: number, t = 0): V3 => add(add(pinP, mul(uu, k)), mul(tg, t));
+      part(6, body, map, false, (T) => {
+        T.bar(U(5), U(10), 32, 10, tg);
+        for (const t of [-14, 14]) T.bar(U(10, t), U(40, t), 4, 10, tg);
+        T.bar(U(40), U(44), 32, 14, tg);
+        T.cyl(U(44), U(50), 4.5, 10); // 推拉线软管的接头
+        for (const k of [15, 30]) T.bar(U(k - 5, 20), U(k + 5, 20), 8, 7, tg);
+      });
+      for (const sg of helix(add(p, mul(uu, 18)), U(40), 7, 5)) lines.push({ kind: 'spring', a: map(sg[0]), b: map(sg[1]) });
+      lines.push({ kind: 'cable', a: map(U(50)), b: MB(drum) });
     }
 
     // ───── 9. 翻身杠杆、推杆、万向球、钢垫、下挡 ─────
@@ -383,24 +497,45 @@ export function createScene(F: any) {
     const ae = armEnd(psi), ball = ballAt(psi);
     const leverLive = on('lever', 'tip');
     part(9, 'lever', MB, leverLive, (T) => {
-      T.j = ['levH']; T.bar(piv, ae, 16, 16);
-      T.j = ['ball']; T.bar(piv, ball, 16, 16); T.sphere(ball, LEV.ballR, 8);
-      T.j = ['levP']; T.cyl(add(piv, [-26, 0, 0]), add(piv, [26, 0, 0]), 7, 10);
+      // 万向球（牛眼）：钢球在球座里，球座拧在杠杆头上；球按多面体画，放在最前面给核对脚本找
+      T.j = ['ball']; T.sphere(ball, LEV.ballR, 10);
+      const bu = norm(sub(piv, ball));
+      const dn: V3 = [0, Math.sin(psi), -Math.cos(psi)]; // 杠杆坐标里的「下」：球座开口朝上顶着钢垫
+      T.j = undefined;
+      T.frustum(add(ball, mul(dn, 4)), add(ball, mul(dn, 16)), LEV.ballR + 3, LEV.ballR - 2, 18); // 球座
+      T.cyl(add(ball, mul(dn, 16)), add(ball, mul(dn, 24)), 10, 12); // 球座的螺纹柄
+      // 杠杆：两片 8 厚钢板夹着轴套，中间夹推杆的杆端耳环
+      for (const dx of [-11, 11]) {
+        const d: V3 = [dx, 0, 0];
+        T.j = ['levH']; T.bar(add(piv, d), add(ae, d), 6, 22);
+        T.j = ['ball']; T.bar(add(piv, d), add(ball, add(mul(bu, 12), mul(dn, 12))), 6, 22);
+      }
+      T.j = ['levP']; T.cyl(add(piv, [-15, 0, 0]), add(piv, [15, 0, 0]), 13, 16); // 轴套
+      T.cyl(add(piv, [-26, 0, 0]), add(piv, [26, 0, 0]), 6, 10); // 销
     }, { tag: ball });
     part(9, 'B', MB, false, (T) => {
-      T.j = ['levP']; for (const sd of [-1, 1]) T.box(sd > 0 ? 18 : -26, sd > 0 ? 26 : -18, 300, piv[1] + 50, -135, piv[2] + 10);
+      T.j = ['levP']; for (const sd of [-1, 1]) T.box(sd > 0 ? 18 : -26, sd > 0 ? 26 : -18, 300, piv[1] + 50, -140, piv[2] + 10);
       T.j = ['stop'];
       const fs: V3 = LEV.flatStop;
       T.box(-10, 10, fs[1] - 10, 195, -145, -130);
-      T.cyl([fs[0], fs[1], -130], [fs[0], fs[1], -PLATE - 0.5], 9, 10);
+      // 可调下挡：M12 螺杆拧在托架横梁的螺母座上，锁紧螺母锁死，顶上一块聚氨酯垫（平位只由它定）
+      T.cyl([fs[0], fs[1], -130], [fs[0], fs[1], -38], 6, 12);
+      T.hex([fs[0], fs[1], -130], [fs[0], fs[1], -120], 19);
+      T.hex([fs[0], fs[1], -62], [fs[0], fs[1], -55], 19);
+      T.cyl([fs[0], fs[1], -38], [fs[0], fs[1], -PLATE - 0.5], 10, 16);
       T.j = ['levT']; T.box(-12, 12, LEV.tail[1] - 8, 572, -150, LEV.tail[2] + 8);
     });
-    part(9, 'T', MT, on('tip'), (T) => { T.j = ['ball']; T.box(-80, 80, 180, 280, -PLATE - LEV.pad, -PLATE); });
+    part(9, 'T', MT, on('tip'), (T) => {
+      T.j = ['ball']; T.box(-80, 80, 180, 280, -PLATE - LEV.pad, -PLATE); // 淬硬钢垫（放在最前面给核对脚本找）
+      T.j = undefined;
+      for (const x of [-68, 68]) for (const y of [192, 268]) T.cyl([x, y, -PLATE - LEV.pad - 1.5], [x, y, -PLATE - LEV.pad], 5, 10); // 沉头螺钉
+    });
     {
       const tail: V3 = LEV.tail;
       const u = norm(sub(ae, tail));
-      const mid = add(tail, mul(u, 170));
-      part(9, 'act:lev', MB, leverLive, (T) => { T.j = ['levT']; T.cyl(tail, mid, 21, 16); T.j = ['levH']; T.cyl(mid, ae, 8, 10); });
+      // 翻身推杆：电机放在外管上面（下面是托架的小纵梁，再往下就超出床板下那 160）
+      part(9, 'act:lev', MB, leverLive, (T) => linearActuator(T, 'lev', tail, ae, { body: 170, tubeW: 36, tubeH: 38, rod: 8, motorR: 15, motorLen: 86, gear: 56, motorSide: [0, 0, 1] }));
+      void u;
     }
 
     // ───── 10 / 11. 板条弧板与滚轮，凸轮轴 ─────
@@ -417,6 +552,7 @@ export function createScene(F: any) {
           const pt = (r: number, phi: number, f: number): V3 => m([-180 - r * Math.sin(d2r(phi)), yk + dy + f * 3, H - r * Math.cos(d2r(phi))]);
           part(10, 'seat', MS, on('knee'), (T) => {
             slotPlate(T, pt, SL.R, 10, SL.slot.phiMin, SL.slot.phiMax, 6);
+            { const ca = r2d(11 / SL.R), cw = r2d(6 / SL.R), sg = dy > 0 ? 1 : -1; flange(T, pt, SL.R + 15, SL.R + 17, SL.slot.phiMin - ca - cw, SL.slot.phiMax + ca + cw, sg, sg * 3, 8); }
             const q = pt(SL.R - 11, SL.slot.phiMin - 3.6, 0); T.bar(q, [q[0], q[1], -45], 8, 6, [0, 1, 0]); // 弧板靠中线那头挂到座板中段的纵梁上
           }, { tag: far && k === 3 && dy > 0 ? pt(SL.R + 17, 5, 0) : undefined });
         }
@@ -424,7 +560,15 @@ export function createScene(F: any) {
         const r1 = rp(SL.phi[0]), r2 = rp(SL.phi[1]);
         part(10, slatBody, (p) => slatMap(m(p)), (far && on('tip')) || on('knee'), (T, hang) => {
           // 每个位置两只滚轮，各在一片弧板的槽里；滚轴穿过中间的支架
-          for (const r of [r1, r2]) { for (const dy of [-SL.pairGap / 2, SL.pairGap / 2]) T.cyl(add(r, [0, dy - 5, 0]), add(r, [0, dy + 5, 0]), 10, 12); T.cyl(add(r, [0, -26, 0]), add(r, [0, 26, 0]), 4, 8); }
+          for (const r of [r1, r2]) {
+            for (const dy of [-SL.pairGap / 2, SL.pairGap / 2]) { // Ø20 小滚轮（深沟球轴承外加一圈尼龙），两边倒角
+              const c = add(r, [0, dy, 0]);
+              T.cyl(add(c, [0, -4, 0]), add(c, [0, 4, 0]), 10, 18);
+              for (const e of [-1, 1]) T.cyl(add(c, [0, e * 4, 0]), add(c, [0, e * 5, 0]), 8.8, 18);
+            }
+            T.cyl(add(r, [0, -26, 0]), add(r, [0, 26, 0]), 4, 10); // 滚轴穿过中间的支架
+            for (const e of [-1, 1]) T.cyl(add(r, [0, e * 26, 0]), add(r, [0, e * 27.5, 0]), 6, 10); // 两头卡簧
+          }
           const a: V3 = [-193, yk, -PLATE], c: V3 = [-193, yk, r2[2] - 4];
           T.bar(a, c, 10, 12, [0, 1, 0]);
           T.bar(c, r2, 10, 12, [0, 1, 0]);
@@ -443,16 +587,25 @@ export function createScene(F: any) {
           const y0 = cm.y - CAM.width / 2, y1 = cm.y + CAM.width / 2;
           T.prism(shape.map(([x, z]) => [x, y1, z] as V3), shape.map(([x, z]) => [x, y0, z] as V3));
         });
-        T.j = ['shaft']; T.cyl([CAM.x, CAM.y0 + 1, z0], [CAM.x, CAM.y0 + 11, z0], 20, 16);
+        T.j = ['shaft']; T.cyl([CAM.x, CAM.y0 + 2, z0], [CAM.x, CAM.y0 + 10, z0], 20, 20); // 同步带轮 Ø40 + 两片挡边
+        for (const y of [CAM.y0 + 1, CAM.y0 + 10]) T.cyl([CAM.x, y, z0], [CAM.x, y + 1, z0], 23, 20);
       }, { tag: far ? [CAM.x, 1160, z0 - 60] : undefined });
       part(11, 'seat', (p) => MS(m(p)), on('knee'), (T) => {
         T.j = ['shaft'];
-        for (const [y0, y1] of [[976, 986], [1318, 1328]]) T.box(CAM.x - 15, CAM.x + 15, y0, y1, z0 - 20, -40);
+        // 两只带座轴承（立式）：座吊在座板框上，轴承外圈套在轴上
+        for (const [y0, y1] of [[976, 986], [1319, 1329]]) { T.box(CAM.x - 15, CAM.x + 15, y0, y1, z0 + 10, -40); T.cyl([CAM.x, y0, z0], [CAM.x, y1, z0], 19, 18); }
         T.box(CAM.x - 15, CAM.x + 15, 952, 976, -45, -40); // 床头那只轴承座连到横梁
         T.j = undefined;
-        T.box(CAM.x, CAM.x + 80, 925, 985, -150, -100);
+        // 蜗轮蜗杆减速箱（RV030 一类）：箱体 + 输出轴头 + 带轮；电机横着朝床中间伸出去，尾上一只绝对式编码器
+        T.box(CAM.x + 6, CAM.x + 74, 930, 982, -150, -100);
+        T.box(CAM.x + 2, CAM.x + 78, 934, 978, -146, -104);
         T.box(CAM.x + 60, CAM.x + 80, 940, 952, -100, -45); // 吊架挂到髋那头的横梁上
-        T.cyl([CAM.x + 40, 985, -125], [CAM.x + 40, 996, -125], 20, 16);
+        T.cyl([CAM.x + 40, 982, -125], [CAM.x + 40, 986, -125], 12, 14);
+        T.cyl([CAM.x + 40, 986, -125], [CAM.x + 40, 996, -125], 20, 20);
+        for (const y of [985, 995]) T.cyl([CAM.x + 40, y, -125], [CAM.x + 40, y + 1, -125], 23, 20);
+        T.cyl([CAM.x + 78, 956, -125], [CAM.x + 84, 956, -125], 24, 18); // 电机法兰
+        T.cyl([CAM.x + 84, 956, -125], [CAM.x + 150, 956, -125], 20, 18); // 电机
+        T.cyl([CAM.x + 150, 956, -125], [CAM.x + 168, 956, -125], 17, 16); // 编码器
       });
       const beltA: V3 = m([CAM.x, 991, z0]), beltB: V3 = m([CAM.x + 40, 991, -125]);
       const nrm: V3 = norm(cross(norm(sub(beltB, beltA)), [0, 1, 0]));
