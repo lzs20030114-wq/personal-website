@@ -11,7 +11,7 @@ import type { Vec3 } from '../../../src/lib/linkage/solver3d';
 import { OrbitCamera } from '../../../src/lib/linkage/camera3d';
 import { FlatRenderer } from '../../../src/lib/linkage/gl3d';
 import type { V3 } from '../../../src/lib/sleep/backrest';
-import { SEQ, createScene, ease, poseAt, segStart, seqT, type Piece, type Pose } from './scene';
+import { SEQ, createScene, ease, poseAt, segStart, seqT, type Piece, type Pose } from '../../../src/lib/sleep/frame-scene';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 declare const __FRAME__: any;

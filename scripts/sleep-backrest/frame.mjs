@@ -25,7 +25,8 @@
 // 第二版（同日）：按三路核对改——槽的行程改成以转轴正下方为中心、翻身弧板 R 280、侧板髋内角加托块、
 // 板条每根一段弧板、钢杆改到床宽以内（滚轮装在杆上、板条底贴耐磨条）、推力按 0.25° 细算、膝处板底倒角。
 //
-// 用法：node scripts/sleep-backrest/frame.mjs [输出 JSON]
+// 用法：node scripts/sleep-backrest/frame.mjs [输出 JSON] [--site]
+//   --site 另把站上用的那一份写到 src/lib/sleep/frame.data.json（Lab 3-1 画机构用）。改了这里的参数要带 --site 重跑一遍。
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -406,4 +407,19 @@ console.log(`- 扬声器盒：T 底面床头端 x ${HW.speaker.x.join('…')}、
 console.log(`- 托架节点板：x ${HW.node.x.join('…')}、y ${HW.node.y.join('…')}；主控与电源在床架上 y ${HW.controller.y.join('…')}`);
 for (const lp of HW.loops) console.log(`- 下垂弯 · ${lp.name}：在 (${lp.mirror ? '±' : ''}${Math.abs(lp.at[0])}, ${lp.at[1]})，线离转轴约 ${lp.radius}，走过约 ${f1(lp.travel)}，${lp.cores} 芯`);
 
-if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(out, null, 1));
+const outPath = process.argv.slice(2).find((a) => !a.startsWith('--'));
+if (outPath) writeFileSync(outPath, JSON.stringify(out, null, 1));
+
+// 站上用的那一份（src/lib/sleep/frame-scene.ts 的 createScene 读它）：去掉只给 loads.mjs 的逐角度表与只给文档的几样，
+// 数取到 1e-4 mm（文件小一些，也不随 Node 版本在末位上变）。守门 src/lib/sleep/frame-scene.test.ts 核对它和 backrest.ts 对得上。
+if (process.argv.includes('--site')) {
+  const { rows: _b, ...backAct } = out.backAct;
+  const { rows: _l, ...legAct } = out.legAct;
+  const { rows30: _r3, rows0: _r0, contactRows: _c, ...tipLever } = out.tipLever;
+  const { cores: _k, ...hardware } = out.hardware;
+  const site = { h: out.h, hip: out.hip, backAct, legAct, tipStations: out.tipStations, tipLever, slats: out.slats, sideRest: out.sideRest, headLedge: out.headLedge, lock: out.lock, hardware };
+  const round = (v) => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : Array.isArray(v) ? v.map(round) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, w]) => [k, round(w)])) : v);
+  const file = resolve(root, 'src/lib/sleep/frame.data.json');
+  writeFileSync(file, `${JSON.stringify(round(site))}\n`);
+  console.log(`\n站上用的参数 → ${file}`);
+}

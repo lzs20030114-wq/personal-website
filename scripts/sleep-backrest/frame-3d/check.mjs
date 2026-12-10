@@ -1,4 +1,4 @@
-// 床架机构立体模型的核对（2026-12-10）：用查看页同一份几何（scene.ts），沿整段动作逐个姿态算
+// 床架机构立体模型的核对（2026-12-10）：用查看页、Lab 3-1 同一份几何（src/lib/sleep/frame-scene.ts），沿整段动作逐个姿态算
 // ① 不同跟随体之间的件有没有互相穿进去（凸块分离轴测试，穿进 > 0.5 mm 才算）；
 // ② 每个吊到板底的支架，顶端是不是落在它跟着动的那块板上（平放时量）；
 // ③ 凸轮顶板条、球顶钢垫这两处接触有没有离开或顶进去；④ 床板面往下最低到哪。
@@ -25,72 +25,20 @@ const F = JSON.parse(readFileSync(join(tmp, 'f.json'), 'utf8'));
 rmSync(tmp, { recursive: true, force: true });
 
 const server = await createServer({ root, configFile: false, server: { middlewareMode: true, watch: null, hmr: false }, appType: 'custom', logLevel: 'error' });
-const SCN = await server.ssrLoadModule('/scripts/sleep-backrest/frame-3d/scene.ts');
+const SCN = await server.ssrLoadModule('/src/lib/sleep/frame-scene.ts');
+const CHK = await server.ssrLoadModule('/src/lib/sleep/frame-check.ts');
 await server.close();
 const { createScene, poseAt, seqT, SEQ } = SCN;
+const { prep, sceneHits } = CHK;
+const depth = (A, B) => CHK.depth(A, B, TOL);
 const SC = createScene(F);
 
-// ───────── 凸块的分离轴测试 ─────────
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const nrm = (a) => { const l = Math.hypot(...a); return l < 1e-9 ? null : [a[0] / l, a[1] / l, a[2] / l]; };
-function prep(pc) {
-  const V = pc.V;
-  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-  for (const p of V) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); }
-  const fn = [], ed = [];
-  const addDir = (list, d) => { if (!d) return; for (const e of list) if (Math.abs(dot(e, d)) > 0.9999) return; list.push(d); };
-  for (const f of pc.F) {
-    // 纽维尔法求面法向（退化面跳过）
-    let n = [0, 0, 0];
-    for (let i = 0; i < f.length; i++) { const a = V[f[i]], b = V[f[(i + 1) % f.length]]; n = [n[0] + (a[1] - b[1]) * (a[2] + b[2]), n[1] + (a[2] - b[2]) * (a[0] + b[0]), n[2] + (a[0] - b[0]) * (a[1] + b[1])]; }
-    addDir(fn, nrm(n));
-    for (let i = 0; i < f.length; i++) addDir(ed, nrm(sub(V[f[(i + 1) % f.length]], V[f[i]])));
-  }
-  return { V, lo, hi, fn, ed };
-}
-const span = (V, d) => { let a = Infinity, b = -Infinity; for (const p of V) { const v = dot(p, d); if (v < a) a = v; if (v > b) b = v; } return [a, b]; };
-/** 穿进多深（> 0）；分开时返回负数（沿测过的轴最大的那道缝，是两块之间距离的下界） */
-function depth(A, B) {
-  let best = Infinity;
-  const test = (d) => {
-    const [a0, a1] = span(A.V, d), [b0, b1] = span(B.V, d);
-    const o = Math.min(a1 - b0, b1 - a0);
-    if (o < best) best = o;
-    return o;
-  };
-  for (const d of A.fn) if (test(d) < -TOL) return best;
-  for (const d of B.fn) if (test(d) < -TOL) return best;
-  for (const e of A.ed) for (const f of B.ed) { const d = nrm(crs(e, f)); if (d && test(d) < -TOL) return best; }
-  return best;
-}
-const boxHit = (A, B, m = 1) => A.lo[0] <= B.hi[0] + m && B.lo[0] <= A.hi[0] + m && A.lo[1] <= B.hi[1] + m && B.lo[1] <= A.hi[1] + m && A.lo[2] <= B.hi[2] + m && B.lo[2] <= A.hi[2] + m;
-
+// 凸块的分离轴测试在 src/lib/sleep/frame-check.ts（与守门测试共用）
 const NAME = { 0: '床架', 1: '托架', 2: '髋处槽板/滚轮', 3: '背推杆', 4: '腿推杆', 5: '上半段弧板/滚轮', 6: '锥销', 7: '凸轮鼓', 8: '下半段弧板/滚轮', 9: '翻身杠杆组', 10: '板条弧板/滚轮', 11: '凸轮轴组', 12: '膝铰', 13: '床尾滚轮', 20: '座板框' };
 const label = (it) => (it.board ? `板 ${it.board}` : `${it.id}·${NAME[it.id] ?? it.id}`) + `〔${it.body}〕`;
 
-function items(scene) {
-  const out = [];
-  for (const pt of scene.parts) pt.pieces.forEach((pc, i) => out.push({ id: pt.id, body: pt.body, j: pc.j ?? [], k: i, P: prep(pc) }));
-  for (const bd of scene.boards) out.push({ board: bd.key, body: bd.body, j: bd.piece.j ?? [], k: 0, P: prep(bd.piece) });
-  return out;
-}
-
-// 允许贴着的：同一跟随体；共一个铰接标签；板与板（板缝另算）
-const skip = (A, B) => A.body === B.body || (A.board && B.board) || A.j.some((t) => B.j.includes(t));
-
-function collide(scene) {
-  const L = items(scene);
-  const hits = [];
-  for (let i = 0; i < L.length; i++) for (let k = i + 1; k < L.length; k++) {
-    const A = L[i], B = L[k];
-    if (skip(A, B) || !boxHit(A.P, B.P)) continue;
-    const d = depth(A.P, B.P);
-    if (d > TOL) hits.push({ a: label(A), b: label(B), d, at: [A, B].map((X) => X.P.V.reduce((c, p) => [c[0] + p[0] / X.P.V.length, c[1] + p[1] / X.P.V.length, c[2] + p[2] / X.P.V.length], [0, 0, 0]).map((v) => v.toFixed(0)).join(',')).join(' / ') });
-  }
-  return hits;
-}
+const centre = (X) => X.P.V.reduce((c, p) => [c[0] + p[0] / X.P.V.length, c[1] + p[1] / X.P.V.length, c[2] + p[2] / X.P.V.length], [0, 0, 0]).map((v) => v.toFixed(0)).join(',');
+const collide = (scene) => sceneHits(scene, TOL).map((h) => ({ a: label(h.a), b: label(h.b), d: h.d, at: [h.a, h.b].map(centre).join(' / ') }));
 
 // ───────── ① 沿整段动作扫 ─────────
 const poses = [];

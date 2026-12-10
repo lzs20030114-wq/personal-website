@@ -1,6 +1,7 @@
 /**
- * 床架机构立体模型的几何（2026-12-10）：不碰 DOM，查看页（viewer.ts）和核对脚本（check.mjs）共用这一份，
- * 画出来的件与拿去算干涉的件是同一组凸块，不会两边各写一份。
+ * 床架机构立体模型的几何（2026-12-10）：不碰 DOM。Lab 3-1 的台架（components/lab/BackrestBench.tsx）、
+ * 立体查看页（scripts/sleep-backrest/frame-3d/viewer.ts）和核对脚本（同目录 check.mjs）共用这一份，
+ * 画出来的件与拿去算干涉的件是同一组凸块，不会各写一份。
  *
  * 每个件 = 若干凸块（顶点 + 面），每块注明跟着谁动（body）；同一处铰接里本来就贴着的两块打同一个 j 标签，核对时不算撞。
  * 床板、转轴、步序由 src/lib/sleep/backrest.ts 给；机构件的位置尺寸由 frame.mjs 的参数表（F）给；
@@ -10,16 +11,19 @@ import {
   HALF, HIP, KNEE, LEN, PELVIS_EDGE,
   bedPieces, cross, dot, lineX, norm, pieceMap, slatGeom, slatPt, slatState, sub, tipAxis, xf,
   type BedPose, type V2, type V3,
-} from '../../../src/lib/sleep/backrest';
+} from './backrest';
+import { WAKE_STEPS, WAKE_T, ease as wakeEase, wakePoseAt, wakeStepStart, type WakeAct, type WakePose } from './wake-sequence';
 
-export type Act = '' | 'knee' | 'back' | 'lever' | 'pins' | 'tip';
-export type Pose = { knee: number; back: number; tip: number; lever: number; pin: number };
+export type Act = WakeAct;
+export type Pose = WakePose;
 export type Map3 = (p: V3) => V3;
 /** 一块凸体：顶点（世界坐标）与面（顶点下标的环）。j = 铰接标签 */
 export type Piece = { V: V3[]; F: number[][]; j?: string[] };
 export type ScenePart = { id: number; body: string; moving: boolean; pin?: boolean; pieces: Piece[]; tag?: V3; hangs: { p: V3; body: string; what: string }[] };
 export type SceneBoard = { key: string; body: string; moving: boolean; piece: Piece; poly: V2[]; edges: [V3, V3][]; centre: V3 };
-export type Scene = { parts: ScenePart[]; boards: SceneBoard[]; lines: { kind: 'cable' | 'belt' | 'spring'; a: V3; b: V3 }[]; axes: { a: V3; b: V3; live: boolean }[]; reads: Record<string, string>; psi: number; psiCam: number };
+export type Scene = { parts: ScenePart[]; boards: SceneBoard[]; lines: { kind: 'cable' | 'belt' | 'spring'; a: V3; b: V3 }[]; axes: { a: V3; b: V3; live: boolean }[]; reads: Record<string, string>; nums: SceneNums; psi: number; psiCam: number };
+/** 这一刻的几个读数（毫米、度），给台架的读数行用 */
+export type SceneNums = { backL: number; legL: number; tipL: number; leverDeg: number; camDeg: number; pinsOut: boolean };
 
 export const PLATE = 25;
 const d2r = (d: number) => (d * Math.PI) / 180;
@@ -29,42 +33,26 @@ export const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
 export const dist = (p: V3, q: V3) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 const mirX = (p: V3): V3 => [-p[0], p[1], p[2]];
 
-// ───────────── 步序 ─────────────
+// ───────────── 步序（时长与去向在 wake-sequence.ts，这里只配查看页用的步名）─────────────
 export type Seg = { name: string; dur: number; to: Partial<Pose>; act: Act };
-export const SEQ: Seg[] = [
-  { name: '平躺', dur: 1.5, to: {}, act: '' },
-  { name: '① 腿推杆往床尾拉，座板绕髋的转轴抬到 10°', dur: 5, to: { knee: 10 }, act: 'knee' },
-  { name: '② 背推杆往床头推，托架带着背板抬到 30°', dur: 7, to: { back: 30 }, act: 'back' },
-  { name: '③ 翻身推杆把杠杆顶上去，球贴到 T 底面的钢垫', dur: 1.5, to: { lever: 1 }, act: 'lever' },
-  { name: '④ 凸轮鼓转一档，拔出 +X 斜线上的两根锥销', dur: 1.5, to: { pin: 1 }, act: 'pins' },
-  { name: '⑤ 翻 20°：杠杆顶起 T 与远侧板，凸轮轴转、远侧板条跟着抬', dur: 7, to: { tip: 20 }, act: 'tip' },
-  { name: '⑥ 停住', dur: 2.5, to: {}, act: '' },
-  { name: '⑦ 翻回，T 落到下挡上', dur: 5, to: { tip: 0 }, act: 'tip' },
-  { name: '⑧ 锥销弹回去插上，杠杆退开', dur: 1.5, to: { pin: 0, lever: 0 }, act: 'pins' },
-  { name: '⑨ 放背', dur: 5, to: { back: 0 }, act: 'back' },
-  { name: '⑩ 放腿', dur: 5, to: { knee: 0 }, act: 'knee' },
+const STEP_NAMES = [
+  '平躺',
+  '① 腿推杆往床尾拉，座板绕髋的转轴抬到 10°',
+  '② 背推杆往床头推，托架带着背板抬到 30°',
+  '③ 翻身推杆把杠杆顶上去，球贴到 T 底面的钢垫',
+  '④ 凸轮鼓转一档，拔出 +X 斜线上的两根锥销',
+  '⑤ 翻 20°：杠杆顶起 T 与远侧板，凸轮轴转、远侧板条跟着抬',
+  '⑥ 停住',
+  '⑦ 翻回，T 落到下挡上',
+  '⑧ 锥销弹回去插上，杠杆退开',
+  '⑨ 放背',
+  '⑩ 放腿',
 ];
-export const seqT = SEQ.reduce((a, q) => a + q.dur, 0);
-export const ease = (u: number) => u * u * (3 - 2 * u);
-const ZERO: Pose = { knee: 0, back: 0, tip: 0, lever: 0, pin: 0 };
-export function poseAt(t: number): { pose: Pose; stage: number } {
-  let p: Pose = { ...ZERO };
-  let rest = Math.max(0, Math.min(seqT, t));
-  for (let i = 0; i < SEQ.length; i++) {
-    const s = SEQ[i];
-    const end: Pose = { ...p, ...s.to };
-    if (rest <= s.dur || i === SEQ.length - 1) {
-      const e = ease(Math.min(1, rest / s.dur));
-      const q = { ...p };
-      for (const k of Object.keys(q) as (keyof Pose)[]) q[k] = p[k] + (end[k] - p[k]) * e;
-      return { pose: q, stage: i };
-    }
-    rest -= s.dur;
-    p = end;
-  }
-  return { pose: p, stage: SEQ.length - 1 };
-}
-export const segStart = (i: number) => SEQ.slice(0, i).reduce((a, q) => a + q.dur, 0);
+export const SEQ: Seg[] = WAKE_STEPS.map((q, i) => ({ name: STEP_NAMES[i], dur: q.dur, to: q.to, act: q.act }));
+export const seqT = WAKE_T;
+export const ease = wakeEase;
+export const poseAt = (t: number): { pose: Pose; stage: number } => wakePoseAt(t);
+export const segStart = wakeStepStart;
 
 // ───────────── 造凸块 ─────────────
 class Builder {
@@ -270,7 +258,8 @@ export function createScene(F: any) {
   const boardBody = (pc: (typeof PLAN)[number]) => (pc.role === 'slat' ? `slat${pc.slat}` : pc.role === 'seat' ? 'seat' : pc.role === 'leg' ? 'leg' : pc.key);
 
   /** side：往哪边翻（+1 = +X，人的右手边；−1 = −X，所有翻身的件取镜像） */
-  function build(P: Pose, act: Act, SIDE: 1 | -1 = 1): Scene {
+  /** opts.hardware = false：不画第 21–25 号件（硬件）与过活动处的线（Lab 3-1 只画机构） */
+  function build(P: Pose, act: Act, SIDE: 1 | -1 = 1, opts: { hardware?: boolean } = {}): Scene {
     const s: BedPose = { back: P.back, knee: P.knee, tip: P.tip, side: SIDE };
     const mir = (f: Map3): Map3 => (p) => mirX(f(mirX(p)));
     const S = slatState(s, G);
@@ -669,7 +658,7 @@ export function createScene(F: any) {
     // ───── 床板 ─────
     const swapKey = (k: string) => (k === 'Pp' ? 'Pm' : k === 'Pm' ? 'Pp' : k);
     // ───── 21–25. 硬件（frame.mjs 第 7 节：触觉换能器、扬声器、传感条、托架节点板、主控与电源）与过活动处的线 ─────
-    {
+    if (opts.hardware !== false && F.hardware) {
       const HW = F.hardware;
       const panelOf = (sx: number) => ({ body: sx > 0 ? 'Pp' : 'Pm', map: sx > 0 ? MPp : MPm, moving: (sx === -SIDE && on('tip')) || on('back') });
       for (const sx of [1, -1]) {
@@ -756,7 +745,8 @@ export function createScene(F: any) {
       锥销: pinsOut ? (SIDE > 0 ? '+X 斜线两根拔出，−X 两根插着' : '−X 斜线两根拔出，+X 两根插着') : '四根插着',
       凸轮鼓: pinsOut ? (SIDE > 0 ? '往 +X 翻那一档' : '往 −X 翻那一档') : '中间档',
     };
-    return { parts, boards, lines, axes, reads, psi, psiCam };
+    const nums: SceneNums = { backL: dist(backTail, backHead), legL: dist(legTail, legHead), tipL: dist(LEV.tail, ae), leverDeg: -r2d(psi), camDeg: psiCam, pinsOut };
+    return { parts, boards, lines, axes, reads, nums, psi, psiCam };
   }
 
   return { build, PLAN, G, boardBody, H, b };
