@@ -81,7 +81,7 @@ try {
     }
   }
   if (!pick) throw new Error('没有找到合适的一刻');
-  const { sim, obs } = fresh();
+  let { sim, obs } = fresh();
   const trail = new Map();
   let nextSample = 0;
   while (sim.t < pick.t - 1e-6) {
@@ -100,14 +100,14 @@ try {
   const L = sim.layout;
   const half = L.roomM / 2;
   const cams = obs.cams;
-  const bodies = obs.bodies;
+  let bodies = obs.bodies;
   const furn = S.furnitureScene(sim);
   const rects = sim.furn?.rects ?? [];
   const topOf = (u) => {
     const f = sim.tableBy[u];
     return f >= 0 && rects[f] ? solid.tableTopFor(rects[f]) : solid.TABLE_TOP.stand;
   };
-  const deployed = L.units.filter((u) => sim.act.degree[u.i] >= 0.5);
+  let deployed = L.units.filter((u) => sim.act.degree[u.i] >= 0.5);
   const G = guideOf(sim);
   const gPerson = bodies.find((b) => b.kind === 'person' && b.id === G.person);
   const gCat = bodies.find((b) => b.kind === 'cat' && b.id === G.cat);
@@ -550,18 +550,169 @@ try {
 
   writeFileSync(join(OUT, 'principle.svg'), g);
   console.log(`种子 ${seed} · 第 ${pick.t} s · 主画面 ${MAIN + 1} 号 · 配对 ${PAIR.map((c) => c + 1).join(' / ')} 号 · 人 ${P.n}（头被 ${headSeen(P)} 台看见）${Q ? ` · 只有一台看见的：${Q.kind === 'person' ? '人' : '猫'} ${Q.n}` : ''} · 规则 ${G.kind} → 第 ${G.u + 1} 台（人 ${gPerson.n}${gCat ? ` 猫 ${gCat.n}` : ''}）`);
-  try {
-    const require = createRequire(import.meta.url);
-    const { chromium } = require('playwright');
-    const b = await chromium.launch();
-    const p = await b.newPage({ deviceScaleFactor: 2 });
-    await p.setViewportSize({ width: W, height: H });
-    await p.setContent(`<html><body style="margin:0">${g}</body></html>`);
-    await p.screenshot({ path: join(OUT, 'principle.png'), clip: { x: 0, y: 0, width: W, height: H } });
-    await b.close();
-    console.log(`PNG → ${OUT}`);
-  } catch (e) {
-    console.log('（没有 playwright，只出 SVG）', e.message);
+  const shot = async (svg, name, w, h) => {
+    try {
+      const require = createRequire(import.meta.url);
+      const { chromium } = require('playwright');
+      const b = await chromium.launch();
+      const p = await b.newPage({ deviceScaleFactor: 2 });
+      await p.setViewportSize({ width: w, height: h });
+      await p.setContent(`<html><body style="margin:0">${svg}</body></html>`);
+      await p.screenshot({ path: join(OUT, `${name}.png`), clip: { x: 0, y: 0, width: w, height: h } });
+      await b.close();
+      console.log(`PNG → ${join(OUT, `${name}.png`)}`);
+    } catch (e) {
+      console.log('（没有 playwright，只出 SVG）', e.message);
+    }
+  };
+  await shot(g, 'principle', W, H);
+
+  // ══════════ 样张：一条规则、三个时刻，每个时刻四台摄像头各拍到什么（课后清单 2-B2，2026-12-10）══════════
+  // 课后记录第 8 条：「四个摄像头各拍到什么，判定出哪条规则被触发，单元做什么」要一一对应。先做一条规则给作者看：
+  // ③ 落座、给猫铺下一步。同一场仿真里找一次完整的经过（规则成立 → 那台单元落下 → 猫上了那一台），取三刻各画一列：
+  // 四台摄像头的画面（要盯住的人、猫、单元用紫色）+ 只用读数解出来的平面 + 一行「读到 → 规则 → 单元」。
+  // 画面、遮挡、解算与上面那张同一份。单元约 0.67 s 落满，所以「感知」「干预」两刻只隔半秒多，人和猫几乎没动；
+  // 「作用」那一刻要等猫自己走过来（这一次隔了一分多钟）。
+  {
+    const scan = fresh();
+    const open = new Map();
+    const events = [];
+    const headN = (b) => (b ? b.seen.by[0].length : 0);
+    let prev = new Set();
+    for (let t = 0; t < 600; t += dt) {
+      scan.sim.step(dt);
+      scan.obs.update(scan.sim, dt);
+      const now = new Set();
+      R.unitReasons(scan.sim).forEach((list, u) => {
+        for (const r of list) {
+          if (!GUIDE.has(r.kind) || r.person === undefined || r.cat === undefined) continue;
+          const key = `${u}:${r.person}:${r.cat}`;
+          now.add(key);
+          // 这条理由第一次出现的那一步：单元从收着开始落（一步 1/30 s，落满约 0.67 s，所以这一步的程度已经是 0.05）
+          if (prev.has(key) || open.has(u) || scan.sim.t < 30 || scan.sim.act.degree[u] > 0.2) continue;
+          const pb = scan.obs.bodies.find((b) => b.kind === 'person' && b.id === r.person);
+          const cb = scan.obs.bodies.find((b) => b.kind === 'cat' && b.id === r.cat);
+          if (!pb || !cb || !pb.seated) continue;
+          open.set(u, { u, kind: r.kind, person: r.person, cat: r.cat, ts: scan.sim.t, vis: headN(pb) + headN(cb) });
+        }
+      });
+      prev = now;
+      for (const [u, e] of open) {
+        const d = scan.sim.act.degree[u];
+        if (!e.tFull && d >= 0.98) e.tFull = scan.sim.t;
+        const pb = scan.obs.bodies.find((b) => b.kind === 'person' && b.id === e.person);
+        const cb = scan.obs.bodies.find((b) => b.kind === 'cat' && b.id === e.cat);
+        const un = L.units[u];
+        if (e.tFull && pb && cb && cb.onTop && Math.hypot(cb.truth[2].x - un.x, cb.truth[2].y - un.y) < L.platR) {
+          e.tArr = scan.sim.t + 1;
+          e.pc = Math.hypot(cb.truth[2].x - pb.truth[2].x, cb.truth[2].y - pb.truth[2].y);
+          e.still = pb.seated;
+          events.push(e);
+          open.delete(u);
+        } else if (scan.sim.t - e.ts > 120 || (e.tFull && d < 0.02)) open.delete(u);
+      }
+    }
+    // 先取「座位前方那台」的一次（猫到了就是相遇），人到最后还坐着、两者相距在共温带里；再按两个头被几台看见排
+    const rank = (e) => (e.kind === 'meet' && e.still && e.pc > 0.5 && e.pc < 1.6 ? 100 : e.still ? 50 : 0) + e.vis;
+    events.sort((a, b) => rank(b) - rank(a) || a.ts - b.ts);
+    if (!events.length) console.log('（样张：这一场里没有找到一次完整的「落座 → 落下 → 猫上台」，换个种子）');
+    else {
+      const E = events[0];
+      const U = L.units[E.u];
+      const goto = (t) => {
+        ({ sim, obs } = fresh());
+        while (sim.t < t - 1e-6) { sim.step(dt); obs.update(sim, dt); }
+        bodies = obs.bodies;
+        deployed = L.units.filter((u) => u.i !== E.u && sim.act.degree[u.i] >= 0.5);
+      };
+      const CW = PW, FW = (CW - 8) / 2, FH = FW / AR;
+      const PS = 190;
+      const SW = M * 2 + CW * 3 + GAP * 2;
+      const SH = 96 + HEAD + 8 + FH * 2 + 8 + 16 + PS + 58;
+      let q = `<svg xmlns="http://www.w3.org/2000/svg" width="${SW}" height="${f1(SH)}" viewBox="0 0 ${SW} ${f1(SH)}"><rect width="${SW}" height="${f1(SH)}" fill="${PAPER}"/>`;
+      q += `<text x="${M}" y="40" font-size="20" font-weight="600" fill="${INK}" ${FONT}>一条规则的样张：四台摄像头拍到什么，判定出哪条规则，单元做什么</text>`;
+      const cols = [
+        { no: '感知', t: E.ts, name: '访客坐下的那一刻' },
+        { no: '干预', t: E.tFull, name: '那台单元落下了' },
+        { no: '作用', t: E.tArr, name: '猫上了那一台' },
+      ];
+      const line3 = [];
+      cols.forEach((c, k) => {
+        goto(c.t);
+        const x = M + k * (CW + GAP), y = 96;
+        const pb = bodies.find((b) => b.kind === 'person' && b.id === E.person);
+        const cb = bodies.find((b) => b.kind === 'cat' && b.id === E.cat);
+        const deg = Math.min(1, sim.act.degree[E.u]);
+        const top = topOf(E.u);
+        const zU = top;
+        q += `<text x="${x}" y="${y + 18}" font-size="15" font-weight="600" fill="${INK}" ${FONT}><tspan fill="${ACC}">${c.no}</tspan>  ${esc(c.name)}</text><text x="${x + CW}" y="${y + 18}" font-size="10.5" text-anchor="end" fill="${MUTE}" ${MONO}>t = ${c.t.toFixed(1)} s</text><line x1="${x}" y1="${y + HEAD - 4}" x2="${x + CW}" y2="${y + HEAD - 4}" stroke="${INK}" stroke-width="0.8"/>`;
+        // 四台摄像头的画面
+        cams.forEach((_, ci) => {
+          const fx = x + (ci % 2) * (FW + 8), fy = y + HEAD + 8 + Math.floor(ci / 2) * (FH + 8);
+          const im = image(ci, fx, fy, FW);
+          q += im.s;
+          // 那台单元：落满以后用紫色画台面一圈和吊杆；刚开始落的那一刻画面里还没有它
+          if (deg >= 0.98) {
+            const seg3 = (a, b, sw) => { let d = ''; let pen = false; for (let i = 0; i <= 16; i++) { const tt = i / 16; const w = im.px({ x: a.x + (b.x - a.x) * tt, y: a.y + (b.y - a.y) * tt, z: a.z + (b.z - a.z) * tt }); if (!w.ok) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${f1(w.x)},${f1(w.y)} `; pen = true; } return d ? `<path d="${d}" fill="none" stroke="${ACC}" stroke-width="${sw}"/>` : ''; };
+            const cn = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ x: U.x + a * L.platR, y: U.y + b * L.platR, z: zU }));
+            q += `<g clip-path="url(#${im.id})">`;
+            for (let i = 0; i < 4; i++) q += seg3(cn[i], cn[(i + 1) % 4], 1.6);
+            q += seg3({ x: U.x, y: U.y, z: zU }, { x: U.x, y: U.y, z: CEIL }, 0.9) + `</g>`;
+          }
+          for (const b of bodies) if (b !== pb && b !== cb) q += imageBody(im, ci, b, { mute: true, dot: 1.3 });
+          if (pb) q += imageBody(im, ci, pb, { acc: true, dot: 2 });
+          if (cb) q += imageBody(im, ci, cb, { acc: true, dot: 2 });
+          q += im.frame + camTag(fx + 5, fy + 5, ci);
+          // 这一台看见这个人、这只猫各几个点
+          const cnt = (b) => (b ? b.seen.by.filter((l) => l.includes(ci)).length : 0);
+          q += `<rect x="${f1(fx + FW - 106)}" y="${f1(fy + FH - 17)}" width="105" height="16" fill="#fff"/><text x="${f1(fx + FW - 5)}" y="${f1(fy + FH - 6)}" font-size="9" text-anchor="end" fill="${ACC}" ${MONO}>人 ${cnt(pb)}/15 · 猫 ${cnt(cb)}/7</text>`;
+        });
+        // 只用读数解出来的平面：这个人、这只猫画在解出的位置上，连到看见它的头的那几台
+        const py = y + HEAD + 8 + FH * 2 + 8 + 16;
+        const pl = plan(x, py, PS, { camR: 3, camNo: true });
+        q += pl.svg;
+        q += `<rect x="${f1(pl.X(U.x - L.platR))}" y="${f1(pl.Y(U.y - L.platR))}" width="${f1(2 * L.platR * pl.sc)}" height="${f1(2 * L.platR * pl.sc)}" fill="${ACC}" fill-opacity="${deg >= 0.98 ? 0.22 : 0}" stroke="${ACC}" stroke-width="1.6" ${deg < 0.98 ? 'stroke-dasharray="3 2"' : ''}/>`;
+        for (const b of bodies) if (b !== pb && b !== cb) q += planBody(pl, b).replace(new RegExp(INK, 'g'), MUTE);
+        for (const b of [pb, cb]) {
+          if (!b) continue;
+          const e0 = b.est[0] ?? b.truth[0];
+          for (const ci of b.seen.by[0]) q += `<line x1="${f1(pl.X(cams[ci].x))}" y1="${f1(pl.Y(cams[ci].y))}" x2="${f1(pl.X(e0.x))}" y2="${f1(pl.Y(e0.y))}" stroke="${ACC}" stroke-width="0.6"/>`;
+          q += planBody(pl, { ...b, truth: b.truth.map((p, i) => b.est[i] ?? p) }, { acc: true });
+        }
+        // 右边：读到 → 规则 → 单元（各一行，只留名字和数）
+        const tx = x + PS + 18;
+        const dist = pb && cb ? Math.hypot((pb.est[2] ?? pb.truth[2]).x - (cb.est[2] ?? cb.truth[2]).x, (pb.est[2] ?? pb.truth[2]).y - (cb.est[2] ?? cb.truth[2]).y) : NaN;
+        const post = pb ? (pb.read.posture === 'sit' ? '坐着' : pb.read.posture === 'walk' ? '走着' : pb.read.posture === 'stand' ? '站着' : '读不出') : '—';
+        const rows = [
+          ['读到', `人 ${pb?.n ?? '—'} ${post}（头被 ${headN(pb)} 台看见）`],
+          ['', `猫 ${cb?.n ?? '—'} ${cb?.onTop ? '在台上' : '在地面'}（头被 ${headN(cb)} 台看见）`],
+          ['', `人到猫 ${Number.isFinite(dist) ? dist.toFixed(2) : '—'} m`],
+          ['规则', k < 2 ? `③ ${E.kind === 'meet' ? '落座，猫未到座位前方那台' : '落座，给猫铺下一步'}` : E.kind === 'meet' ? '④ 相遇' : '③ 这一步走完'],
+          ['单元', `第 ${E.u + 1} 台 · ${k === 0 ? '开始落' : k === 1 ? `落满 · 台面 ${top.toFixed(2)} m` : E.kind === 'meet' ? '保持不动' : '猫在上面'}`],
+        ];
+        rows.forEach(([kk, v], i) => {
+          const ry = py + 16 + i * 22 + (i >= 3 ? 14 : 0) + (i >= 4 ? 8 : 0);
+          if (kk) q += `<text x="${tx}" y="${ry}" font-size="9.5" fill="${MUTE}" ${FONT}>${kk}</text>`;
+          q += `<text x="${tx + 34}" y="${ry}" font-size="10.5" fill="${i >= 3 ? ACC : INK}" ${FONT}>${esc(v)}</text>`;
+        });
+        line3.push(`${c.no} t ${c.t.toFixed(1)} s · 落到 ${(deg * 100).toFixed(0)}% · 人 ${post} · 猫${cb?.onTop ? '在台上' : '在地面'} · 人到猫 ${Number.isFinite(dist) ? dist.toFixed(2) : '—'} m`);
+      });
+      q += `<text x="${M}" y="64" font-size="11.5" fill="#555" ${FONT}>Lab 2-15 标准场景 · 种子 ${seed} · 访客 ${bodies.find((b) => b.kind === 'person' && b.id === E.person)?.n} 与猫 ${bodies.find((b) => b.kind === 'cat' && b.id === E.cat)?.n}。画面、遮挡、解算与站上同一份；检测画成没有误差。</text>`;
+      // 图例
+      const ly2 = SH - 22;
+      q += `<line x1="${M}" y1="${f1(ly2 - 18)}" x2="${SW - M}" y2="${f1(ly2 - 18)}" stroke="${INK}" stroke-width="0.6"/>`;
+      let lx2 = M;
+      const leg2 = (svg, label, w) => { q += svg(lx2) + `<text x="${lx2 + 22}" y="${f1(ly2 + 4)}" font-size="10.5" fill="#444" ${FONT}>${esc(label)}</text>`; lx2 += w; };
+      leg2((X0) => `<rect x="${X0 + 2}" y="${f1(ly2 - 6)}" width="12" height="12" fill="${INK}"/>`, '摄像头', 86);
+      leg2((X0) => `<circle cx="${X0 + 8}" cy="${f1(ly2)}" r="2.2" fill="${ACC}"/>`, '这条规则里的人、猫、单元', 180);
+      leg2((X0) => `<circle cx="${X0 + 8}" cy="${f1(ly2)}" r="2.2" fill="#fff" stroke="${ACC}" stroke-width="0.8"/>`, '在画面里但被挡住', 136);
+      leg2((X0) => `<circle cx="${X0 + 8}" cy="${f1(ly2)}" r="2" fill="${MUTE}"/>`, '别的人和猫', 100);
+      leg2((X0) => `<line x1="${X0 + 1}" y1="${f1(ly2)}" x2="${X0 + 16}" y2="${f1(ly2)}" stroke="${ACC}" stroke-width="0.8"/>`, '看见头的那几台到解出的位置', 200);
+      q += `</svg>`;
+      writeFileSync(join(OUT, 'rule-sample.svg'), q);
+      console.log(`样张：规则 ③ · 第 ${E.u + 1} 台 · ${line3.join(' ｜ ')}`);
+      await shot(q, 'rule-sample', SW, Math.ceil(SH));
+    }
   }
 } finally {
   await server.close();
