@@ -86,7 +86,7 @@ const files = [];
   // ③ 背推杆、④ 腿推杆
   const act = (A, o = {}) => poly([[X(A.tail[0] - 18), Y(A.tail[1])], [X(A.tail[0] + 18), Y(A.tail[1])], [X(A.head[0] + 18), Y(A.head[1])], [X(A.head[0] - 18), Y(A.head[1])]], { fill: o.fill ?? SOFT, w: 0.9 });
   g += act(F.backAct) + act(F.legAct);
-  // ⑤ 翻身的四站圆弧板（板面垂直于斜线）+ ⑥ 锥销
+  // ⑤ ⑧ 翻身的圆弧板（每条斜线上半段两块、下半段一块，板面垂直于斜线）+ ⑥ 锥销
   const perp = F.tipStations.perp;
   for (const st of F.tipStations.rows) for (const sd of [1, -1]) {
     const x0 = st.x * sd, y0 = st.y, pp = [perp[0] * sd, perp[1]];
@@ -95,6 +95,10 @@ const files = [];
     g += L(X(ends[0][0]), Y(ends[0][1]), X(ends[1][0]), Y(ends[1][1]), { w: 2.2, stroke: PAPER });
   }
   for (const q of F.lock.pins) g += C(X(q.p[0]), Y(q.p[1]), 3.2, { fill: INK, w: 0 });
+  // 托架平放时的落座：床架床头横梁内侧的两只托
+  for (const sd of [1, -1]) { const Lg = F.headLedge; g += poly([[X(sd * Lg.x[0]), Y(Lg.y[0])], [X(sd * Lg.x[1]), Y(Lg.y[0])], [X(sd * Lg.x[1]), Y(Lg.y[1])], [X(sd * Lg.x[0]), Y(Lg.y[1])]], { fill: PAPER, w: 0.9 }); }
+  // 侧板的落座：托架纵梁顶上的垫（床头外侧的座、髋外侧的平垫）
+  for (const sd of [1, -1]) for (const [c, h] of [[F.sideRest.seat, 40], [F.sideRest.pad, 20]]) g += poly([[X(sd * c[0] - 12), Y(c[1] - h)], [X(sd * c[0] + 12), Y(c[1] - h)], [X(sd * c[0] + 12), Y(c[1] + h)], [X(sd * c[0] - 12), Y(c[1] + h)]], { fill: MUTE, w: 0 });
   // ⑦ 凸轮鼓与推拉线
   const D = F.lock.drum;
   for (const q of F.lock.pins) g += L(X(D[0]), Y(D[1]), X(q.p[0]), Y(q.p[1]), { stroke: MUTE, w: 0.7, dash: '2 3' });
@@ -119,7 +123,7 @@ const files = [];
   // 编号
   const tg = [
     [1, -455, 300, -1], [2, 470, HIP + 130, 1], [3, 40, 1250, 1], [4, -40, 1080, -1], [5, 284, 100, 1], [6, -335, 128, -1],
-    [7, F.lock.drum[0], F.lock.drum[1], 1], [8, -F.lock.pins[1].p[0], F.lock.pins[1].p[1], 1], [9, 0, 430, -1], [10, -150, 1150, 1], [11, F.slats.cam.x, 1200, -1], [12, 130, KNEE, 1], [13, 560, LEN - 10, 1],
+    [7, F.lock.drum[0], F.lock.drum[1], 1], [8, -F.tipStations.rows.find((q) => q.k === 'lower').x, F.tipStations.rows.find((q) => q.k === 'lower').y, 1], [9, 0, 430, -1], [10, -150, 1150, 1], [11, F.slats.cam.x, 1200, -1], [12, 130, KNEE, 1], [13, 560, LEN - 10, 1],
   ];
   for (const [n, x, y, sd] of tg) { const tx = sd > 0 ? X(HALF) + 40 : X(-HALF) - 40; g += L(X(x), Y(y), tx + (sd > 0 ? -7 : 7), Y(y), { stroke: MUTE, w: 0.5 }); g += tag(tx, Y(y), n); }
   // 尺寸
@@ -214,7 +218,7 @@ const files = [];
   g += C(cx, cy, 4, { fill: ACC, w: 0 }) + T(cx + 8, cy - 8, '斜线（转轴）', { size: 10, fill: ACC });
   g += T(...P(-290, -50), 'Pp（不动）', { size: 10 }) + T(...P(120, -50), 'T', { size: 10, bold: true }) + T(...P(60, 150), 'T 翻 20°', { size: 10, fill: ACC });
   g += T(...P(-160, -150), 'R 280 圆弧板（装在 Pp 上）', { size: 10, fill: MUTE }) + T(...P(-300, -95), '锥销（Ø10，穿弧板内壁）', { size: 10 }) + T(...P(70, -118), '滚轮架（在弧板后面，接到 T）', { size: 10, fill: MUTE });
-  g += T(...P(-290, -215), '下半段每条斜线两块这样的弧板，沿斜线相隔 56', { size: 10, fill: MUTE });
+  g += T(...P(-290, -215), '每条斜线三块这样的弧板：上半段两块（沿斜线相隔 275），下半段一块', { size: 10, fill: MUTE });
   g += T(...P(-290, -185), `槽壁上沿离板底 ${F.tipStations.rows[0].slot.clear.toFixed(1)}，弧板最低 z ${F.tipStations.rows[0].slot.zBottom.toFixed(0)}`, { size: 10, fill: MUTE });
   // 右：中线剖面，y 往右，z 往上
   const Lv = F.tipLever;

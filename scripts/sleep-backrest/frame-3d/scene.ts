@@ -304,6 +304,8 @@ export function createScene(F: any) {
         T.box(sd > 0 ? 450 : -600, sd > 0 ? 600 : -450, 800, 1070, RZ0, -129); // 托髋处弧板（弧板外壁最低 −129）
       }
       for (const [y0, y1] of [[0, 25], [1142, 1172], [1340, 1370], [LEN - 10, LEN + 40]]) T.box(-600, 600, y0, y1, RZ0, RZ1);
+      // 托架平放时的落座（frame.mjs 第八版）：床头横梁内侧伸出的两只托，顶上一块垫；托架头端横梁放平时落在上面
+      { const L = F.headLedge; for (const sd of [-1, 1]) { const x0 = sd > 0 ? L.x[0] : -L.x[1], x1 = sd > 0 ? L.x[1] : -L.x[0]; T.box(x0, x1, L.y[0], L.y[1], RZ0, L.top - 6); T.box(x0 + 6, x1 - 6, L.y[0] + 20, L.y[1] - 4, L.top - 6, L.top); } }
       T.j = ['backT']; fork(T, F.backAct.tail[0], 1345, 1365, RZ1, -80);
       T.j = ['legT']; fork(T, F.legAct.tail[0], 1147, 1167, RZ1, -80);
     }, { tag: [-580, 1600, RZ1] });
@@ -404,7 +406,7 @@ export function createScene(F: any) {
       for (const t of F.tipStations.rows) {
         const c: V3 = [t.x, t.y, H];
         const pt = (r: number, phi: number, f: number): V3 => m([c[0] + perp[0] * r * Math.sin(d2r(phi)) + u1[0] * f * 5, c[1] + perp[1] * r * Math.sin(d2r(phi)) + u1[1] * f * 5, H - r * Math.cos(d2r(phi))]);
-        const upper = t.k === 'upper';
+        const upper = t.k !== 'lower'; // 上半段两站（upper、upper2）：弧板在侧板、滚轮在 T；下半段一站：弧板在托架、滚轮在侧板
         const plateBody = upper ? (sd > 0 ? 'Pp' : 'Pm') : 'B';
         const plateMap = upper ? (sd > 0 ? MPp : MPm) : MB;
         const plateMoving = upper ? (sd < 0 && on('tip')) : on('back');
@@ -419,7 +421,7 @@ export function createScene(F: any) {
             const q = pt(RT + 24, 0, 0);
             T.bar(q, [q[0], q[1], -150], 16, 10, uu);
           }
-        }, { tag: sd > 0 && t.k !== 'lowerB' ? pt(RT + 24, 12, 0) : undefined });
+        }, { tag: sd > 0 && t.k !== 'upper2' ? pt(RT + 24, 12, 0) : undefined });
         const rollBody = upper ? 'T' : sd > 0 ? 'Pm' : 'Pp';
         const rollMap = upper ? MT : sd > 0 ? MPm : MPp;
         const rollMoving = (tipping && on('tip')) || on('back');
@@ -427,7 +429,8 @@ export function createScene(F: any) {
         // 在 φ +12（翻起那块板自己这一侧）立一根短柱接到板底，再沿同一个圆伸过缝去托住两只滚轮。
         // 它绕斜线转，缝那边的部分只会往下、往自己这边走，碰不到邻板。
         const cp = (r: number, phi: number, f: number): V3 => m([c[0] + perp[0] * r * Math.sin(d2r(phi)) + u1[0] * (-16 + f * 5), c[1] + perp[1] * r * Math.sin(d2r(phi)) + u1[1] * (-16 + f * 5), H - r * Math.cos(d2r(phi))]);
-        const ROOT = 12;
+        // 上半段第二站离中线近：柱子立在 φ +12 的话，翻到 20° 时弧形架的那一头正好扫到中线上的杠杆（check.mjs 查出 17 mm），所以这一站的柱子贴着缝立（φ +3）
+        const ROOT = t.k === 'upper2' ? 3 : 12;
         part(id, rollBody, rollMap, rollMoving, (T, hang) => {
           T.j = [`pin:${sd}:${t.k}`];
           T.sector(cp, RT - 26, RT + 16, -20, ROOT + 4, 8); // 往里多伸到内壁那一圈，锥销从内壁穿过来插在这里
@@ -442,6 +445,55 @@ export function createScene(F: any) {
 
     // ───── 6 / 7. 锥销与凸轮鼓 ─────
     const drum: V3 = F.lock.drum;
+    // 侧板的落座（frame.mjs 第八版）：侧板不翻时坐在托架纵梁上——床头外侧一只座（纵梁顶上的垫 + 纵梁外侧两片耳板夹着侧板底下的吊耳，
+    // 锥销穿过去）、髋外侧一块平垫。销平行于这块侧板翻起时绕的那条斜线，吊耳在自己的板面里转出去，不擦耳板。
+    // sd = 这根销归哪条斜线管（往 sd 那边翻时拔它）；它在另一侧的侧板底下。
+    const REST = F.sideRest;
+    const seatPin = (sd: number, pinP: V3) => {
+      const sx = Math.sign(pinP[0]);
+      const panel = sx > 0 ? 'Pp' : 'Pm', pmap = sx > 0 ? MPp : MPm;
+      const ax = mul(sd > 0 ? u1 : mirX(u1), -1); // 销往髋、往床外拔
+      const lat = norm(cross(ax, [0, 0, 1])); // 水平、垂直于销
+      const inw = lat[0] * sx < 0 ? lat : mul(lat, -1); // 朝纵梁那一边
+      const pulled = sd === SIDE ? P.pin : 0;
+      const U = (k: number, t = 0, z = 0): V3 => add(add(add(pinP, mul(ax, k)), mul(inw, t)), [0, 0, z]);
+      const tagJ = [`pin:${sd}:seat`];
+      // 侧板底下的吊耳：8 厚钢板，板面垂直于销
+      part(6, panel, pmap, (sd === SIDE && on('tip')) || on('back'), (T, hang) => {
+        T.j = tagJ;
+        T.bar(U(0, 0, -14), [U(0)[0], U(0)[1], -PLATE], 22, 8, inw);
+        hang([U(0)[0], U(0)[1], -PLATE], '侧板底的吊耳');
+      });
+      // 托架纵梁上：顶上的垫（侧板底落在上面）、外侧两片耳板、销座与两只微动开关
+      part(6, 'B', MB, false, (T) => {
+        const x0 = sx > 0 ? 422 : -446, x1 = sx > 0 ? 446 : -422;
+        T.j = undefined;
+        T.box(x0, x1, REST.seat[1] - 40, REST.seat[1] + 40, REST.railTop, -PLATE - 0.5);
+        T.box(x0, x1, REST.pad[1] - 20, REST.pad[1] + 20, REST.railTop, -PLATE - 0.5);
+        T.j = tagJ;
+        for (const k of [-10, 10]) T.bar(U(k, 4, -16), U(k, 4, 14), 36, 6, inw); // 耳板
+        T.j = undefined;
+        T.bar(U(-13, 20, -16), U(13, 20, 14), 6, 26, inw); // 两片耳板靠纵梁那头连成一块
+        T.j = tagJ;
+        T.bar(U(22, 6), U(28, 6), 32, 26, inw); // 销的导向板
+        T.j = undefined;
+        for (const t of [-8, 20]) T.bar(U(28, t), U(62, t), 4, 10, inw);
+        T.bar(U(62, 6), U(66, 6), 32, 14, inw); // 弹簧座
+        T.cyl(U(66), U(72), 4.5, 10); // 推拉线软管的接头
+        for (const k of [36, 52]) T.bar(U(k - 5, -13), U(k + 5, -13), 8, 7, inw); // 微动开关：插到底 · 拔干净
+      });
+      const q = (k: number): V3 => U(k + 32 * pulled);
+      part(6, 'B', MB, false, (T) => {
+        T.j = tagJ;
+        T.frustum(q(-22), q(-16), 2.6, 5, 12); // 锥头
+        T.cyl(q(-16), q(30), 5, 12); // Ø10
+        T.j = undefined;
+        T.cyl(q(30), q(36), 10, 14); // 销头：弹簧顶在它上面
+        T.cyl(q(36), q(39), 3, 8);
+      }, { pin: pulled > 0.5, tag: sd > 0 ? q(33) : undefined });
+      for (const sg of helix(q(36), U(62), 7, 5)) lines.push({ kind: 'spring', a: MB(sg[0]), b: MB(sg[1]) });
+      lines.push({ kind: 'cable', a: MB(U(72)), b: MB(drum) });
+    };
     part(7, 'B', MB, on('pins'), (T) => {
       const at = (dy: number): V3 => add(drum, [0, dy, 0]);
       T.cyl(at(-30), at(30), 24, 20); // 鼓身：三道线槽之间的凸缘
@@ -456,6 +508,7 @@ export function createScene(F: any) {
     }, { tag: add(drum, [0, 0, 27]) });
     for (const pin of F.lock.pins) {
       const sd: number = pin.side;
+      if (pin.station === 'seat') { seatPin(sd, pin.p as V3); continue; }
       const upper = pin.station === 'upper';
       // 锥销不放在槽里（翻身时滚轮要从 φ −9 走过去），从弧板内壁（半径 R − 19）穿过去，位置取 frame.mjs 第七版
       const pinP: V3 = pin.p as V3;

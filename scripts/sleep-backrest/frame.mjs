@@ -7,6 +7,10 @@
 // 这里把机构写成一张参数表，用 src/lib/sleep/backrest.ts（与 Lab 3-1、motion.mjs 同一份）沿整段动作现算：
 // 槽要开多大角、槽壁会不会顶到上面的板、各推杆的长度 / 行程 / 力臂 / 推力、翻身杠杆、板条怎么带、整段动作里的间隙。
 // 几何一个数不改。推力用到的力矩是估算（人按 120 kg 假设），逐处标出。
+// 第八版（同日，受力粗算 loads.mjs 之后）：第七版里翻起的那块侧板只靠下半段两块挨着的弧板（相隔 56）挂在托架上，
+// T 和它之间又只连一站，120 kg 时单只滚轮算出来 12.5 kN。改成：每条斜线上半段两站拉开（y 100 与 y 340，弧板在侧板、滚轮在 T），
+// 下半段一站（y 820，弧板在托架、滚轮在侧板），弧板仍是六块；不翻的那块侧板另靠床头外侧一只带销的座和髋外侧一只平垫坐在托架纵梁上。
+// 单只滚轮降到约 1.8 kN。推力也改用 loads.mjs 按人体分段算的数（这里的力矩估算只留作对照）。
 // 第七版（同日）：作者看立体模型说「有些运动搭不上」，用立体模型同一份几何逐个姿态算干涉（frame-3d/check.mjs）后改——
 // 翻身站的滚轮平放时在缝的另一边（邻板底下），滚轮架改成与弧板同心的弧形架、从翻起那块板自己那侧伸过缝；
 // 锥销不放在槽里（翻身时滚轮要从 φ −9 走过），改从弧板内壁（R − 19）穿过去插进滚轮架；上半段弧板的吊柱只放在侧板那一侧。
@@ -97,7 +101,7 @@ console.log(`- 托架伸到座板下面的那根臂：离轴 ${f1(hip.armUnderSe
 const AXIS_HIP = { a: [0, HIP, H], u: [1, 0, 0] };
 const BACK_ACT = { tail: [40, 1355, -90], head: [40, HIP, -90], piece: 'B' }; // 推：往床头推托架摆臂
 const LEG_ACT = { tail: [-40, 1157, -90], head: [-40, HIP, -90], piece: 'seat' }; // 拉：往床尾拉座板摆臂
-// 估算的重力力矩（N·m，人 120 kg 假设；背一侧 482→425，腿一侧 150；方案比较时的估算，未按人体模型逐段算）
+// 估算的重力力矩（N·m，人 120 kg 假设；背一侧 482→425，腿一侧 150；方案比较时的估算。按人体分段算的力矩与推力见 loads.mjs，设计稿用那边的数）
 const M_BACK = (deg) => 482 - (57 * deg) / 30;
 const M_LEG = 150;
 function actuator(A, poses, M) {
@@ -108,28 +112,31 @@ function actuator(A, poses, M) {
 const backA = actuator(BACK_ACT, range(0, 30, 0.25).map((a) => pose(a, 10, 0)), (s) => M_BACK(s.back));
 const legA = actuator(LEG_ACT, range(0, 10, 0.25).map((k) => pose(0, k, 0)), () => M_LEG);
 const at10 = (rows, n) => [0, 1, 2, 3].map((i) => rows[Math.min(rows.length - 1, i * n)]);
-out.backAct = { ...BACK_ACT, Lmin: backA.Lmin, Lmax: backA.Lmax, stroke: backA.stroke, Fmax: backA.Fmax };
-out.legAct = { ...LEG_ACT, Lmin: legA.Lmin, Lmax: legA.Lmax, stroke: legA.stroke, Fmax: legA.Fmax };
+// rows：逐 0.25° 的两铰距与力臂，受力粗算（loads.mjs）按自己的载荷模型用它们换算推力
+const actRows = (A) => A.rows.map((r, i) => ({ deg: i * 0.25, L: r.L, arm: r.arm }));
+out.backAct = { ...BACK_ACT, Lmin: backA.Lmin, Lmax: backA.Lmax, stroke: backA.stroke, Fmax: backA.Fmax, rows: actRows(backA) };
+out.legAct = { ...LEG_ACT, Lmin: legA.Lmin, Lmax: legA.Lmax, stroke: legA.stroke, Fmax: legA.Fmax, rows: actRows(legA) };
 console.log('\n## 2. 背推杆、腿推杆\n');
 console.log(`- 背推杆（推）：尾铰 (${BACK_ACT.tail}) 在床架上，头铰在托架摆臂 (${BACK_ACT.head})；背 0/10/20/30° 两铰距 ${at10(backA.rows, 40).map((r) => f1(r.L)).join(' / ')}，行程 ${f1(backA.stroke)}；力臂 ${at10(backA.rows, 40).map((r) => f1(r.arm)).join(' / ')}；推力最大约 ${f1(backA.Fmax)} N（估算）`);
 console.log(`- 腿推杆（拉）：尾铰 (${LEG_ACT.tail})，头铰在座板摆臂 (${LEG_ACT.head})；腿 0/5/10° 两铰距 ${[0, 20, 40].map((i) => f1(legA.rows[i].L)).join(' / ')}，行程 ${f1(legA.stroke)}；拉力最大约 ${f1(legA.Fmax)} N（估算）`);
 console.log(`- 速度：背 0→30° 7 s 合 ${f1(backA.stroke / 7)} mm/s；腿 5 s 合 ${f1(legA.stroke / 5)} mm/s。最短安装长度：背 ${f1(backA.Lmin)}（行程 ${f1(backA.stroke)}）、腿 ${f1(legA.Lmin)}（行程 ${f1(legA.stroke)}），订货前按数据表核`);
 
-// ───────────── 3. 翻身：两条斜线上各两站圆弧板（R 280，板面垂直于斜线，圆心在斜线高 195 处）─────────────
+// ───────────── 3. 翻身：两条斜线上各三站圆弧板（R 280，板面垂直于斜线，圆心在斜线高 195 处）─────────────
 // 往 +X 翻绕 +X 那条斜线（(−180, 935) → (+340, 0)）。
-// 上半段那站（y 100）：弧板在 Pp、滚轮在 T，管径向。挡边只放在 −X 那条斜线的上半段（一只滚轮）：两条都放，T 身上就多一个约束（第四轮核对）。
-// 下半段：两块弧板（托架上），沿斜线相隔 56，滚轮在 Pm。只有一块时，Pm 能绕那两只滚轮的连线点头（第二轮核对查出），
-// 两块相隔一段就锁住了；两块各两只滚轮，靠床头那块一只带挡边。这样每块侧板对托架就是一根完整的铰，不再要托块。
-// （第四版曾把靠髋那块减成一只，第四轮核对：那样翻身时不动的那块侧板会绕一根近乎竖直的轴偏摆；多出来的约束其实在 T 上，见上一行。）
+// 上半段两站（y 100 与 y 340）：弧板在 Pp、滚轮在 T。两站沿斜线相隔 275，T 和侧板之间就是一根有跨度的铰；
+// 插着锥销时（不绕这条斜线翻），T 和这块侧板连成一块，翻身的力矩由这 275 的跨度扛，不再压到下半段去。
+// 下半段一站（y 820）：弧板在托架、滚轮在 Pm。绕这条斜线翻时，转轴上一共三站（上半段两站 + 下半段一站）在一条线上，
+// 和一扇门装三只合页一样多出两个约束：三站的弧板装配时要对在一条线上（各留一只偏心轴可调）。
+// 第七版是上半段一站、下半段两块挨着（相隔 56）：T 和翻起的侧板只连一站，整块的偏摆全靠那 56 的间距顶着，
+// loads.mjs 算出单只滚轮 12.5 kN（120 kg），改成现在这样是 1.8 kN。
+// 挡边：T 沿斜线方向只要一处管住，放在 −X 那条斜线上半段 y 100 那一站的一只滚轮上；每块侧板沿自己那条斜线也只要一处，放在下半段那一站。
 // 滚轮在槽里的径向间隙要控制在 0.1–0.2（每站一只做成偏心轴可调）：两只滚轮只张开 14°，间隙在横向会放大约 8 倍。
-// 每站两只滚轮张开 14°（φ −16 / −2），比 20° 少占地方，下半段两块弧板靠中线的那头不和镜像那组、推杆头相碰。
+// 每站两只滚轮张开 14°（φ −16 / −2），比 20° 少占地方：下半段弧板靠中线的那头不和镜像那组、背推杆头相碰，上半段第二站伸到 T 底下的那头不到中线上的杠杆。
 const R_TIP = 280;
 const RR_TIP = 13;
 const TIP_PHI = [-16, -2]; // 平放；翻 20° 后 4 / 18（往远侧为正）
 const tipA = tipAxis(1, b, H);
-const LOWER_Y = 820, LOWER_GAP = 56; // 下半段两块弧板的中点、沿斜线的间距
-const dyAlong = Math.abs(tipA.u[1]) * (LOWER_GAP / 2);
-const STATIONS = [{ k: 'upper', y: 100, piece: 'T' }, { k: 'lowerA', y: LOWER_Y - dyAlong, piece: 'Pm' }, { k: 'lowerB', y: LOWER_Y + dyAlong, piece: 'Pm' }];
+const STATIONS = [{ k: 'upper', y: 100, piece: 'T' }, { k: 'upper2', y: 340, piece: 'T' }, { k: 'lower', y: 820, piece: 'Pm' }];
 const perp = norm(cross(tipA.u, [0, 0, 1]));
 const stationPt = (y, phi) => { const c = [lineX(y, 1, b), y, H]; const s = R_TIP * Math.sin(d2r(phi)); return [c[0] + perp[0] * s, c[1] + perp[1] * s, H - R_TIP * Math.cos(d2r(phi))]; };
 const tip = STATIONS.map((st) => {
@@ -150,16 +157,19 @@ const tip = STATIONS.map((st) => {
 const plateEnds = (st) => { const cap = r2d((RR_TIP + 1 + 10) / R_TIP); const lo = TIP_PHI[0] - cap, hi = TIP_PHI[1] + 20 + cap; return [lo, hi].map((ph) => { const q = stationPt(st.y, ph); return [q[0], q[1]]; }); };
 for (const t of tip) t.ends = plateEnds(t);
 const innerEnd = (t) => t.ends.reduce((a, q) => (q[0] > a[0] ? q : a)); // +X 斜线那组靠 +x 的那头 = 靠中线
-const lowA = tip.find((t) => t.k === 'lowerA'), lowB = tip.find((t) => t.k === 'lowerB');
-const heads = [[F_ACT_X(), HIP], [-F_ACT_X(), HIP]];
-function F_ACT_X() { return 40; }
-const clrHead = Math.min(...[lowA, lowB].map((t) => Math.min(...heads.map((h) => Math.hypot(innerEnd(t)[0] - h[0], innerEnd(t)[1] - h[1])))));
-const clrMirror = Math.min(...[lowA, lowB].map((t) => 2 * Math.abs(innerEnd(t)[0])));
-out.tipPlan = { ends: tip.map((t) => ({ k: t.k, ends: t.ends })), clrHead, clrMirror };
+const low = tip.find((t) => t.k === 'lower'), up2 = tip.find((t) => t.k === 'upper2');
+const heads = [[BACK_ACT.head[0], HIP], [-BACK_ACT.head[0], HIP]]; // 背推杆头铰（托架摆臂上）在平面上的位置
+const clrHead = Math.min(...heads.map((h) => Math.hypot(innerEnd(low)[0] - h[0], innerEnd(low)[1] - h[1])));
+const clrMirror = 2 * Math.abs(innerEnd(low)[0]);
+// 上半段第二站的弧板挂在侧板上、一头伸到 T 底下：这一头（离中线最近）离中线多远——中线上有翻身杠杆与推杆（宽约 ±25）、T 底的钢垫到 y 280
+const up2End = up2.ends.reduce((a, q) => (q[0] < a[0] ? q : a));
+out.tipPlan = { ends: tip.map((t) => ({ k: t.k, ends: t.ends })), clrHead, clrMirror, up2End, span: Math.hypot(up2.x - tip[0].x, up2.y - tip[0].y) };
 out.tipStations = { R: R_TIP, perp, rows: tip.map((t) => ({ ...t, rollers: t.rollers.map(({ phis, ...r }) => r) })) };
 console.log('\n## 3. 翻身：斜线上的圆弧板（R 280）\n');
-console.log(`- 平面上：下半段弧板靠中线那头离推杆头中心 ${f1(out.tipPlan.clrHead)}（推杆头 ±20），离镜像那组 ${f1(out.tipPlan.clrMirror)}（弧板各厚 10）`);
-for (const t of tip) console.log(`- ${t.k === 'upper' ? '上半段（弧板在 Pp，滚轮在 T）' : t.k === 'lowerA' ? '下半段靠床头那块（弧板在托架，滚轮在 Pm）' : '下半段靠髋那块'}：斜线上 (${f1(t.x)}, ${f1(t.y)})；滚轮 ${t.rollers.map((r) => `${r.phi0}° → ${f1(r.phiEnd)}°`).join('，')}；槽壁上沿最高 z ${f1(t.slot.zTop)}（离板底 ${f1(t.slot.clear)}），弧板最低 z ${f1(t.slot.zBottom)}`);
+console.log(`- 上半段两站沿斜线相隔 ${f1(out.tipPlan.span)}；第二站的弧板伸到 T 底下的那头在 (${up2End.map(f1).join(', ')})，离中线 ${f1(up2End[0])}（中线上的杠杆与推杆宽约 ±25）`);
+console.log(`- 平面上：下半段弧板靠中线那头离背推杆头中心 ${f1(out.tipPlan.clrHead)}（推杆头 ±20），离镜像那块 ${f1(out.tipPlan.clrMirror)}（弧板各厚 10）`);
+const STATION_NAME = { upper: '上半段第 1 站（弧板在 Pp，滚轮在 T）', upper2: '上半段第 2 站（同上）', lower: '下半段那一站（弧板在托架，滚轮在 Pm）' };
+for (const t of tip) console.log(`- ${STATION_NAME[t.k]}：斜线上 (${f1(t.x)}, ${f1(t.y)})；滚轮 ${t.rollers.map((r) => `${r.phi0}° → ${f1(r.phiEnd)}°`).join('，')}；槽壁上沿最高 z ${f1(t.slot.zTop)}（离板底 ${f1(t.slot.clear)}），弧板最低 z ${f1(t.slot.zBottom)}`);
 
 // 翻身推杆：托架中线上平躺一根推杆，推一根杠杆，杠杆头上一颗万向球顶在 T 底面的钢垫上（不连死，重力放回）。
 // 平位只认一个东西：托架上一个可调的下挡（在 T 底下、中线 y 110），T 放平时落在它上面。锥销只管「不准翻」，切向留约 1 的间隙、不定位
@@ -209,7 +219,9 @@ function tipForce(rows, M) {
 }
 const lev30 = levRows(30), lev0 = levRows(0);
 const contactOnT = (t) => { const s = pose(0, 0, t); const psi = leverState(t); const B = ballAt(psi); const o = xf([0, 0, -PLATE - PAD], 'T', s, b, H); const ex = norm(sub(xf([1, 0, -PLATE - PAD], 'T', s, b, H), o)); const ey = norm(sub(xf([0, 1, -PLATE - PAD], 'T', s, b, H), o)); const d = sub(B, o); return [dot(d, ex), dot(d, ey)]; };
-out.tipLever = { flatStop: FLAT_STOP, ...LEVER, pad: PAD, psiRest: r2d(psiRest), psiEnd: r2d(lev30[lev30.length - 1].psi), psiEnd0: r2d(lev0[lev0.length - 1].psi), Lrest: actL(psiRest), Lend: lev30[lev30.length - 1].L, stroke: lev30[lev30.length - 1].L - actL(psiRest), F30: tipForce(lev30, M_TIP.back30), F0: tipForce(lev0, M_TIP.back0), contact: [0, 10, 20].map(contactOnT) };
+out.tipLever = { flatStop: FLAT_STOP, ...LEVER, pad: PAD, psiRest: r2d(psiRest), psiEnd: r2d(lev30[lev30.length - 1].psi), psiEnd0: r2d(lev0[lev0.length - 1].psi), Lrest: actL(psiRest), Lend: lev30[lev30.length - 1].L, stroke: lev30[lev30.length - 1].L - actL(psiRest), F30: tipForce(lev30, M_TIP.back30), F0: tipForce(lev0, M_TIP.back0), contact: [0, 10, 20].map(contactOnT),
+  // 给 loads.mjs：逐 0.25° 的杠杆角与推杆两铰距（背 30° / 背 0°），逐 1° 的球在钢垫上的接触点（T 坐标）
+  rows30: lev30, rows0: lev0, contactRows: range(0, 20, 1).map((t) => ({ tip: t, c: contactOnT(t) })) };
 console.log(`- 翻身杠杆：铰 (${LEVER.pivot})，下臂 ${LEVER.down}，球臂 (${LEVER.ballArm.slice(1)})，推杆尾铰 (${LEVER.tail})；零位时球比钢垫低 ${LEVER.gap0}；平位由 T 底下的可调下挡 (${FLAT_STOP}) 定`);
 console.log(`  推杆两铰距 ${f1(out.tipLever.Lrest)} → ${f1(out.tipLever.Lend)}（行程 ${f1(out.tipLever.stroke)}）；推力最大约 ${f1(out.tipLever.F30)} N（背 30° 时）、${f1(out.tipLever.F0)} N（背放平就翻，按 132 N·m）——都是估算`);
 console.log(`  万向球在钢垫上的接触点（T 坐标，往 −X 翻时 x 取反）：${out.tipLever.contact.map((c) => `(${f1(c[0])}, ${f1(c[1])})`).join(' → ')}`);
@@ -301,26 +313,47 @@ console.log(`- 膝：腿 10° 时两块板板底在铰下相挤 ${f1(clr.kneeOve
 console.log(`- 第一刀：第一根板条转到最深（${f1(r2d(thMax))}°）时切进不动三角 顶面约 ${f1(clr.firstCut.top)} / 底面约 ${f1(clr.firstCut.bottom)} → 第一刀留上 ${Math.ceil(clr.firstCut.top) + 1}、下 ${Math.ceil(clr.firstCut.bottom) + 1} 的楔形缝`);
 
 // ───────────── 6. 锁：四根锥销、一个凸轮鼓，每根销一个到位开关 ─────────────
-// 每条斜线两根：上半段那站一根（锁 T 和侧板），下半段靠床头那块弧板一根（锁侧板和托架），都在两只滚轮中间（φ −9）。
+// 每条斜线两根：上半段第 1 站一根（锁 T 和侧板，在两只滚轮中间 φ −9）；另一根锁「绕这条斜线翻起的那块侧板」和托架，
+// 第八版把它从下半段的站上挪到侧板床头外侧的座上（见下面「侧板的落座」）：那里离侧板自己那一站最远，拉住侧板最省力。
 // 锥面只在放平时插得进。插：弹簧推进去；拔：推拉线拉出来（硬拉程）。上半段的销随侧板转，线管一弯也不影响弹簧插到底。
 // 每根销两个开关：插到底、拔干净。翻身推杆只在「要翻那条斜线上两根都拔干净、另两根都插到底」时才动；翻的过程中插着那两根的开关一断，就停、落回。
 // 凸轮鼓三个位置：往 −X 翻（拔 −X 斜线上两根）· 中间（四根全插，夜里）· 往 +X 翻（拔 +X 斜线上两根）。
 // 换边：先松开新的那两根让弹簧插进去，两只「插到底」都通了，控制器才让鼓转去拔旧的那两根；板没放平、新销插不进，开关不通，鼓就停。凸轮轮廓保证任何角度都不同时拔两对。
 // 开关自查：同一根销「插到底」「拔干净」两个都通、或两个都长时间不通，算故障，停。放平完成 = T 靠到下挡 + 四根插到底 + 两侧凸轮都在 −5°。
-// 掉电：三根推杆都用自锁丝杆（翻身推杆静态保持 ≥ 2.1 kN），停在哪就在哪，另配手摇或备用电池放平；凸轮鼓的电机不自锁、带回位弹簧，
+// 掉电：三根推杆都用自锁丝杆，停在哪就在哪，另配手摇或备用电池放平；凸轮鼓的电机不自锁、带回位弹簧，
 // 掉电时鼓自己回到中间档（四根都让弹簧去插），床一放平销就自动插上。推杆位置与凸轮角都用绝对式传感器，重新上电不用找零。
-// 锥销在两只滚轮中间（φ −9），但不在槽里：翻身时 φ −16 那只滚轮要从这里走过去。改从弧板内壁的厚度里（半径 R − 19，Ø10）穿过去，插进滚轮架（第七版）。
+// 上半段的锥销在两只滚轮中间（φ −9），但不在槽里：翻身时 φ −16 那只滚轮要从这里走过去。改从弧板内壁的厚度里（半径 R − 19，Ø10）穿过去，插进滚轮架（第七版）。
+//
+// 侧板的落座（第八版）：侧板不翻的时候靠三处坐在托架上——
+//   ① 自己那条斜线下半段的一站（两只滚轮 + 一只挡边）：管住斜线上的一个点；
+//   ② 床头外侧、托架纵梁上的一只座：纵梁顶上一块垫（侧板底落在上面），纵梁外侧两片耳板夹着侧板底下的一只吊耳，锥销穿过去；
+//      销的方向平行于这块侧板翻起时绕的那条斜线，吊耳就在自己的板面里转出去，不擦耳板；
+//   ③ 髋外侧、纵梁顶上的一块平垫：只管竖直。
+// 3 + 2 + 1 正好六个约束。loads.mjs ③b 算出：另一边在翻的时候，T 的滚轮会把这块侧板的床头端往上带（约 0.3 kN），
+// 所以 ② 不能只是一块垫，要有销拉住；髋外侧那块垫始终受压。
 const PIN_R = R_TIP - 19;
+const SIDE_REST = { seat: [434, 140], pad: [434, 860], lug: [466, 140, -58], railTop: -45 }; // +X 侧板的；−X 侧板镜像
+out.sideRest = SIDE_REST;
 const pins = [];
-for (const side of [1, -1]) for (const st of STATIONS.filter((q) => q.k !== 'lowerB')) {
+for (const side of [1, -1]) {
+  const st = STATIONS[0];
   const q = stationPt(st.y, -9), cxy = [lineX(st.y, 1, b), st.y];
   const p = [cxy[0] + (q[0] - cxy[0]) * (PIN_R / R_TIP), cxy[1] + (q[1] - cxy[1]) * (PIN_R / R_TIP), H - PIN_R * Math.cos(d2r(-9))]; // +X 那条斜线；−X 镜像
   pins.push({ side, station: st.k, p: [side * p[0], p[1], p[2]] });
+  // 绕 side 那条斜线翻起的是另一侧的侧板（往 +X 翻，起来的是 −X 侧板）：它的座在 −side 那一侧
+  pins.push({ side, station: 'seat', p: [-side * SIDE_REST.lug[0], SIDE_REST.lug[1], SIDE_REST.lug[2]] });
 }
+// 托架平放时的落座（第八版）：床架床头横梁内侧伸出两只托（各带一块垫），托架的头端横梁放平时落在上面。
+// loads.mjs ④ 算出：没有它，背板这一整段夜里是悬臂，只靠髋处四只滚轮和背推杆撑着（120 kg 时单只滚轮 2.4 kN、推杆 1.6 kN）；
+// 落座以后像两头托着的梁，背推杆退 1–2 让开，夜里不受力。背一抬，托架头端往上、略往床头走，离开垫。
+const HEAD_LEDGE = { x: [330, 400], y: [25, 70], top: -150.5 }; // +X 一只，−X 镜像；托架头端横梁底面在 z −150
+out.headLedge = HEAD_LEDGE;
 const DRUM = [0, 700, -80];
 out.lock = { pins, drum: DRUM, cable: pins.map((q) => dist(q.p, DRUM)) };
 console.log('\n## 6. 锁\n');
 console.log('- 每根销两个开关（插到底 / 拔干净）；凸轮鼓掉电回中间档；三根推杆自锁；推杆位置、凸轮角用绝对式传感器');
-for (const q of pins) console.log(`- ${q.side > 0 ? '+X' : '−X'} 斜线 · ${q.station === 'upper' ? '上半段' : '下半段'}：锥销在 (${q.p.map(f1).join(', ')})，到凸轮鼓 (${DRUM}) 直线 ${f1(dist(q.p, DRUM))}`);
+for (const q of pins) console.log(`- ${q.side > 0 ? '+X' : '−X'} 斜线 · ${q.station === 'upper' ? '上半段第 1 站（T 对侧板）' : `${q.side > 0 ? '−X' : '+X'} 侧板床头外侧的座（侧板对托架）`}：锥销在 (${q.p.map(f1).join(', ')})，到凸轮鼓 (${DRUM}) 直线 ${f1(dist(q.p, DRUM))}`);
+console.log(`- 托架平放时的落座：床架床头横梁内侧两只托，x ±${HEAD_LEDGE.x.join('–')}、y ${HEAD_LEDGE.y.join('–')}，垫顶面 z ${HEAD_LEDGE.top}（托架头端横梁底面 −150）`);
+console.log(`- 侧板的落座（+X 侧板，−X 镜像）：座的垫在纵梁顶 (${SIDE_REST.seat})，吊耳与锥销在纵梁外侧 (${SIDE_REST.lug})；髋外侧的平垫在 (${SIDE_REST.pad})`);
 
 if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(out, null, 1));
