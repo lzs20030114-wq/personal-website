@@ -294,6 +294,137 @@ const files = [];
   files.push(['bed-frame-slat', { svg: g + '</svg>', W, H: Hh }]);
 }
 
+// ───────────────────────── 5. 硬件装在哪、线从哪过（平面）─────────────────────────
+{
+  const HW = F.hardware;
+  const W = 1000, Hh = 960, s = 0.36;
+  const ox = 80 + HALF * s, oy = 140;
+  const X = (x) => ox + x * s, Y = (y) => oy + y * s;
+  const box = (x0, x1, y0, y1, o = {}) => poly([[X(x0), Y(y0)], [X(x1), Y(y0)], [X(x1), Y(y1)], [X(x0), Y(y1)]], o);
+  const route = (pts, o = {}) => poly(pts.map(([x, y]) => [X(x), Y(y)]), { open: true, stroke: o.stroke ?? INK, w: o.w ?? 1.1, dash: o.dash });
+  // 过活动处的弯：一个小圈里一道下垂的弧
+  const loop = (x, y) => C(X(x), Y(y), 9, { fill: PAPER, stroke: ACC, w: 1.2 }) + `<path d="M${(X(x) - 5).toFixed(1)} ${(Y(y) - 2).toFixed(1)}Q${X(x).toFixed(1)} ${(Y(y) + 8).toFixed(1)} ${(X(x) + 5).toFixed(1)} ${(Y(y) - 2).toFixed(1)}" fill="none" stroke="${ACC}" stroke-width="1.2"/>`;
+  let g = head(W, Hh);
+  g += T(40, 36, '硬件装在哪、线从哪过', { size: 14, bold: true });
+  g += T(40, 54, '平面，从上往下透过床板看。圈 = 线过活动处留的下垂弯；蓝线 = 跟着板一起动的那一段', { size: 10, fill: MUTE });
+  // 床板与转轴
+  for (const pc of bedPieces(b, G)) g += poly(pc.poly.map(([x, y]) => [X(x), Y(y)]), { stroke: HAIR, w: 0.7 });
+  g += poly([[X(-HALF), Y(0)], [X(HALF), Y(0)], [X(HALF), Y(LEN)], [X(-HALF), Y(LEN)]], { w: 1.0 });
+  g += L(X(-HALF - 30), Y(HIP), X(HALF + 30), Y(HIP), { stroke: MUTE, w: 0.8, dash: DASH });
+  for (const sd of [1, -1]) g += L(X(-sd * b), Y(HIP), X(sd * lineX(0, 1, b)), Y(0), { stroke: MUTE, w: 0.8, dash: DASH });
+  // 机构件只画轮廓（淡）：托架、翻身的弧板、中线上的翻身推杆与凸轮鼓、两根推杆、凸轮轴
+  g += box(-455, 455, 40, HIP + 160, { stroke: HAIR, w: 0.9, dash: '6 3' });
+  for (const st of F.tipStations.rows) for (const sd of [1, -1]) {
+    const pp = [F.tipStations.perp[0] * sd, F.tipStations.perp[1]];
+    const e = [-21, 23].map((ph) => [st.x * sd + pp[0] * 280 * Math.sin(d2r(ph)), st.y + pp[1] * 280 * Math.sin(d2r(ph))]);
+    g += L(X(e[0][0]), Y(e[0][1]), X(e[1][0]), Y(e[1][1]), { w: 3, stroke: HAIR });
+  }
+  g += box(-14, 14, F.tipLever.pivot[1], F.tipLever.tail[1], { stroke: HAIR, fill: SOFT, w: 0.7 });
+  g += box(-30, 30, F.lock.drum[1] - 22, F.lock.drum[1] + 22, { stroke: HAIR, fill: SOFT, w: 0.7 });
+  for (const A of [F.backAct, F.legAct]) g += box(A.tail[0] - 16, A.tail[0] + 16, Math.min(A.tail[1], A.head[1]), Math.max(A.tail[1], A.head[1]), { stroke: HAIR, fill: SOFT, w: 0.7 });
+  for (const sd of [1, -1]) { g += L(X(sd * 400), Y(F.slats.cam.y0), X(sd * 400), Y(F.slats.cam.y1), { stroke: HAIR, w: 2 }); const m = F.slats.cam.motor; g += box(-sd * m[0] - 40, -sd * m[0] + 40, m[1] - 30, m[1] + 30, { stroke: HAIR, fill: SOFT, w: 0.7 }); }
+  // 线：床架上的（墨线）
+  const cx = (HW.controller.x[0] + HW.controller.x[1]) / 2, px = (HW.psu.x[0] + HW.psu.x[1]) / 2, cy = 1600;
+  const camM = F.slats.cam.motor;
+  const pin = (side, st) => F.lock.pins.find((q) => q.side === side && q.station === st).p;
+  g += route([[HW.psu.x[1], cy], [530, cy], [530, 1075], [HW.loops[0].at[0], HW.loops[0].at[1]]]);
+  for (const sd of [1, -1]) g += route([[sd > 0 ? HW.psu.x[1] : HW.controller.x[0], cy + 25], [sd * 548, cy + 25], [sd * 548, 1160], [sd * 520, 1120]]);
+  g += route([[HW.controller.x[0], cy - 25], [-566, cy - 25], [-566, -50], [HW.lamp.x[0], HW.lamp.y]]);
+  g += route([[F.backAct.tail[0], HW.psu.y[0]], [F.backAct.tail[0], F.backAct.tail[1]]]) + route([[F.legAct.tail[0], HW.controller.y[0]], [F.legAct.tail[0], F.legAct.tail[1]]]);
+  for (const sd of [1, -1]) g += route([[sd * 548, 1160], [sd * 578, 1160], [sd * 578, HW.keys.at[1] + HW.keys.len / 2]], { w: 0.8 });
+  // 线：跟着托架、座板框、侧板、T 动的（蓝）
+  const B_ = { stroke: ACC, w: 1.1 };
+  g += route([[HW.loops[0].at[0], HW.loops[0].at[1]], [443, 960], [443, 870], [HW.node.x[1], 830]], B_);
+  for (const sd of [1, -1]) g += route([[sd * 520, 1120], [sd * 500, 1050], [-sd * camM[0], camM[1] + 30]], B_);
+  g += route([[HW.node.x[0], 820], [-434, 820], [-434, 200], [pin(1, 'seat')[0] + 30, pin(1, 'seat')[1]]], B_) + route([[HW.node.x[1], 800], [434, 800], [434, 200], [pin(-1, 'seat')[0] - 30, pin(-1, 'seat')[1]]], B_);
+  g += route([[HW.node.x[0], 790], [30, 790], [30, F.lock.drum[1]]], B_) + route([[30, 790], [30, F.tipLever.tail[1]]], B_) + route([[30, 790], [HW.puck.at[0], HW.puck.at[1]]], B_);
+  for (const sd of [1, -1]) {
+    const lp = [sd * 230, 720];
+    g += route([[sd > 0 ? HW.node.x[0] : -230, sd > 0 ? 775 : 820], lp], B_);
+    g += route([lp, [sd * HW.shaker.at[0], HW.shaker.at[1] + 60]], B_);
+    g += route([lp, [sd * 400, 640], [sd * 490, HW.strip.preamp.y[1]]], B_);
+    g += route([lp, [sd * 205, 480], [sd * 330, 300], [pin(sd, 'upper')[0], pin(sd, 'upper')[1]]], { ...B_, w: 0.8 });
+  }
+  g += route([[30, F.lock.drum[1] - 60], [HW.loops[3].at[0], HW.loops[3].at[1]], [22, 540], [70, 420], [125, 150], [HW.speaker.x[1] - 10, HW.speaker.y[1]]], B_);
+  // 硬件
+  for (const sd of [1, -1]) {
+    g += C(X(sd * HW.shaker.at[0]), Y(HW.shaker.at[1]), HW.shaker.r * s, { fill: SOFT, w: 1.1 }) + C(X(sd * HW.shaker.at[0]), Y(HW.shaker.at[1]), 3, { fill: INK, w: 0 });
+    g += box(sd > 0 ? HW.strip.x[0] : -HW.strip.x[1], sd > 0 ? HW.strip.x[1] : -HW.strip.x[0], HW.strip.y - 10, HW.strip.y + 10, { fill: ACC_L, stroke: ACC, w: 0.9 });
+    const q = HW.strip.preamp; g += box(sd > 0 ? q.x[0] : -q.x[1], sd > 0 ? q.x[1] : -q.x[0], q.y[1] - 4, q.y[1] + 36, { fill: INK, w: 0 });
+    g += box(sd * HW.keys.at[0] - 9, sd * HW.keys.at[0] + 9, HW.keys.at[1] - HW.keys.len / 2, HW.keys.at[1] + HW.keys.len / 2, { fill: PAPER, w: 1.0, dash: '3 2' });
+    g += L(X(sd * HW.night.x), Y(HW.night.y[0]), X(sd * HW.night.x), Y(HW.night.y[1]), { stroke: MUTE, w: 2.2, dash: '1 5' });
+    for (const st of ['upper', 'seat']) { const q2 = pin(sd, st); g += C(X(q2[0]), Y(q2[1]), 3.4, { fill: INK, w: 0 }); }
+  }
+  g += C(X(HW.puck.at[0]), Y(HW.puck.at[1]), HW.puck.r * s, { fill: SOFT, w: 1.1 });
+  g += box(HW.speaker.x[0], HW.speaker.x[1], HW.speaker.y[0], HW.speaker.y[1], { fill: SOFT, w: 1.1 });
+  g += box(HW.node.x[0], HW.node.x[1], HW.node.y[0], HW.node.y[1], { fill: INK, w: 0 });
+  g += box(HW.controller.x[0], HW.controller.x[1], HW.controller.y[0], HW.controller.y[1], { fill: INK, w: 0 }) + box(HW.psu.x[0], HW.psu.x[1], HW.psu.y[0], HW.psu.y[1], { fill: PAPER, w: 1.4 });
+  g += box(HW.lamp.x[0], HW.lamp.x[1], HW.lamp.y - 14, HW.lamp.y + 6, { fill: ACC_L, stroke: ACC, w: 0.9 });
+  g += box(-HALF - 20, HALF + 20, HW.lamp.y - 30, HW.lamp.y - 14, { stroke: MUTE, w: 0.8 });
+  // 过活动处的弯
+  for (const lp of HW.loops) for (const sd of lp.mirror ? [1, -1] : [1]) g += loop(sd * lp.at[0], lp.at[1]);
+  // 编号：A 传感条 B 换能器 C 扬声器 D 床头灯 E 起夜光 F 按键 G 节点板 H 主控 I 电源；1–4 是四处弯
+  const tg = [
+    ['A', HW.strip.x[1] - 60, HW.strip.y, 1], ['B', HW.shaker.at[0], HW.shaker.at[1] + 30, 1], ['B', HW.puck.at[0] - 20, HW.puck.at[1] + 6, -1], ['C', HW.speaker.x[0], 30, -1], ['D', HW.lamp.x[1], HW.lamp.y - 4, 1],
+    ['E', HW.night.x, 1750, 1], ['F', HW.keys.at[0], HW.keys.at[1] + 48, 1], ['G', HW.node.x[1], 842, 1], ['H', HW.controller.x[0], 1650, -1], ['I', HW.psu.x[1], 1680, 1],
+    ['1', HW.loops[0].at[0], HW.loops[0].at[1], 1], ['2', -HW.loops[1].at[0], HW.loops[1].at[1], 1], ['2', HW.loops[1].at[0], HW.loops[1].at[1], -1], ['3', -HW.loops[2].at[0], HW.loops[2].at[1] - 14, -1], ['3', HW.loops[2].at[0], HW.loops[2].at[1] - 26, 1], ['4', HW.loops[3].at[0] - 30, HW.loops[3].at[1], -1],
+  ];
+  for (const [n, x, y, sd] of tg) { const tx = sd > 0 ? X(HALF) + 46 : X(-HALF) - 46; g += L(X(x), Y(y), tx + (sd > 0 ? -7 : 7), Y(y), { stroke: MUTE, w: 0.5 }); g += tag(tx, Y(y), n, /\d/.test(n) ? { stroke: ACC } : {}); }
+  // 右侧：编号对什么（只留名字）
+  const LX = 640, names = [['A', '传感条 ×2'], ['B', '触觉换能器 ×3'], ['C', '扬声器'], ['D', '床头灯'], ['E', '起夜光'], ['F', '按键（位置待定）'], ['G', '托架节点板'], ['H', '主控'], ['I', '电源 24 V']];
+  names.forEach(([n, t], i) => { g += tag(LX, 150 + i * 22, n) + T(LX + 14, 154 + i * 22, t, { size: 10.5 }); });
+  HW.loops.forEach((lp, i) => { const y = 150 + (names.length + 1 + i) * 22; g += tag(LX, y, i + 1, { stroke: ACC }) + T(LX + 14, y + 4, `${lp.from === 'frame' ? '床架' : '托架'} → ${{ carrier: '托架', seat: '座板框', panel: '侧板', T: '床头三角' }[lp.to]}　${lp.deg}°　${lp.cores} 芯`, { size: 10.5 }); });
+  g += L(40, Hh - 28, 62, Hh - 28, { w: 1.2 }) + T(68, Hh - 24, '床架上的线', { size: 10, fill: MUTE }) + L(150, Hh - 28, 172, Hh - 28, { stroke: ACC, w: 1.2 }) + T(178, Hh - 24, '随板动的线', { size: 10, fill: MUTE }) + loop((292 - ox) / s, (Hh - 28 - oy) / s) + T(306, Hh - 24, '下垂弯', { size: 10, fill: MUTE }) + L(370, Hh - 28, 392, Hh - 28, { stroke: HAIR, w: 3 }) + T(398, Hh - 24, '机构件', { size: 10, fill: MUTE });
+  files.push(['bed-hardware-plan', { svg: g + '</svg>', W, H: Hh }]);
+}
+
+// ───────────────────────── 6. 接线框图：哪件在哪一块上、过每处弯的有几芯 ─────────────────────────
+{
+  const HW = F.hardware;
+  const W = 1180, Hh = 590;
+  let g = head(W, Hh);
+  g += T(40, 36, '接线：每件接到哪、过活动处的线有几芯', { size: 14, bold: true });
+  g += T(40, 54, '一列是一块一起动的东西；列与列之间的圈是线过活动处留的弯，数字是芯数', { size: 10, fill: MUTE });
+  const cols = [{ k: 'frame', t: '床架（不动）', x: 40, w: 300 }, { k: 'seat', t: '座板框（腿 10°）', x: 400, w: 170 }, { k: 'carrier', t: '托架（背 30°）', x: 630, w: 220 }, { k: 'tip', t: '侧板 ×2 · 床头三角（翻 20°）', x: 910, w: 230 }];
+  for (const c of cols) { g += poly([[c.x, 80], [c.x + c.w, 80], [c.x + c.w, Hh - 50], [c.x, Hh - 50]], { stroke: HAIR, w: 0.9, dash: c.k === 'frame' ? undefined : '6 3' }); g += T(c.x + 8, 98, c.t, { size: 11, bold: true }); }
+  const node = (x, y, w, t, o = {}) => poly([[x, y], [x + w, y], [x + w, y + 26], [x, y + 26]], { fill: o.fill ?? PAPER, stroke: o.stroke ?? INK, w: o.w ?? 0.9 }) + T(x + 8, y + 17, t, { size: 10.5, fill: o.ink ?? INK });
+  const wire = (x1, y1, x2, y2, n, o = {}) => L(x1, y1, x2, y2, { stroke: o.stroke ?? INK, w: 1.0 }) + (n ? T((x1 + x2) / 2, Math.min(y1, y2) - 4 + (y1 === y2 ? 0 : (Math.abs(y2 - y1)) / 2), String(n), { size: 9.5, anchor: 'middle', fill: MUTE }) : '');
+  const loopAt = (x, y, n, r = 11) => C(x, y, r, { fill: PAPER, stroke: ACC, w: 1.2 }) + T(x, y + 3.5, String(n), { size: 9.5, anchor: 'middle', fill: ACC, bold: true });
+  // 床架
+  const fx = 56;
+  g += node(fx + 30, 120, 120, '电源 24 V') + node(fx + 30, 170, 120, '主控', { fill: INK, ink: PAPER }) + node(fx + 30, 220, 120, '后备电池');
+  g += L(fx + 90, 146, fx + 90, 170, { w: 1 }) + L(fx + 90, 196, fx + 90, 220, { w: 1 });
+  const fr = [['背推杆：电机 + 位置', 6], ['腿推杆：电机 + 位置', 6], ['床头灯：两路', 4], ['起夜光', 2], ['按键 ×5', 6]];
+  fr.forEach(([t, n], i) => { const y = 290 + i * 44; g += node(fx + 40, y, 180, t) + L(fx + 10, y + 13, fx + 40, y + 13, { w: 1 }) + T(fx + 232, y + 17, `${n}`, { size: 9.5, fill: MUTE }); });
+  g += L(fx + 10, 183, fx + 30, 183, { w: 1 }) + L(fx + 10, 183, fx + 10, 290 + 4 * 44 + 13, { w: 1 });
+  // 座板框
+  const sx = 416; [0, 1].forEach((i) => { const y = 170 + i * 60; g += node(sx, y, 138, `凸轮轴电机 + 编码器`) ; });
+  // 托架
+  const kx = 646;
+  g += node(kx, 170, 110, '节点板', { fill: INK, ink: PAPER });
+  const car = [['翻身推杆：电机 + 位置', 6], ['凸轮鼓：电机 + 编码器', 5], ['座上的销开关 ×4', 5], ['小号换能器', 2]];
+  car.forEach(([t, n], i) => { const y = 250 + i * 44; g += node(kx + 30, y, 160, t) + L(kx + 14, y + 13, kx + 30, y + 13, { w: 1 }) + T(kx + 196, y + 17, `${n}`, { size: 9.5, fill: MUTE }); });
+  g += L(kx + 14, 196, kx + 14, 250 + 3 * 44 + 13, { w: 1 });
+  // 侧板与床头三角
+  const tx = 926;
+  const pan = [['中号换能器', 2], ['传感条 + 采样板', 4], ['上半段销的开关 ×2', 3]];
+  g += T(tx, 132, '每块侧板', { size: 10, fill: MUTE });
+  pan.forEach(([t, n], i) => { const y = 142 + i * 40; g += node(tx + 24, y, 150, t) + L(tx + 8, y + 13, tx + 24, y + 13, { w: 1 }) + T(tx + 180, y + 17, `${n}`, { size: 9.5, fill: MUTE }); });
+  g += L(tx + 8, 155, tx + 8, 142 + 2 * 40 + 13, { w: 1 });
+  g += T(tx, 320, '床头三角', { size: 10, fill: MUTE }) + node(tx + 24, 330, 150, '扬声器') + T(tx + 180, 347, '2', { size: 9.5, fill: MUTE });
+  // 过弯的连线
+  const sum = (k) => HW.cores[k].reduce((a, q) => a + q[1], 0);
+  const mx = fx + 150; // 主控的右边
+  g += L(mx, 176, sx, 176, { w: 1 }) + poly([[mx, 190], [370, 190], [370, 243], [sx, 243]], { open: true, w: 1.0 });
+  g += loopAt(372, 176, sum('seat')) + loopAt(372, 243, sum('seat'));
+  g += poly([[mx, 183], [350, 183], [350, 140], [600, 140], [600, 183], [kx, 183]], { open: true, w: 1.0 }) + loopAt(600, 140, sum('hip'));
+  g += L(kx + 110, 176, tx + 8, 176, { w: 1 }) + loopAt(890, 176, `${sum('panel')} ×2`, 15);
+  g += poly([[kx + 110, 190], [866, 190], [866, 343], [tx + 24, 343]], { open: true, w: 1.0 }) + loopAt(866, 290, sum('T'));
+  // 下面一行：不设节点板时过髋要几芯
+  g += T(40, Hh - 26, `过髋那一处：${HW.cores.hip.map(([t, n]) => `${t} ${n}`).join(' + ')} = ${sum('hip')} 芯。不设节点板、每根线都拉回主控要 ${sum('hipRaw')} 芯`, { size: 10, fill: MUTE });
+  files.push(['bed-hardware-wiring', { svg: g + '</svg>', W, H: Hh }]);
+}
+
 for (const [name, p] of files) writeFileSync(join(OUT, `${name}.svg`), p.svg);
 const browsers = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'];
 const exe = browsers.find((p) => existsSync(p));

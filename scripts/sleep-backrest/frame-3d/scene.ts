@@ -284,6 +284,7 @@ export function createScene(F: any) {
       parts.push({ id, body, moving, pin: opts.pin, pieces: T.pieces, tag: opts.tag ? map(opts.tag) : undefined, hangs });
     };
     const W: Map3 = (p) => p;
+    const x1Of = (xr: number[], sx: number) => (sx > 0 ? xr[1] : -xr[0]);
     const M = (key: string): Map3 => (p) => xf(p, key, s, b, H);
     const MB = M('B'), MT = M('T'), MPp = M('Pp'), MPm = M('Pm'), MS = M('seat'), ML = M('leg');
     const MSlat = (k: number): Map3 => { const f: Map3 = (p) => slatPt(p, S.ang[k - 1], s, b, H); return SIDE > 0 ? f : mir(f); };
@@ -667,6 +668,62 @@ export function createScene(F: any) {
 
     // ───── 床板 ─────
     const swapKey = (k: string) => (k === 'Pp' ? 'Pm' : k === 'Pm' ? 'Pp' : k);
+    // ───── 21–25. 硬件（frame.mjs 第 7 节：触觉换能器、扬声器、传感条、托架节点板、主控与电源）与过活动处的线 ─────
+    {
+      const HW = F.hardware;
+      const panelOf = (sx: number) => ({ body: sx > 0 ? 'Pp' : 'Pm', map: sx > 0 ? MPp : MPm, moving: (sx === -SIDE && on('tip')) || on('back') });
+      for (const sx of [1, -1]) {
+        const pn = panelOf(sx);
+        // 21 中号触觉换能器：螺接在侧板底面（一圈法兰 + 机身）
+        part(21, pn.body, pn.map, pn.moving, (T, hang) => {
+          const c: V3 = [sx * HW.shaker.at[0], HW.shaker.at[1], -PLATE];
+          T.cyl(c, add(c, [0, 0, -8]), HW.shaker.r, 20);
+          T.cyl(add(c, [0, 0, -8]), add(c, [0, 0, -HW.shaker.h]), HW.shaker.r - 12, 20);
+          hang(c, '触觉换能器');
+        }, { tag: sx > 0 ? [sx * HW.shaker.at[0], HW.shaker.at[1], -PLATE - HW.shaker.h] : undefined });
+        // 23 传感条（板的顶面，床垫下面）与前置放大板（同一块侧板底面）
+        part(23, pn.body, pn.map, pn.moving, (T, hang) => {
+          const x0 = sx > 0 ? HW.strip.x[0] : -HW.strip.x[1], x1 = sx > 0 ? HW.strip.x[1] : -HW.strip.x[0];
+          T.box(x0, x1, HW.strip.y - HW.strip.w / 2, HW.strip.y + HW.strip.w / 2, 0.5, 3);
+          const q = HW.strip.preamp; const px0 = sx > 0 ? q.x[0] : -q.x[1], px1 = sx > 0 ? q.x[1] : -q.x[0];
+          T.box(px0, px1, q.y[0], q.y[1], q.z[0], q.z[1] - 0.5);
+          hang([(px0 + px1) / 2, (q.y[0] + q.y[1]) / 2, -PLATE], '传感条的前置放大板');
+        }, { tag: sx > 0 ? [x1Of(HW.strip.x, sx), HW.strip.y, 3] : undefined });
+      }
+      // 21 小号触觉换能器：嵌在 B 板里，板底只露一块安装板
+      part(21, 'B', MB, on('back'), (T) => { const c: V3 = [HW.puck.at[0], HW.puck.at[1], -PLATE]; T.cyl(c, add(c, [0, 0, -HW.puck.plate]), HW.puck.r + 10, 18); });
+      // 22 扬声器盒：T 底面床头端，出声口朝上
+      part(22, 'T', MT, on('tip') || on('back'), (T, hang) => {
+        const q = HW.speaker;
+        T.box(q.x[0], q.x[1], q.y[0], q.y[1], q.z[0], q.z[1] - 0.5);
+        hang([0, (q.y[0] + q.y[1]) / 2, -PLATE], '扬声器盒');
+      }, { tag: [0, HW.speaker.y[0], HW.speaker.z[0]] });
+      // 24 托架节点板
+      part(24, 'B', MB, on('back'), (T) => { const q = HW.node; T.box(q.x[0], q.x[1], q.y[0], q.y[1], q.z[0], q.z[1]); T.box(q.x[0] + 12, q.x[1] - 12, q.y[0] + 10, q.y[1] - 10, q.z[1], q.z[1] + 8); }, { tag: [HW.node.x[1], HW.node.y[0], HW.node.z[1]] });
+      // 25 主控与电源：床架上、小腿板下面（两只盒子，各用两根扁钢吊在床架横梁之间）
+      part(25, 'world', W, false, (T) => {
+        for (const q of [HW.controller, HW.psu]) {
+          T.box(q.x[0], q.x[1], q.y[0], q.y[1], q.z[0], q.z[1]);
+          for (const x of [q.x[0] + 20, q.x[1] - 20]) T.box(x - 10, x + 10, 1340, LEN - 10, q.z[0] - 6, q.z[0]);
+        }
+      }, { tag: [HW.controller.x[0], HW.controller.y[0], HW.controller.z[1]] });
+      // 过活动处的线：每处画成一道下垂的弯（两头各跟着自己那一边动）
+      const bodyMap: Record<string, Map3> = { frame: W, carrier: MB, seat: MS, T: MT };
+      for (const lp of HW.loops as { k: string; at: [number, number]; from: string; to: string; mirror?: boolean; travel: number }[]) {
+        for (const sx of lp.mirror ? [1, -1] : [1]) {
+          const x = sx * lp.at[0], y = lp.at[1];
+          const fromMap = bodyMap[lp.from];
+          const toMap = lp.to === 'panel' ? panelOf(Math.sign(x)).map : bodyMap[lp.to];
+          const dy = lp.k === 'hip' || lp.k === 'seat' ? 60 : 0, dx = dy ? 0 : 50 * Math.sign(x || 1);
+          const a = fromMap([x - dx, y + dy, -120]), c = toMap([x + dx, y - dy, lp.to === 'carrier' ? -80 : -40]);
+          const sag = lp.travel * 0.6 + 30;
+          const mid: V3 = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, Math.min(a[2], c[2]) - sag];
+          const N = 10; let prev = a;
+          for (let i = 1; i <= N; i++) { const u = i / N; const q: V3 = [0, 1, 2].map((k) => (1 - u) * (1 - u) * a[k] + 2 * u * (1 - u) * mid[k] + u * u * c[k]) as V3; lines.push({ kind: 'cable', a: prev, b: q }); prev = q; }
+        }
+      }
+    }
+
     const boards: SceneBoard[] = PLAN.map((pc0) => {
       // 往 −X 翻：整套板取镜像，两块侧板互换名字
       const pc = SIDE > 0 ? pc0 : { ...pc0, key: swapKey(pc0.key), poly: pc0.poly.map(([x, y]) => [-x, y] as V2).reverse() };

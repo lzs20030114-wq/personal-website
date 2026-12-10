@@ -356,4 +356,54 @@ for (const q of pins) console.log(`- ${q.side > 0 ? '+X' : '−X'} 斜线 · ${q
 console.log(`- 托架平放时的落座：床架床头横梁内侧两只托，x ±${HEAD_LEDGE.x.join('–')}、y ${HEAD_LEDGE.y.join('–')}，垫顶面 z ${HEAD_LEDGE.top}（托架头端横梁底面 −150）`);
 console.log(`- 侧板的落座（+X 侧板，−X 镜像）：座的垫在纵梁顶 (${SIDE_REST.seat})，吊耳与锥销在纵梁外侧 (${SIDE_REST.lug})；髋外侧的平垫在 (${SIDE_REST.pad})`);
 
+// ───────────── 7. 硬件装在哪、线从哪过（课后清单 3-B3 余下、3-B4）─────────────
+// 器件类别与尺寸取 reports/床体硬件选型研究.md 的总表；位置是这里按第八版的床架排的，放进立体模型由 check.mjs 查过不碰机构件。
+// 坐标都是放平时的（x 横向、y 从床头量、z 从床板面往上；板底 −25）。写 +X 一侧的，−X 镜像的标 mirror。
+// 和选型报告不同的三处（设计稿《项目三_硬件位置与走线》写明）：
+//   ① 传感条分左右两段，不是左中右三段：认可的分块在胸的高度（y 540）中间那块三角只有 80 宽，放不下一段；
+//   ② 触觉换能器两只中号在两块侧板下面（肩胛下方）、一只小号嵌在骨盆下那块三角里：中间的 T 底下是杠杆、钢垫与下挡，放不下中号；
+//   ③ 主控与电源在床架上、小腿板下面：座板现在会动（腿 10°），报告写的「座板下，座板不动」不成立。
+const HW = {
+  // 触觉换能器：中号 ⌀160 × 59（BST-1 一类），螺接在侧板底面
+  shaker: { at: [290, 580], r: 80, h: 59, mirror: true },
+  // 小号 ⌀89 × 25（TT25-8 一类），嵌在 B 板里（板厚 25），底下一块 4 厚的安装板
+  puck: { at: [0, 790], r: 44.5, plate: 4 },
+  // 扬声器盒：T 底面床头端，出声口朝上、对着床垫与床头板之间那道缝（单元 ⌀46、深 26，盒约 0.45 L）
+  speaker: { x: [-100, 100], y: [6, 56], z: [-70, -PLATE] },
+  // 传感条：左右两段，贴在侧板顶面、床垫下面，对着胸；前置放大与采样板在同一块侧板底面外侧（板上自带采样，出来的是数字信号）
+  strip: { y: 540, x: [70, 500], w: 30, preamp: { x: [460, 520], y: [520, 560], z: [-40, -PLATE] }, mirror: true },
+  // 托架节点板：托架靠髋那根横梁上面（翻身推杆的驱动、凸轮鼓的驱动、八只销开关、两块采样板的总线都接到它）
+  node: { x: [260, 410], y: [765, 850], z: [-125, -105] },
+  // 主控与电源：床架上，小腿板下面（两只盒子，中间留给走线）
+  controller: { x: [-250, -30], y: [1500, 1700], z: [-125, -65] },
+  psu: { x: [30, 250], y: [1500, 1700], z: [-125, -65] },
+  // 床边按键：位置与形状作者还没定，这里按床架侧边、肩与髋之间画一处示意
+  keys: { at: [580, 700], len: 110, mirror: true, pending: true },
+  // 床头灯在床头板（床板床头端往外 ≥ 45），起夜光在床架两侧下沿
+  lamp: { x: [-450, 450], y: -60 },
+  night: { y: [300, 1900], x: 580 },
+  // 过活动处的五处下垂弯（平面位置；每处留的余量按那一处线走过的弧长）
+  loops: [
+    { k: 'hip', name: '床架 → 托架（过髋，背 30°）', at: [400, 1010], from: 'frame', to: 'carrier', deg: 30, radius: 295, cores: 12 },
+    { k: 'seat', name: '床架 → 座板框（腿 10°），两侧各一处', at: [-520, 1120], from: 'frame', to: 'seat', deg: 10, radius: 295, cores: 6, mirror: true },
+    { k: 'panel', name: '托架 → 侧板（翻 20°），两侧各一处', at: [230, 720], from: 'carrier', to: 'panel', deg: 20, radius: 280, cores: 9, mirror: true },
+    { k: 'T', name: '托架 → 床头三角（翻 20°）', at: [40, 590], from: 'carrier', to: 'T', deg: 20, radius: 250, cores: 2 },
+  ],
+};
+for (const lp of HW.loops) lp.travel = lp.radius * d2r(lp.deg); // 这一处的线随板走过的弧长
+// 每处过线的弯里有哪几样（芯数）；不设节点板时过髋要多少芯
+HW.cores = {
+  hip: [['24 V 电源', 2], ['总线', 2], ['喇叭线：三路换能器 + 扬声器', 8]],
+  hipRaw: [['翻身推杆：电机 2 + 位置 4', 6], ['凸轮鼓：电机 2 + 编码器 3', 5], ['八只销开关 + 公共线', 9], ['喇叭线', 8], ['两路传感条：屏蔽对 + 供电', 6]],
+  seat: [['凸轮轴电机', 2], ['编码器', 4]],
+  panel: [['换能器喇叭线', 2], ['采样板：电源 2 + 总线 2', 4], ['上半段销的两只开关 + 公共线', 3]],
+  T: [['扬声器喇叭线', 2]],
+};
+out.hardware = HW;
+console.log('\n## 7. 硬件装在哪、线从哪过\n');
+console.log(`- 触觉换能器：中号两只在侧板底面 (±${HW.shaker.at[0]}, ${HW.shaker.at[1]})，小号一只嵌在 B 板里 (${HW.puck.at})`);
+console.log(`- 扬声器盒：T 底面床头端 x ${HW.speaker.x.join('…')}、y ${HW.speaker.y.join('…')}；传感条两段 y ${HW.strip.y}、x ±${HW.strip.x.join('…')}`);
+console.log(`- 托架节点板：x ${HW.node.x.join('…')}、y ${HW.node.y.join('…')}；主控与电源在床架上 y ${HW.controller.y.join('…')}`);
+for (const lp of HW.loops) console.log(`- 下垂弯 · ${lp.name}：在 (${lp.mirror ? '±' : ''}${Math.abs(lp.at[0])}, ${lp.at[1]})，线离转轴约 ${lp.radius}，走过约 ${f1(lp.travel)}，${lp.cores} 芯`);
+
 if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(out, null, 1));
