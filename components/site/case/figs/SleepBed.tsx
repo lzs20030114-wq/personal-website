@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
 import { BED } from '../../../../src/lib/site/case-sleep';
+import { Z_PIVOT } from '../../../../src/lib/sleep/backrest';
 
 /**
  * 项目三 · 床和人的侧立面（2026-12-07 重画，项目三各图共用这一份）。
  * 坐标是毫米：x 从床垫床头端往床尾，z 从地面往上。画的是位置关系，形还在作者的模型里。
  *
  * 床：床垫 2000 × 220、床面高 450、床头与灯的高度取 case-sleep.ts 的 BED。床垫分两层，上层 50 连续，下层在髋部切开。
- * 抬起时背板和大腿那段都绕床垫顶面上髋那条线转（src/lib/sleep/backrest.ts 的设定，实验 3-1 同一份几何）：
- * 上表面的长度不变，背板整块退向床头，下层的切口张开。膝处往上拱，小腿那段的床尾落回床架。
+ * 抬起时背板和大腿那段都绕髋那条线转，转轴高出床板 195、在上层的厚度里（2026-12-10 床架设计选定的做法一，
+ * src/lib/sleep/backrest.ts 的 Z_PIVOT，与实验 3-1 的默认档相同）：上表面只被挤短十几毫米，背板整块退向床头，下层的切口张开。膝处往上拱，小腿那段的床尾落回床架。
  *
  * 人：中间那个参照人体（身高 1668）的侧面轮廓。关节间距照《折线位置表》，厚度取 GB/T 10000 中位数附近，是示意。
  * 头颈、躯干、大腿、小腿、足五段各带自己的轮廓点，按姿势接成一条闭合曲线。
@@ -73,7 +74,7 @@ export function smooth(pts: P[], base = false): string {
 const TOP = BED.top; // 床垫顶面 450
 const BOT = TOP - BED.thick; // 床垫底面 = 床板面 230
 export const UPPER = 50; // 上层厚（backrest.ts 的 C_LAYER）
-const HIP: P = [BED.fold, TOP]; // 转轴：床垫顶面上髋那条线
+const HIP: P = [BED.fold, BOT + Z_PIVOT]; // 转轴：髋那条线，高出床板 195（床垫顶面往下 25，在上层里）
 const LEN = BED.length;
 const ARC = 120; // 上层在髋处弯成一段弧，两端各离髋线这么远
 const KARC = 110; // 膝处同样
@@ -98,7 +99,7 @@ export function bedShape(back: number, knee: number) {
     const kt = meet(h2, onThigh(BED.knee, z), onLeg(BED.knee, z), onLeg(LEN, z));
     const k1 = add(kt, [Math.cos(k), Math.sin(k)], -KARC);
     const k2 = add(kt, [Math.cos(f), -Math.sin(f)], KARC);
-    return { a, h1, hc: z === TOP ? HIP : meet(a, h1, k1, h2), h2, k1, kt, k2, e: onLeg(LEN, z) };
+    return { a, h1, hc: z === HIP[1] ? HIP : meet(a, h1, k1, h2), h2, k1, kt, k2, e: onLeg(LEN, z) };
   };
   return { back, knee, b, k, f, K, onBack, onThigh, onLeg, surface };
 }
@@ -282,7 +283,7 @@ export function bedPose(s: BedShape, opt: { neck?: number; size?: BodySize } = {
   const h = SEAT * z.depth;
   const up = LEG_UP * z.depth;
   const half = (s.b + s.k) / 2;
-  const away = h / Math.cos(half);
+  const away = (h + TOP - HIP[1]) / Math.cos(half); // 髋离床面 h，转轴在床面下 TOP − HIP[1]
   const hip = add(HIP, [Math.sin((s.b - s.k) / 2), Math.cos((s.b - s.k) / 2)], away);
   // 膝离大腿那段床面 up，踝离小腿那段床面 up
   const thigh = s.k - Math.asin((h - up) / z.thigh);

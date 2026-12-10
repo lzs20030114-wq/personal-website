@@ -9,6 +9,7 @@ import './BackrestFigure.css';
 
 /**
  * 用于唤醒的床体动作（实验 3-1，2026-12-07）：腿抬起 10°，上身抬起 30°，向一侧翻转 20°，然后放平，一遍一遍放。
+ * 放平按床架设计（2026-12-10，项目三_床架机构设计.md）的顺序一样一样来：先翻回，再放下上身，最后放下腿。
  * 可换切法（斜线从髋部正中或骨盆外缘起，按钮上的字用正文的「髋部」「骨盆外缘」）与方向，可拖动旋转。几何是实验室那一份，画法在 BackrestFigure.paint.ts。
  * 每一步放几秒是演示的节奏。
  */
@@ -17,7 +18,7 @@ const STEPS: { key: Part; to: Partial<Angle>; move: number; hold: number }[] = [
   { key: 'legs', to: { knee: GETUP.knee }, move: 2, hold: 0.3 },
   { key: 'body', to: { back: GETUP.back }, move: 2.8, hold: 0.3 },
   { key: 'tilt', to: { tip: GETUP.tip }, move: 2.8, hold: 2.4 },
-  { key: 'flat', to: { knee: 0, back: 0, tip: 0 }, move: 3, hold: 1.4 },
+  { key: 'flat', to: { knee: 0, back: 0, tip: 0 }, move: 4.5, hold: 1.4 },
 ];
 const span = (n: number) => STEPS.slice(0, n).reduce((s, q) => s + q.move + q.hold, 0);
 const TOTAL = span(4);
@@ -35,6 +36,11 @@ function poseAt(t: number): { at: Angle; step: number; u: number } {
     const end = { ...p, ...s.to };
     if (rest <= s.move + s.hold) {
       const u = Math.min(1, rest / s.move);
+      if (s.key === 'flat') {
+        // 三段各占三分之一：翻回 → 放下上身 → 放下腿
+        const part = (k: number) => ease(Math.min(1, Math.max(0, u * 3 - k)));
+        return { at: { tip: p.tip * (1 - part(0)), back: p.back * (1 - part(1)), knee: p.knee * (1 - part(2)) }, step: i, u };
+      }
       const e = ease(u);
       return { at: { knee: p.knee + (end.knee - p.knee) * e, back: p.back + (end.back - p.back) * e, tip: p.tip + (end.tip - p.tip) * e }, step: i, u };
     }
@@ -53,7 +59,7 @@ const COPY = {
     play: '播放',
     pause: '暂停',
     steps: { legs: ['腿抬起', '10°'], body: ['上身抬起', '30°'], tilt: ['向一侧翻转', '20°'], flat: ['放平', ''] },
-    aria: '床板、床垫与人的立体模型，腿抬起 10°，上身抬起 30°，向一侧翻转 20°，然后放平，可以拖动旋转',
+    aria: '床板、床垫与人的立体模型，腿抬起 10°，上身抬起 30°，向一侧翻转 20°，然后依次翻回、放下上身、放下腿，可以拖动旋转',
   },
   en: {
     cut: 'Cut pattern',
@@ -63,7 +69,7 @@ const COPY = {
     play: 'Play',
     pause: 'Pause',
     steps: { legs: ['Legs raised', '10°'], body: ['Upper body raised', '30°'], tilt: ['Tilted to one side', '20°'], flat: ['Flat', ''] },
-    aria: 'Model of the bed boards, mattress and person. The legs rise 10°, the upper body 30°, the bed tilts 20° to one side and returns to flat. Drag to rotate.',
+    aria: 'Model of the bed boards, mattress and person. The legs rise 10°, the upper body 30°, the bed tilts 20° to one side, then tilts back and lowers the upper body and the legs. Drag to rotate.',
   },
 };
 

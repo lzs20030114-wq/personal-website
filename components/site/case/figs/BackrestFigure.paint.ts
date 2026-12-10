@@ -1,7 +1,7 @@
-import { GETUP, HALF, HIP, KNEE, LEN, PELVIS_EDGE, T_MAT, moving, pieces, xf, type BedPose, type V2, type V3 } from '../../../../src/lib/sleep/backrest';
+import { GETUP, HALF, HIP, KNEE, LEN, PELVIS_EDGE, T_MAT, Z_PIVOT, moving, pieces, xf, type BedPose, type V2, type V3 } from '../../../../src/lib/sleep/backrest';
 
 /**
- * 实验 3-1 放进正文时的画法（2026-12-07）：几何与实验室、出图脚本同一份（src/lib/sleep/backrest.ts，转轴在床垫顶面），
+ * 实验 3-1 放进正文时的画法（2026-12-07）：几何与实验室、出图脚本同一份（src/lib/sleep/backrest.ts）；转轴高出床板 195（2026-12-10 床架设计选定的做法一，与实验 3-1 的默认档相同），
  * 线和底色照项目三那几张图：人是粗线轮廓，床板平涂细线，床垫只画外形、透出下面的床板。
  * 项目色给这一步在动的床板，以及翻起的一侧与髋部以下错开的那道高差。
  */
@@ -106,7 +106,7 @@ function extent() {
       for (const q of plan(cut).parts)
         for (const p of q.poly)
           for (const z of [-PLATE, T_MAT]) {
-            const r = E(xf([p[0], p[1], z], q.key, pose, bHipOf(cut)));
+            const r = E(xf([p[0], p[1], z], q.key, pose, bHipOf(cut), Z_PIVOT));
             b.x0 = Math.min(b.x0, r.x);
             b.x1 = Math.max(b.x1, r.x);
             b.y0 = Math.min(b.y0, r.y);
@@ -134,7 +134,7 @@ export function paintBed(ctx: CanvasRenderingContext2D, w: number, h: number, f:
     const q = E(v);
     return { x: w / 2 + (q.x - (e.x0 + e.x1) / 2) * sc, y: h / 2 + (q.y - (e.y0 + e.y1) / 2) * sc, d: q.d };
   };
-  const at = (key: string, p: V2, z: number) => P(xf([p[0], p[1], z], key, f.pose, b));
+  const at = (key: string, p: V2, z: number) => P(xf([p[0], p[1], z], key, f.pose, b, Z_PIVOT));
   const low = (key: string) => key === 'seat' || key === 'leg';
   const hot = (key: string) => (f.part === 'legs' ? low(key) : f.part === 'body' ? !low(key) : f.part === 'tilt' && moving(key, f.pose.side));
   ctx.clearRect(0, 0, w, h);

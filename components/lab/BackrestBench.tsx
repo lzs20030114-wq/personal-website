@@ -5,7 +5,7 @@ import type { Vec3 } from '../../src/lib/linkage/solver3d';
 import { OrbitCamera } from '../../src/lib/linkage/camera3d';
 import { FlatRenderer } from '../../src/lib/linkage/gl3d';
 import {
-  A_HEAD, GETUP, HALF, HIP, KNEE, LEN, PELVIS_EDGE, T_MAT,
+  A_HEAD, GETUP, HALF, HIP, KNEE, LEN, PELVIS_EDGE, T_MAT, Z_PIVOT,
   bedPieces, bodyPolys, pieceMap, slatGeom, slatPt, slatState, xf,
   type BedPiece, type BedPose, type SlatGeom, type V2, type V3,
 } from '../../src/lib/sleep/backrest';
@@ -51,7 +51,7 @@ const SLAT_COUNTS = [6, 8, 10] as const;
  * 髋与翻身的转轴高出床板面多少（毫米）。2026-12-10 作者选了做法一：转轴在床垫上面那层连续层里，高出床板面 195，
  * 床垫底面在髋处开横槽（项目三_背板运动表.md §4、项目三_床架机构设计.md），默认就用它；另两档留着对照。
  */
-const AXIS_Z: Record<AxisKey, number> = { deck: 0, inner: 195, top: T_MAT };
+const AXIS_Z: Record<AxisKey, number> = { deck: 0, inner: Z_PIVOT, top: T_MAT };
 const PLATE = 25; // 床板厚（画图用）
 const BAR_OUT = 16; // 直杆在床边外面多远
 
