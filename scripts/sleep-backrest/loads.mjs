@@ -9,8 +9,8 @@
 //   ④ 髋处两层圆弧槽的滚轮（托架 4 只、座板 4 只）；⑤ 板条凸轮轴的转矩。
 // 全是静力、刚体、不计摩擦的粗算，人躺在床中间不动。没有做过样件。
 //
-// 用法：node scripts/sleep-backrest/loads.mjs [输出 JSON] [--kg 120] [--spread 14]
-//   --kg 只打这一个体重的逐项表（缺省 120）；体重一列 60 / 80 / 100 / 120 / 150 总是打。
+// 用法：node scripts/sleep-backrest/loads.mjs [输出 JSON] [--kg 90] [--spread 14]
+//   --kg 只打这一个体重的逐项表（缺省 90）；体重一列 40 / 50 / 60 / 70 / 80 / 90 总是打（作者 12-11 定：设计体重 40–90 kg）。
 //   --spread 试改翻身站两只滚轮张开的角（只在这里试算，不改 frame.mjs）。
 //   --rest xv,yv,xp,yp 试改侧板的座与平垫的位置（同上）。
 import { execFileSync } from 'node:child_process';
@@ -25,7 +25,7 @@ const root = resolve(here, '../..');
 const flag = (k, d) => { const i = process.argv.indexOf(k); return i > 1 ? process.argv[i + 1] : d; };
 const FLAGS = ['--kg', '--spread', '--rest'];
 const OUT_JSON = process.argv.slice(2).find((a, i, all) => !a.startsWith('--') && !FLAGS.includes(all[i - 1]));
-const KG = Number(flag('--kg', 120));
+const KG = Number(flag('--kg', 90));
 const TRY_SPREAD = flag('--spread', null);
 
 const tmp = mkdtempSync(join(tmpdir(), 'frame-loads-'));
@@ -142,7 +142,7 @@ function actuators(W) {
   const t30 = tipF(30, F.tipLever.rows30), t0 = tipF(0, F.tipLever.rows0);
   return { W, Mb, Fb, Ml, Fl, Mt30: t30.M, Ft30: t30.F, Mt0: t0.M, Ft0: t0.F };
 }
-const WEIGHTS = [60, 80, 100, 120, 150];
+const WEIGHTS = [40, 50, 60, 70, 80, 90];
 out.actuators = WEIGHTS.map(actuators);
 console.log('\n## ② 三样的重力力矩与推杆推力（体重一列）\n');
 console.log('| 体重 kg | 背：力矩 N·m / 推力 kN | 腿：力矩 / 拉力 kN | 翻（背 30° 时）：力矩 / 推力 kN | 翻（背放平就翻）：力矩 / 推力 kN |');
