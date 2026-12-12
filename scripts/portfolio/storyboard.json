@@ -1,0 +1,1023 @@
+{
+  "date": "2026-12-12",
+  "status": {
+    "ready": "现成，直接放",
+    "adapt": "有，要改成 PDF 版（深色改纸色、活件改静帧、标注改英文等）",
+    "new": "要新画"
+  },
+  "projects": [
+    {
+      "key": "I",
+      "slug": "reincarnation-machine",
+      "name": "Reincarnation Machine",
+      "zh": "轮回机器",
+      "line": "同一具身体，换一种性格：人会不会为每一次停止感到不同的失去",
+      "spreads": [
+        {
+          "id": "I-1",
+          "en": "Same body, a different personality",
+          "zh": "开篇：研究问题",
+          "point": "一句话交代项目：身体不变、只换性格，人会不会把每个生命周期里的机器当作不同的个体。",
+          "L": [
+            {
+              "h": 0.22,
+              "blocks": [
+                {
+                  "kind": "title",
+                  "label": "项目名 · 01 / 03 · 2026.03–",
+                  "note": "项目名、编号、时间、角色（概念、机构、制作、仿真、实验设计，一人完成）"
+                }
+              ]
+            },
+            {
+              "h": 0.38,
+              "blocks": [
+                {
+                  "kind": "text",
+                  "label": "背景：GPT-4o 下线，窗口没变、换了模型",
+                  "note": "正文第一段压成三句"
+                }
+              ]
+            },
+            {
+              "h": 0.4,
+              "blocks": [
+                {
+                  "kind": "text",
+                  "label": "研究问题（大字）",
+                  "note": "ResearchQuestion 原句，英文"
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 1,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "整机立面（主图）",
+                  "src": "file:public/work/reincarnation-machine/draw/views.svg",
+                  "status": "adapt",
+                  "note": "取三视图里的正立面放大作主图。交接图册的 hero 渲染有明暗、按出图原则不用，要不要用由作者定"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "I-2",
+          "en": "Four lives, four losses",
+          "zh": "实验设计",
+          "point": "一场实验 35 分钟：四个生命周期、四种性格、四次停止，参与者事先不知道会停、会换。",
+          "L": [
+            {
+              "h": 0.62,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "一个生命周期：张开 → 互动 4 min → 衰老 → 停止 45 s → 换性格",
+                  "src": "case:reincarnation-machine:FIG.02",
+                  "status": "adapt",
+                  "note": "LifeCycle，改纸色、去掉动画"
+                }
+              ]
+            },
+            {
+              "h": 0.38,
+              "blocks": [
+                {
+                  "kind": "text",
+                  "label": "参与者 5–8 人 · 次序轮换 · 事先不告知",
+                  "note": "三条，各一句"
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 0.45,
+              "blocks": [
+                {
+                  "kind": "new",
+                  "label": "四种性格的先后次序在参与者之间轮换",
+                  "status": "new",
+                  "note": "一张小表：参与者 × 四个周期，格里是性格（平衡次序），只用四个色点"
+                }
+              ]
+            },
+            {
+              "h": 0.55,
+              "blocks": [
+                {
+                  "kind": "text",
+                  "w": 0.45,
+                  "label": "记录：录像 · 皮肤电 · 量表 · 访谈；先做 2–3 人预实验",
+                  "note": ""
+                },
+                {
+                  "kind": "fig",
+                  "w": 0.55,
+                  "label": "实验前写下的反应预测",
+                  "src": "case:reincarnation-machine:pred",
+                  "status": "adapt",
+                  "note": "Predictions 表，只留触碰与皮肤电两行"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "I-3",
+          "en": "No face, only movement",
+          "zh": "实体形态",
+          "point": "不模仿动物、没有脸，注意力落在动作上；四组活动部件各管一种回应。",
+          "L": [
+            {
+              "h": 0.7,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "三视图 · 39 × 38 cm，臂伸直全长 78 cm",
+                  "src": "case:reincarnation-machine:FIG.03",
+                  "status": "adapt",
+                  "note": "MachineViews，已是正投影线稿，改纸色"
+                }
+              ]
+            },
+            {
+              "h": 0.3,
+              "blocks": [
+                {
+                  "kind": "text",
+                  "label": "与 Tamagotchi、Paro、《Can't Help Myself》的区别",
+                  "note": "两三句，可配三个很小的剪影"
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 1,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "四组活动部件：呼吸环 · 臂 · 触须 · 转台（+ 声音）",
+                  "src": "case:reincarnation-machine:parts",
+                  "status": "adapt",
+                  "note": "PartGrid，每格一张部件小图 + 一个动词"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "I-4",
+          "en": "One touch, four answers",
+          "zh": "四种性格",
+          "point": "性格是一组参数。同一只手放在同一个位置，热情型缠上去、回避型躲开；敲一下只有回避型受惊。",
+          "L": [
+            {
+              "h": 0.55,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "人格参数：快慢 · 幅度 · 间隔 · 声音 · 朝向",
+                  "src": "case:reincarnation-machine:FIG.04",
+                  "status": "adapt",
+                  "note": "PersonaBench 改成四列静态表 + 四个小示意"
+                }
+              ]
+            },
+            {
+              "h": 0.45,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "五层动作（四种性格共用）",
+                  "src": "case:reincarnation-machine:layers",
+                  "status": "adapt",
+                  "note": "LayersToggle 改成五层一次全画出"
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 0.5,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "同一只手：热情 / 回避",
+                  "src": "case:reincarnation-machine:FIG.05",
+                  "status": "adapt",
+                  "note": "HandMeeting，已是线稿"
+                }
+              ]
+            },
+            {
+              "h": 0.38,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "回避型受惊：0.1 s 启动，约 7 s 恢复",
+                  "src": "case:reincarnation-machine:FIG.06",
+                  "status": "adapt",
+                  "note": "StartleStrobe 频闪图，已是线稿"
+                }
+              ]
+            },
+            {
+              "h": 0.12,
+              "blocks": [
+                {
+                  "kind": "text",
+                  "label": "识别测试：15 个量，判对 83%（随机 25%）",
+                  "note": "一行数字"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "I-5",
+          "en": "Each life ends differently",
+          "zh": "停止方式与行为引擎",
+          "point": "停止也随性格变；动作由行为引擎从六路信号、九类事件里算出来，同一份程序将来搬到主控板。",
+          "L": [
+            {
+              "h": 1,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "四种停止：渐小朝人 · 渐慢 · 背过身 · 节律紊乱",
+                  "src": "case:reincarnation-machine:FIG.07",
+                  "status": "adapt",
+                  "note": "AgeingCurve，四条曲线 + 每种一个末态小图"
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 0.62,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "行为引擎：六路信号 → 九类事件 → 性格 → 执行器",
+                  "src": "case:reincarnation-machine:FIG.14",
+                  "status": "adapt",
+                  "note": "SystemLogic"
+                }
+              ]
+            },
+            {
+              "h": 0.38,
+              "blocks": [
+                {
+                  "kind": "text",
+                  "label": "呼吸：平时 13–17 次/分，连碰三次后热情 25、回避 20，沉静几乎不变",
+                  "note": "可配一张很小的三条折线"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "I-6",
+          "en": "Built to breathe, grip, and be repaired at home",
+          "zh": "结构与制作",
+          "point": "66 块三角件、11 种规格做出五道呼吸环；三根鱼线让臂往任何方向弯；改过的地方都留着数。",
+          "L": [
+            {
+              "h": 0.5,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "分解图",
+                  "src": "case:reincarnation-machine:FIG.08",
+                  "status": "adapt",
+                  "note": "MachineExploded，已是线稿"
+                }
+              ]
+            },
+            {
+              "h": 0.5,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "w": 0.55,
+                  "label": "五道环一个参数族",
+                  "src": "case:reincarnation-machine:FIG.09",
+                  "status": "adapt",
+                  "note": "RingFamily"
+                },
+                {
+                  "kind": "fig",
+                  "w": 0.45,
+                  "label": "一次张合",
+                  "src": "case:reincarnation-machine:FIG.10",
+                  "status": "adapt",
+                  "note": "BreathStroke"
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 0.45,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "臂：三根鱼线的走法",
+                  "src": "case:reincarnation-machine:FIG.11",
+                  "status": "adapt",
+                  "note": "ArmTendon"
+                }
+              ]
+            },
+            {
+              "h": 0.33,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "w": 0.5,
+                  "label": "曲柄改齿条 · 拱顶导轨",
+                  "src": "case:reincarnation-machine:closure",
+                  "status": "adapt",
+                  "note": "ClosureCards"
+                },
+                {
+                  "kind": "fig",
+                  "w": 0.5,
+                  "label": "底盘两种支撑：下垂 4.8 / 0.02 mm",
+                  "src": "case:reincarnation-machine:FIG.13",
+                  "status": "adapt",
+                  "note": "ChassisSupport"
+                }
+              ]
+            },
+            {
+              "h": 0.22,
+              "blocks": [
+                {
+                  "kind": "text",
+                  "label": "进展：引擎在网页里跑通；传动未装完、外皮未做、实验未开始",
+                  "note": "StatusList 压成一行，诚实写"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "II",
+      "slug": "letting-agent",
+      "name": "Letting Agent",
+      "zh": "Letting Agent（项目二）",
+      "line": "空间感知人和猫的关系，落下或收回单元，让猫更多来到停留的访客身边",
+      "spreads": [
+        {
+          "id": "II-1",
+          "en": "A room that acts as a go-between",
+          "zh": "开篇：猫咖与研究问题",
+          "point": "常见猫咖把人放地面、猫放高处，客人越多越难接触；这里让空间自己感知、自己变。",
+          "L": [
+            {
+              "h": 0.2,
+              "blocks": [
+                {
+                  "kind": "title",
+                  "label": "Letting Agent · 02 / 03",
+                  "note": "名字的来历一行：英国的租房中介，受委托办事、不替人作决定"
+                }
+              ]
+            },
+            {
+              "h": 0.4,
+              "blocks": [
+                {
+                  "kind": "new",
+                  "label": "常见猫咖的剖面 / 本项目的剖面",
+                  "status": "new",
+                  "note": "两张剖面并排：人在地面、猫的层架沿墙在高处 vs 天花板下收着单元、按需落到人身边。按出图原则画"
+                }
+              ]
+            },
+            {
+              "h": 0.4,
+              "blocks": [
+                {
+                  "kind": "text",
+                  "label": "研究问题 + 感知 → 理解 → 干预 一句",
+                  "note": "Lead 那句「空间因为身体去过哪里而改变……」放这里"
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 1,
+              "blocks": [
+                {
+                  "kind": "new",
+                  "label": "整间房平面：8 × 8 台单元、家具、六位访客、四只猫",
+                  "status": "new",
+                  "note": "主图。案例页主图是 2-15 的立体活件，PDF 按出图原则改成同一场仿真某一秒的平面（与 2-14 平面同源）"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "II-2",
+          "en": "One ring of fabric, one platform",
+          "zh": "单元",
+          "point": "一台单元 = 二十条布带 + 一根会缩短的芯；同一台对坐着的人是桌子，对走路的人是障碍，对猫是台。",
+          "L": [
+            {
+              "h": 0.62,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "三种动作：落下成形 · 收回 · 让路",
+                  "src": "case:letting-agent:FIG.02",
+                  "status": "adapt",
+                  "note": "RuleFigure actions，已有纸色版（tone=paper）"
+                }
+              ]
+            },
+            {
+              "h": 0.38,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "一台单元成形的几个时刻（平面 + 剖面）",
+                  "src": "file:项目二_成形过程/forming-d-timeline.png",
+                  "status": "adapt",
+                  "note": "11-26 那组，已按出图原则画；标注改英文"
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 0.4,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "一条布带怎么折成台",
+                  "src": "case:letting-agent:FIG.09",
+                  "status": "adapt",
+                  "note": "BandFold。实物做法（2-A1 伞式 / 气室）定了以后这张要跟着改"
+                }
+              ]
+            },
+            {
+              "h": 0.6,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "w": 0.5,
+                  "label": "二十条带合成一圈",
+                  "src": "case:letting-agent:FIG.10",
+                  "status": "adapt",
+                  "note": "RingForm"
+                },
+                {
+                  "kind": "fig",
+                  "w": 0.5,
+                  "label": "由圆到方",
+                  "src": "case:letting-agent:FIG.11",
+                  "status": "adapt",
+                  "note": "RoundSquare"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "II-3",
+          "en": "Four cameras in the corners",
+          "zh": "输入：四个上角的摄像头",
+          "point": "真实的房间靠四个上角的摄像头 + 座位压力 + 吊杆称重知道人和猫在哪、在做什么。",
+          "L": [
+            {
+              "h": 0.55,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "定位的六步：标定 · 找关键点 · 配对 · 三角测量 · 跟踪 · 读动作",
+                  "src": "file:项目二_感知层/principle.png",
+                  "status": "adapt",
+                  "note": "12-08 图解；标注改英文"
+                }
+              ]
+            },
+            {
+              "h": 0.45,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "覆盖：站着的人被两台以上看见 96%",
+                  "src": "file:项目二_感知层/camera-coverage.png",
+                  "status": "adapt",
+                  "note": "只留四个上角那一档"
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 0.6,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "四台各自的画面 → 重建的人和猫",
+                  "src": "file:项目二_感知层/lab-2-17-a.png",
+                  "status": "adapt",
+                  "note": "Lab 2-17 截图改成线稿版（同 2-B2 样张的画法）"
+                }
+              ]
+            },
+            {
+              "h": 0.4,
+              "blocks": [
+                {
+                  "kind": "text",
+                  "label": "读到什么：位置 · 走 / 站 / 坐 · 看哪只猫 · 猫在哪台；读不到什么",
+                  "note": "读对率一张小表（read-accuracy.json）"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "II-4",
+          "en": "Walking, standing, sitting",
+          "zh": "理解与干预：三种人的状态",
+          "point": "按人的状态分三种做法：走路的人只让路，站着看猫的人给一台，坐下的人得到桌子和一条引猫的路。",
+          "L": [
+            {
+              "h": 0.32,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "关系图：人的状态 × 单元做什么",
+                  "status": "adapt",
+                  "note": "取决定性瞬间图版的版头那张关系图，改英文",
+                  "src": "file:项目二_决定性瞬间/图版.png"
+                }
+              ]
+            },
+            {
+              "h": 0.68,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "行走：只收挡路的带",
+                  "src": "case:letting-agent:FIG.03",
+                  "status": "adapt",
+                  "note": "RuleFigure walk"
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 0.5,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "站着注视：给猫落一台",
+                  "src": "case:letting-agent:FIG.04",
+                  "status": "adapt",
+                  "note": "RuleFigure stand"
+                }
+              ]
+            },
+            {
+              "h": 0.5,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "坐下：面前那台落成桌子",
+                  "src": "case:letting-agent:FIG.05",
+                  "status": "adapt",
+                  "note": "RuleFigure table"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "II-5",
+          "en": "From four camera images to one unit coming down",
+          "zh": "一条规则从输入到输出（2-B2 样张）",
+          "point": "坐着引猫这一条从头到尾：四台摄像头各拍到什么 → 读出人坐下、猫在地上 → 判定「落座、猫未到」→ 单元一步一步落下 → 相遇。",
+          "full": [
+            {
+              "h": 0.1,
+              "blocks": [
+                {
+                  "kind": "text",
+                  "label": "一行：规则 ③ ④ 的条件，与这页从上到下四行的读法",
+                  "note": ""
+                }
+              ]
+            },
+            {
+              "h": 0.9,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "四个时刻：四台摄像头的画面 → 读到的 → 判定 → 单元",
+                  "src": "file:项目二_摄像头与规则/sit-cameras.png",
+                  "status": "adapt",
+                  "note": "2-B2 样张（12-12）。整张横页放这一张，跨过对折线；最下面一行就是案例页 FIG.06 的线稿，不再单放。通过后改英文版（sit-cameras-en.png 已出）"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "II-6",
+          "en": "Guidance adds 12–22% shared time",
+          "zh": "结果、意义与局限",
+          "point": "行为规则不变、只改空间：引导使人猫共处时间多 12–22%；结果只在仿真里，下一步是在真实猫咖加一块平台。",
+          "L": [
+            {
+              "h": 0.5,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "三档空间 × 三种客流",
+                  "src": "case:letting-agent:FIG.12",
+                  "status": "adapt",
+                  "note": "CompareChart，静态版"
+                }
+              ]
+            },
+            {
+              "h": 0.5,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "引导开 / 关",
+                  "src": "case:letting-agent:FIG.13",
+                  "status": "adapt",
+                  "note": "GuideEffect"
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 0.58,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "同一批单元：桌子 0.74 / 茶几 0.42 / 猫的台 1.05 · 两层 0.90",
+                  "src": "case:letting-agent:FIG.07",
+                  "status": "adapt",
+                  "note": "UnitHeights，配「意义」那段：同一批单元既是人的桌面也是猫的台，不分区"
+                }
+              ]
+            },
+            {
+              "h": 0.42,
+              "blocks": [
+                {
+                  "kind": "text",
+                  "label": "局限与后续：没有实物；猫对头顶落物的反应未知；在已有层架的猫咖加装一块可升降平台",
+                  "note": "诚实写，不辩护"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "III",
+      "slug": "project-iii",
+      "name": "(untitled bed)",
+      "zh": "项目三 · 帮人起床的床",
+      "line": "以离床为终点的唤醒：灯、振动、声音和一次床体动作装在一张床里",
+      "spreads": [
+        {
+          "id": "III-1",
+          "en": "A bed that ends when you leave it",
+          "zh": "开篇：来源、对象、主张",
+          "point": "从清华未来实验室 × 慕思的睡眠研究里取出起床困难的那组人；设计对象是独居租房的人，唤醒以离开床为终点。",
+          "L": [
+            {
+              "h": 0.2,
+              "blocks": [
+                {
+                  "kind": "title",
+                  "label": "项目名 · 03 / 03 · 2026.08–",
+                  "note": "个人项目，概念设计；作者在研究里负责人群需求"
+                }
+              ]
+            },
+            {
+              "h": 0.4,
+              "blocks": [
+                {
+                  "kind": "new",
+                  "label": "634 份答卷 → 150 人起床困难 → 0 点后上床 60.7%",
+                  "status": "new",
+                  "note": "一条从大到小的漏斗，三个数，项目色只给最后一段"
+                }
+              ]
+            },
+            {
+              "h": 0.4,
+              "blocks": [
+                {
+                  "kind": "text",
+                  "label": "对象与主张：独自租房；唤醒 + 离床两步；床上没有关闭键",
+                  "note": ""
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 1,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "早上那一刻：床、人、灯（侧面主图）",
+                  "src": "case:project-iii:FIG.01",
+                  "status": "adapt",
+                  "note": "案例页主图（BedArt 侧面）；背板按床架设计（转轴高出床板 195）重出、改纸色"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "III-2",
+          "en": "From setting the alarm to getting up",
+          "zh": "使用流程",
+          "point": "白天设定、夜里不打扰、早上三十分钟里灯 → 振动 → 声音与床体动作依次加入，最多推迟一次。",
+          "L": [
+            {
+              "h": 1,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "一晚到早上，十格",
+                  "src": "case:project-iii:FIG.02",
+                  "status": "adapt",
+                  "note": "NightStrip，竖排成两列放进 A4"
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 0.62,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "三十分钟内的唤醒顺序",
+                  "src": "case:project-iii:FIG.03",
+                  "status": "adapt",
+                  "note": "WakeSteps"
+                }
+              ]
+            },
+            {
+              "h": 0.38,
+              "blocks": [
+                {
+                  "kind": "new",
+                  "label": "推迟规则：7:30 起床、推迟 10 min、7:33 按键 → 7:40 结束",
+                  "status": "new",
+                  "note": "一条时间轴，正文里的例子"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "III-3",
+          "en": "Nine parts, one power cord",
+          "zh": "硬件",
+          "point": "九件硬件全装在床上、由床自带的控制器执行；灯在早上唤醒、睡前照墙。",
+          "L": [
+            {
+              "h": 1,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "九件硬件的位置",
+                  "src": "case:project-iii:FIG.04",
+                  "status": "adapt",
+                  "note": "BedParts；器件按 12-08 选型研究补型号类别"
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 0.55,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "床头灯两种用法",
+                  "src": "case:project-iii:FIG.05",
+                  "status": "adapt",
+                  "note": "LampTwoUse"
+                }
+              ]
+            },
+            {
+              "h": 0.45,
+              "blocks": [
+                {
+                  "kind": "new",
+                  "label": "床边按键：闭眼、单手、凭手感",
+                  "status": "new",
+                  "note": "按键平面 + 剖面，标出推迟 / 撤销 / 背板；现在没有图"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "III-4",
+          "en": "Legs 10°, back 30°, turn 20°",
+          "zh": "床体动作",
+          "point": "唤醒用的一次床体动作：先抬腿、再抬上身、再向一侧翻；背板沿两条斜线切开，弯折对准髋关节。",
+          "L": [
+            {
+              "h": 0.6,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "背板分块与转轴（平面）+ 时间轴",
+                  "src": "file:项目三_背板分块/backrest-motion-plan.png",
+                  "status": "adapt",
+                  "note": "12-10 运动表的图，标注改英文"
+                }
+              ]
+            },
+            {
+              "h": 0.4,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "三个参照人体与髋线",
+                  "src": "case:project-iii:FIG.07",
+                  "status": "adapt",
+                  "note": "BodyRule"
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 0.62,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "中线剖面五格：平 → 腿 → 背 → 翻 → 放平",
+                  "src": "file:项目三_背板分块/backrest-motion-side.png",
+                  "status": "adapt",
+                  "note": "代替案例页的 BackMove（那张还画着床垫切口，见 3-E1）"
+                }
+              ]
+            },
+            {
+              "h": 0.38,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "髋处：220 mm 床垫折 40° 多出的约 150 mm 落在哪",
+                  "src": "file:项目三_背板分块/backrest-hip-gap.png",
+                  "status": "adapt",
+                  "note": "做法一：转轴高出床板 195、底面开横槽"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "III-5",
+          "en": "Pivots inside the mattress, arcs under the board",
+          "zh": "床架机构",
+          "point": "转轴都在床垫里，床板下用圆心落在转轴上的圆弧槽带着板转；三根推杆、四根锥销选翻向，床宽外不放东西。",
+          "L": [
+            {
+              "h": 0.55,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "床架平面：弧槽、推杆、锥销、凸轮轴",
+                  "src": "file:项目三_床架机构/bed-frame-plan.png",
+                  "status": "adapt",
+                  "note": ""
+                }
+              ]
+            },
+            {
+              "h": 0.45,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "髋处纵剖",
+                  "src": "file:项目三_床架机构/bed-frame-hip.png",
+                  "status": "adapt",
+                  "note": ""
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 0.5,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "斜线处剖面与翻身杠杆",
+                  "src": "file:项目三_床架机构/bed-frame-tip.png",
+                  "status": "adapt",
+                  "note": ""
+                }
+              ]
+            },
+            {
+              "h": 0.5,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "w": 0.5,
+                  "label": "板条横剖",
+                  "src": "file:项目三_床架机构/bed-frame-slat.png",
+                  "status": "adapt",
+                  "note": ""
+                },
+                {
+                  "kind": "new",
+                  "w": 0.5,
+                  "label": "主要件的立面：推杆 · 滚轮 · 锥销",
+                  "status": "new",
+                  "note": "立体查看页是有明暗的 3D，按出图原则改画正投影小图"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "III-6",
+          "en": "Plans by day, records in the morning",
+          "zh": "App 与进展",
+          "point": "App 只在白天设定、睡前查看、离床后回顾；目前是图板和立体模型，没有原型、没有人体实验。",
+          "L": [
+            {
+              "h": 1,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "App 两屏：明早的计划 · 昨晚的记录",
+                  "src": "case:project-iii:FIG.08",
+                  "status": "adapt",
+                  "note": "线框；界面稿由作者出"
+                }
+              ]
+            }
+          ],
+          "R": [
+            {
+              "h": 0.55,
+              "blocks": [
+                {
+                  "kind": "fig",
+                  "label": "依据与差距",
+                  "src": "case:project-iii:FIG.09",
+                  "status": "adapt",
+                  "note": "GapStrip"
+                }
+              ]
+            },
+            {
+              "h": 0.45,
+              "blocks": [
+                {
+                  "kind": "text",
+                  "label": "进展：已定 / 在比较 / 没测试的三列",
+                  "note": "弯折会不会被感觉到、床体动作能不能唤醒人、闭眼能不能找到按键"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

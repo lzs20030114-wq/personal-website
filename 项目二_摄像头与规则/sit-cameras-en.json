@@ -1,0 +1,112 @@
+{
+ "simCheck": {
+  "guide": [
+   [
+    2,
+    1,
+    4
+   ]
+  ],
+  "table": 7
+ },
+ "frames": [
+  {
+   "t": 6.8,
+   "afterSit": 0.8,
+   "person": {
+    "posture": "sit",
+    "watching": null,
+    "gazeFrom": "face",
+    "seatPressure": true,
+    "cams": "ABCD"
+   },
+   "cat": {
+    "posture": "sit",
+    "place": "floor",
+    "unit": null,
+    "loadCell": null,
+    "cams": "ABCD",
+    "distToSeat": 2.72
+   },
+   "units": {
+    "1,3": 0.13,
+    "3,2": 0.13
+   },
+   "rule": "③ 落座，猫未到座位前方那台"
+  },
+  {
+   "t": 10,
+   "afterSit": 4,
+   "person": {
+    "posture": "sit",
+    "watching": null,
+    "gazeFrom": "face",
+    "seatPressure": true,
+    "cams": "ABCD"
+   },
+   "cat": {
+    "posture": "sit",
+    "place": "floor",
+    "unit": null,
+    "loadCell": null,
+    "cams": "ABCD",
+    "distToSeat": 2.72
+   },
+   "units": {
+    "1,3": 0.6,
+    "3,2": 0.6
+   },
+   "rule": "③ 同上，只落一步"
+  },
+  {
+   "t": 20.5,
+   "afterSit": 14.5,
+   "person": {
+    "posture": "sit",
+    "watching": null,
+    "gazeFrom": "face",
+    "seatPressure": true,
+    "cams": "ABCD"
+   },
+   "cat": {
+    "posture": "sit",
+    "place": "unit",
+    "unit": "1,3",
+    "loadCell": "1,3",
+    "cams": "ABCD",
+    "distToSeat": 2.21
+   },
+   "units": {
+    "1,2": 0.55,
+    "1,3": 1,
+    "3,2": 1
+   },
+   "rule": "③ 猫踏上了第一步"
+  },
+  {
+   "t": 47,
+   "afterSit": 41,
+   "person": {
+    "posture": "sit",
+    "watching": null,
+    "gazeFrom": "body",
+    "seatPressure": true,
+    "cams": "ABCD"
+   },
+   "cat": {
+    "posture": "sit",
+    "place": "unit",
+    "unit": "2,2",
+    "loadCell": "2,2",
+    "cams": "ABCD",
+    "distToSeat": 1.29
+   },
+   "units": {
+    "1,2": 0.42,
+    "2,2": 1,
+    "3,2": 1
+   },
+   "rule": "④ 相遇：猫已在座位前方那台"
+  }
+ ]
+}
