@@ -3,12 +3,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Vec3 } from '../../src/lib/linkage/solver3d';
 import { OrbitCamera } from '../../src/lib/linkage/camera3d';
-import { FlatRenderer } from '../../src/lib/linkage/gl3d';
+import { FlatRenderer, type CellFrame } from '../../src/lib/linkage/gl3d';
 import {
   A_HEAD, GETUP, HALF, HIP, KNEE, LEN, PELVIS_EDGE, T_MAT, Z_PIVOT,
-  bedPieces, bodyPolys, pieceMap, slatGeom, slatPt, slatState, xf,
+  bedPieces, bodyPolys, pieceMap, slatGeom, slatState, xf,
   type BedPiece, type BedPose, type SlatGeom, type V2, type V3,
 } from '../../src/lib/sleep/backrest';
+import FRAME_PARAMS from '../../src/lib/sleep/frame-params.json';
+import { createScene, type Act, type Map3, type Piece, type Pose as FramePose } from '../../src/lib/sleep/frame-scene';
+import { isLiveGeom, rigidOf } from '../../src/lib/sleep/frame-rig';
 import { blendAt, cellTris, drapeOnGrid, layerFrame, mattressGrid, mattressSkins, polyCentre, skinLayer, type MattressSkin, type SurfacePatch } from '../../src/lib/sleep/mattress';
 import { useBenchLoop } from './useBenchLoop';
 import { LabFold, LabPause, LabViewDock } from './LabCtl';
@@ -25,7 +28,13 @@ import { planFromHash } from './planHash';
  * gl3d FlatRenderer + OrbitCamera 转盘（Z 朝上），装备零改。
  *
  * 画的是：床板（每块 25 厚）、床垫（一整块，半透明，示意）、人（中间那个参照人体的平面轮廓，贴在床垫顶面）、
- * 转轴（髋线、翻身的斜线、板条的长铰）与直杆（示意）。
+ * 转轴（髋线、翻身的斜线、板条的长铰）与床架机构。
+ *
+ * 床架（2026-12-13，课后清单 3-A5：示意的直杆换成设计出来的机构）：项目三_床架机构设计.md 第七版的件，
+ * 几何与床架立体查看页、核对脚本同一份（src/lib/sleep/frame-scene.ts，参数表副本 frame-params.json）。
+ * 刚性跟着某块板走的件在平放时建一次、上传一次，每帧只换这块板的变换；推杆、杠杆、凸轮轴、锥销每帧现建
+ * （分法见 src/lib/sleep/frame-rig.ts，frame-scene.test.ts 逐个姿态核对两种画法逐点相同）。
+ * 只按选定的那一版（加板条、6 根、转轴高出床板 195）设计，别的切法下不画。
  *
  * 床垫（2026-12-09 作者：「床垫是一整块，不是现在这种和底板绑定的状态」）：此前按床板的块切开、每块跟着自己那块板，
  * 座板远侧那块不抬的三角（设计稿 §13.3）上面的床垫也留在下面。现在是一张连续的面，跟着下面的板走、板缝处过渡，
@@ -37,7 +46,7 @@ import { planFromHash } from './planHash';
 
 type SchemeKey = 'mid' | 'edge' | 'slats';
 type AxisKey = 'deck' | 'inner' | 'top';
-type ViewKey = 'axon' | 'foot' | 'left' | 'right' | 'top';
+type ViewKey = 'axon' | 'foot' | 'left' | 'right' | 'top' | 'under';
 type Pose = { knee: number; back: number; tip: number };
 type RGB = [number, number, number];
 
@@ -53,11 +62,10 @@ const SLAT_COUNTS = [6, 8, 10] as const;
  */
 const AXIS_Z: Record<AxisKey, number> = { deck: 0, inner: Z_PIVOT, top: T_MAT };
 const PLATE = 25; // 床板厚（画图用）
-const BAR_OUT = 16; // 直杆在床边外面多远
 
 /**
  * 一遍床体动作：腿 10° → 上身 30° → 向一侧翻 20° → 停住 → 依次放平。动作的作用是唤醒，做完就放平，人一直躺着。
- * 2026-12-10 按床架机构设计（项目三_床架机构设计.md 第七版，立体查看页 scripts/sleep-backrest/frame-3d/scene.ts 的 SEQ）改：
+ * 2026-12-10 按床架机构设计（项目三_床架机构设计.md 第七版，立体查看页的 SEQ，几何 2026-12-13 起在 src/lib/sleep/frame-scene.ts）改：
  * 翻之前停 3 s（杠杆顶上、锥销拔出，板不动），放平按倒过来的顺序一步一步来（先翻回、锁上，再放背、放腿），
  * 时长与那边逐段相同；只把机构那两步并成一段、不写零件。
  */
@@ -76,24 +84,46 @@ const SEQ: Step[] = [
 ];
 const SEQ_T = SEQ.reduce((a, s) => a + s.dur, 0);
 const ease = (u: number) => u * u * (3 - 2 * u);
-function poseAt(t: number): { pose: Pose; stage: number } {
+function poseAt(t: number): { pose: Pose; stage: number; u: number } {
   let p: Pose = { knee: 0, back: 0, tip: 0 };
   let rest = ((t % SEQ_T) + SEQ_T) % SEQ_T;
   for (let i = 0; i < SEQ.length; i++) {
     const s = SEQ[i];
     const end: Pose = { ...p, ...s.to };
     if (rest <= s.dur) {
-      const e = ease(Math.min(1, rest / s.dur));
+      const u = Math.min(1, rest / s.dur);
+      const e = ease(u);
       return {
         pose: { knee: p.knee + (end.knee - p.knee) * e, back: p.back + (end.back - p.back) * e, tip: p.tip + (end.tip - p.tip) * e },
         stage: i,
+        u,
       };
     }
     rest -= s.dur;
     p = end;
   }
-  return { pose: p, stage: SEQ.length - 1 };
+  return { pose: p, stage: SEQ.length - 1, u: 1 };
 }
+/**
+ * 床架里随步序动、板不动的两样：翻身杠杆顶上去（lever 0→1）、锥销拔出（pin 0→1）。和立体查看页的步序逐段对应：
+ * 「翻之前先解锁」那 3 s 前一半顶杠杆、后一半拔销，「锁上」那 1.5 s 两样一起退回。act = 这一步在出力的那一套件（上项目色）。
+ */
+function mechAt(stage: number, u: number): { lever: number; pin: number; act: Act } {
+  const e = (a: number) => ease(Math.max(0, Math.min(1, a)));
+  switch (stage) {
+    case 1: return { lever: 0, pin: 0, act: 'knee' };
+    case 2: return { lever: 0, pin: 0, act: 'back' };
+    case 3: return u < 0.5 ? { lever: e(u * 2), pin: 0, act: 'lever' } : { lever: 1, pin: e(u * 2 - 1), act: 'pins' };
+    case 4: case 6: return { lever: 1, pin: 1, act: 'tip' };
+    case 5: return { lever: 1, pin: 1, act: '' };
+    case 7: return { lever: 1 - e(u), pin: 1 - e(u), act: 'pins' };
+    case 8: return { lever: 0, pin: 0, act: 'back' };
+    case 9: return { lever: 0, pin: 0, act: 'knee' };
+    default: return { lever: 0, pin: 0, act: '' };
+  }
+}
+/** 床架只按选定的那一版设计 */
+const frameFits = (scheme: SchemeKey, slatN: number, axis: AxisKey) => scheme === 'slats' && slatN === 6 && axis === 'inner';
 
 // 转盘（Z 朝上）的姿态：环绕角 yaw、俯仰 pitch（负 = 从上往下看）。渲染系里 x 已取反，见文件头。
 const rotX = (t: number) => { const c = Math.cos(t); const s = Math.sin(t); return [1, 0, 0, 0, c, -s, 0, s, c]; };
@@ -107,9 +137,11 @@ const VIEWS: Record<ViewKey, { yaw: number; pitch: number; scale: number; zh: st
   left: { yaw: Math.PI / 2, pitch: -0.22, scale: 0.27, zh: '左侧', en: 'Left side' },
   right: { yaw: -Math.PI / 2, pitch: -0.22, scale: 0.27, zh: '右侧', en: 'Right side' },
   top: { yaw: 0, pitch: -Math.PI / 2, scale: 0.21, zh: '顶', en: 'Top' },
+  // 床架在床板底下，轴测看不到，从床底下斜着往上看
+  under: { yaw: 0.72, pitch: 0.42, scale: 0.25, zh: '仰视', en: 'From below' },
 };
 const PIVOT = { x: 0, y: 1000, z: 280 };
-const VIEW_ORDER: ViewKey[] = ['axon', 'foot', 'left', 'right', 'top'];
+const VIEW_ORDER: ViewKey[] = ['axon', 'foot', 'left', 'right', 'top', 'under'];
 const VIEW_ANIM_S = 0.6;
 
 // 暗底配色：不动的板中性灰；跟着翻的几块与远侧板条用项目三的石板蓝（颜色只表示项目）；床垫暖白半透明；人用台架共用的暖灰
@@ -122,6 +154,40 @@ const C_EDGE: RGB = [0.06, 0.065, 0.07];
 const C_MEDGE: RGB = [0.62, 0.6, 0.56];
 const C_AXIS: RGB = [0.62, 0.8, 0.93];
 const C_FLOOR: RGB = [0.3, 0.32, 0.34];
+// 床架：不动的件压暗，跟着板走的件中性灰，这一步在出力的件用项目三的石板蓝（与床架立体查看页同一种分法）
+const FRAME_TONE = {
+  fix: [[0.07, 0.075, 0.08], [0.33, 0.35, 0.36]] as [RGB, RGB],
+  move: [[0.1, 0.1, 0.1], [0.62, 0.62, 0.6]] as [RGB, RGB],
+  act: [[0.08, 0.13, 0.17], [0.6, 0.78, 0.92]] as [RGB, RGB],
+};
+const C_CABLE: RGB = [0.55, 0.55, 0.5];
+const FLAT_POSE: FramePose = { knee: 0, back: 0, tip: 0, lever: 0, pin: 0 };
+
+/** 床架的一块凸体 → 三角形（面扇形三角化），x 取反进渲染系；与床架立体查看页的 emit 同一种写法 */
+function emitPiece(arr: number[], pc: Piece): void {
+  const V = pc.V.map((p) => [-p[0], p[1], p[2]] as V3);
+  for (const f of pc.F) {
+    const p = V[f[0]];
+    for (let i = 1; i + 1 < f.length; i++) {
+      const q = V[f[i]];
+      const r = V[f[i + 1]];
+      const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2];
+      const vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2];
+      let nx = uy * vz - uz * vy;
+      let ny = uz * vx - ux * vz;
+      let nz = ux * vy - uy * vx;
+      const nl = Math.hypot(nx, ny, nz);
+      if (nl < 1e-9) continue;
+      nx /= nl; ny /= nl; nz /= nl;
+      for (const w of [p, q, r]) arr.push(w[0], w[1], w[2], nx, ny, nz);
+    }
+  }
+}
+/** 跟随体的刚体变换 → gl3d 的模型变换。渲染系 x 取反：R' = F·R·F，o' = F·o（F = diag(−1, 1, 1)） */
+function cellOf(map: Map3): CellFrame {
+  const { R, o } = rigidOf(map);
+  return { ux: R[0], uy: -R[3], uz: -R[6], ex: -R[1], ey: R[4], ez: R[7], fx: -R[2], fy: R[5], fz: R[8], o: { x: -o[0], y: o[1], z: o[2] } };
+}
 
 /** 简单多边形的耳切三角化（人体轮廓只做一次） */
 function earcut(poly: V2[]): [V2, V2, V2][] {
@@ -190,7 +256,7 @@ class Tris {
 
 const COPY = {
   zh: {
-    aria: '项目三用于唤醒的床体动作：床板、床垫与人的立体模型；腿抬起 10°（膝往上拱）、上身抬起 30°、向一侧翻转 20°，然后翻回、放下上身、放下腿；可切切法、方向、板条数、转轴放在哪一层，可拖拽旋转',
+    aria: '项目三用于唤醒的床体动作：床板、床垫、人与床架机构的立体模型；腿抬起 10°（膝往上拱）、上身抬起 30°、向一侧翻转 20°，然后翻回、放下上身、放下腿；可切切法、方向、板条数、转轴放在哪一层，可拖拽旋转',
     kicker: '实验 3-1 / 项目三',
     title: '背板怎么抬',
     sub: { mid: '第一版 · 两条斜线从髋的中点出发', edge: '两条斜线从骨盆外缘出发，在下背交叉', slats: '骨盆外缘 · 座板远侧切成板条，往膝一级级降到 0' },
@@ -206,7 +272,7 @@ const COPY = {
     noGl: '这台机器跑不了 3D',
   },
   en: {
-    aria: 'Project III, the bed movement for waking: a 3D model of the bed boards, mattress and a person; the legs rise 10° with the knee rising, the upper body 30°, the bed tilts 20° to one side, then tilts back and lowers the upper body and the legs; the cut pattern, direction, number of slats and the layer the pivots sit on can be switched; drag to orbit',
+    aria: 'Project III, the bed movement for waking: a 3D model of the bed boards, mattress, a person and the frame mechanism; the legs rise 10° with the knee rising, the upper body 30°, the bed tilts 20° to one side, then tilts back and lowers the upper body and the legs; the cut pattern, direction, number of slats and the layer the pivots sit on can be switched; drag to orbit',
     kicker: 'Lab 3-1 / Project III',
     title: 'How the backrest lifts',
     sub: { mid: 'First draft · both diagonals start at the middle of the hip line', edge: 'Both diagonals start at the pelvis edges and cross at the lower back', slats: 'Pelvis edge · the far side of the seat cut into slats that step down to the knee' },
@@ -247,15 +313,15 @@ export function BackrestBench({
   const [matt, setMatt] = useState(0.6);
   const [showBody, setShowBody] = useState(true);
   const [showAxes, setShowAxes] = useState(true);
-  const [showBar, setShowBar] = useState(true);
+  const [showFrame, setShowFrame] = useState(true);
   const [persp, setPersp] = useState(false);
   const [view, setView] = useState<ViewKey>('axon');
   const [read, setRead] = useState({ up: 0, fwd: 0, ends: [] as number[], trough: 0, surplus: 0 });
   const [note, setNote] = useState('');
 
   // 交给渲染循环的当前设定（主 effect 只建一次，按 ref 现读）
-  const cfg = useRef({ scheme, side, slatN, axis, paused, matt, showBody, showAxes, showBar });
-  cfg.current = { scheme, side, slatN, axis, paused, matt, showBody, showAxes, showBar };
+  const cfg = useRef({ scheme, side, slatN, axis, paused, matt, showBody, showAxes, showFrame });
+  cfg.current = { scheme, side, slatN, axis, paused, matt, showBody, showAxes, showFrame };
   const manualRef = useRef<Pose | null>(null);
   const apiRef = useRef<{ step: (dt: number) => void; restart: () => void; viewTo: (k: ViewKey) => void; viewHome: () => void; setPersp: (on: boolean) => void } | null>(null);
 
@@ -298,6 +364,44 @@ export function BackrestBench({
       let G = geoCache.get(key);
       if (!G) { G = slatGeom(bHip, n, { back: GETUP.back, knee: GETUP.knee, tip: GETUP.tip, side: 1 }, zAxis); geoCache.set(key, G); }
       return G;
+    };
+
+    // 床架：几何按需建；刚性的件每个方向各上传一次（id = frame:方向:件的序号）
+    let SCN: ReturnType<typeof createScene> | null = null;
+    const flatDone = new Set<number>();
+    let mech: { lever: number; pin: number; act: Act } = { lever: 0, pin: 0, act: '' };
+    const drawFrame = (P: Pose, side: 1 | -1): void => {
+      SCN ??= createScene(FRAME_PARAMS);
+      const fp: FramePose = { knee: P.knee, back: P.back, tip: P.tip, lever: mech.lever, pin: mech.pin };
+      const S = SCN.build(fp, mech.act, side, { only: isLiveGeom });
+      if (!flatDone.has(side)) {
+        const flat = SCN.build(FLAT_POSE, '', side);
+        flat.parts.forEach((pt, k) => {
+          if (isLiveGeom(pt.id, pt.body, pt.pin) || !pt.pieces.length) return;
+          const arr: number[] = [];
+          for (const pc of pt.pieces) emitPiece(arr, pc);
+          renderer.addMesh(`frame:${side}:${k}`, new Float32Array(arr));
+        });
+        flatDone.add(side);
+      }
+      const frames = new Map<string, CellFrame>();
+      const live = { fix: [] as number[], move: [] as number[], act: [] as number[] };
+      S.parts.forEach((pt, k) => {
+        const tone = pt.moving || pt.pin ? 'act' : pt.body === 'world' ? 'fix' : 'move';
+        if (isLiveGeom(pt.id, pt.body, pt.pin)) {
+          for (const pc of pt.pieces) emitPiece(live[tone], pc);
+          return;
+        }
+        let fr = frames.get(pt.body);
+        if (!fr) {
+          fr = cellOf(S.bodyMap(pt.body));
+          frames.set(pt.body, fr);
+        }
+        renderer.drawMesh(`frame:${side}:${k}`, fr, FRAME_TONE[tone][0], FRAME_TONE[tone][1]);
+      });
+      for (const k of ['fix', 'move', 'act'] as const) if (live[k].length) renderer.drawDynamicMesh(new Float32Array(live[k]), FRAME_TONE[k][0], FRAME_TONE[k][1]);
+      const fv = (p: V3): Vec3 => ({ x: -p[0], y: p[1], z: p[2] });
+      renderer.drawLines(S.lines.map((l) => ({ a: fv(l.a), b: fv(l.b) })), C_CABLE, 0.004);
     };
 
     let t = 0;
@@ -468,10 +572,14 @@ export function BackrestBench({
       renderer.drawDynamicMesh(groups.slat.f32(), SLAT[0], SLAT[1]);
       if (c.showBody) renderer.drawDynamicMesh(groups.body.f32(), FIG[0], FIG[1]);
       renderer.drawLines(edges, C_EDGE, 0.006);
-      // 地面上放平时的床边（参照）
-      const fz = -PLATE - 4;
-      const foot: V3[] = [[-HALF, 0, fz], [HALF, 0, fz], [HALF, LEN, fz], [-HALF, LEN, fz]];
-      renderer.drawLines(foot.map((p, i) => ({ a: vec(p), b: vec(foot[(i + 1) % 4]) })), C_FLOOR);
+      const frameOn = c.showFrame && frameFits(c.scheme, c.slatN, c.axis);
+      if (frameOn) drawFrame(P, c.side);
+      else {
+        // 地面上放平时的床边（参照；画床架时床架自己有边梁和腿，不再画）
+        const fz = -PLATE - 4;
+        const foot: V3[] = [[-HALF, 0, fz], [HALF, 0, fz], [HALF, LEN, fz], [-HALF, LEN, fz]];
+        renderer.drawLines(foot.map((p, i) => ({ a: vec(p), b: vec(foot[(i + 1) % 4]) })), C_FLOOR);
+      }
       if (c.showAxes) {
         const ax: { a: Vec3; b: Vec3 }[] = [];
         ax.push({ a: vec(xf([-HALF - 40, HIP, Z], 'seat', st, b, Z)), b: vec(xf([HALF + 40, HIP, Z], 'seat', st, b, Z)) });
@@ -479,23 +587,6 @@ export function BackrestBench({
         ax.push({ a: vec(xf([-b, HIP, Z], 'Pp', st, b, Z)), b: vec(xf([A_HEAD, 0, Z], 'Pp', st, b, Z)) });
         if (c.scheme === 'slats') ax.push({ a: vec(xf([-b, HIP, Z], 'seat', st, b, Z)), b: vec(xf([-b, KNEE, Z], 'seat', st, b, Z)) });
         renderer.drawLines(ax, C_AXIS, 0.012);
-      }
-      // 直杆（示意，12-06 的设想；12-10 的床架设计里板条改由凸轮轴带）：只在转轴放在床板面时画——转轴高出床板时背板角走的是另一条路
-      if (c.scheme === 'slats' && c.showBar && Z === 0) {
-        const xb = -HALF - BAR_OUT;
-        const bar = (fwd: number): V3 => xf([xb, HIP + fwd, Z - PLATE + S.barTop(fwd)], 'seat', st, b, Z);
-        const Lb = G.L0 + 24;
-        const end: V3 = xf([xb, HIP + G.L0 - Lb * Math.cos(S.alpha), Z - PLATE + Lb * Math.sin(S.alpha)], 'seat', st, b, Z);
-        const tail: V3 = xf([xb, HIP + G.L0 + 20 * Math.cos(S.alpha), Z - PLATE - 20 * Math.sin(S.alpha)], 'seat', st, b, Z);
-        const segs: { a: Vec3; b: Vec3 }[] = [{ a: vec(end), b: vec(tail) }];
-        // 各板条远端伸出的小销、背板角上的销（短线连到杆上）
-        for (let k = 1; k <= G.n; k++) {
-          const fwd = G.cut(k - 1).far + 6;
-          segs.push({ a: vec(slatPt([-HALF, HIP + fwd, Z - PLATE], S.ang[k - 1], st, b, Z)), b: vec(bar(fwd)) });
-        }
-        segs.push({ a: vec(xf([-HALF, HIP, Z - PLATE], 'Pm', st, b, Z)), b: vec(bar(S.a[1])) });
-        renderer.drawLines(segs, C_AXIS, 0.012);
-        renderer.drawDots([vec(bar(G.L0))], 5, C_AXIS);
       }
       // 半透明床垫最后画，从远到近
       if (c.matt > 0.02) {
@@ -525,11 +616,16 @@ export function BackrestBench({
         if (viewAnim.u >= 1) viewAnim = null;
       }
       let P: Pose;
-      if (manualRef.current) P = manualRef.current;
-      else {
+      if (manualRef.current) {
+        P = manualRef.current;
+        // 手动摆的姿态：翻着就是杠杆顶着、锥销拔着，平着就都退回
+        const on = P.tip > 0.01 ? 1 : 0;
+        mech = { lever: on, pin: on, act: '' };
+      } else {
         if (!cfg.current.paused) t += dt;
         const at = poseAt(t);
         P = at.pose;
+        mech = mechAt(at.stage, at.u);
         setStage((s) => (s === at.stage ? s : at.stage));
       }
       const pk = `${P.knee.toFixed(1)}/${P.back.toFixed(1)}/${P.tip.toFixed(1)}`;
@@ -690,8 +786,8 @@ export function BackrestBench({
               <div className="grp">
                 <label><input type="checkbox" checked={showBody} onChange={(e) => setShowBody(e.target.checked)} />{tx2('人', 'Person')}</label>
                 <label><input type="checkbox" checked={showAxes} onChange={(e) => setShowAxes(e.target.checked)} />{tx2('转轴', 'Pivots')}</label>
-                <label title={tx2('12-06 的示意：直杆在远侧床边外面，膝那头一个支点，背板角上一根销插在杆的长槽里带着杆转；只在转轴放在床板面时画（这根杆是按板那一层的转轴算的）。12-10 的床架设计里板条改由一根凸轮轴带', 'A sketch from 12-06: a bar outside the far edge, pivoted at the knee end and carried by a pin on the back corner in a slot; drawn only with the pivots on the boards (it is worked out for pivots at the board layer). In the frame design of 12-10 the slats are driven by a cam shaft instead')}>
-                  <input type="checkbox" checked={showBar} disabled={scheme !== 'slats'} onChange={(e) => setShowBar(e.target.checked)} />{tx2('直杆', 'Bar')}
+                <label title={tx2('12-10 床架机构设计第七版的件：背推杆、腿推杆，髋处与两条斜线上的圆弧槽板和在槽里走的滚轮，四根锥销和拉它们的凸轮鼓，翻身杠杆，板条下每侧一根凸轮轴；这一步在动的件用项目色。床架在床板底下，用「仰视」看。只按选定的那一版（加板条、6 根、转轴高出床板 195）设计，别的切法下不画', 'The frame mechanism of the 12-10 design, seventh revision: back and leg actuators, curved slotted plates at the hip and along the two diagonals with rollers running in them, four taper pins and the drum that pulls them, the tipping lever, and a cam shaft under the slats on each side; the parts working in the current step are in the project colour. The frame sits under the boards: use From below. It is designed only for the chosen version (slats, 6, pivots 195 above the boards) and is not drawn for the others')}>
+                  <input type="checkbox" checked={showFrame} disabled={!frameFits(scheme, slatN, axis)} onChange={(e) => setShowFrame(e.target.checked)} />{tx2('床架', 'Frame')}
                 </label>
                 <label><input type="checkbox" checked={persp} onChange={(e) => { setPersp(e.target.checked); apiRef.current?.setPersp(e.target.checked); }} />{tx2('透视', 'Perspective')}</label>
               </div>
