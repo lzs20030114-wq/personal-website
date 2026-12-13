@@ -31,6 +31,7 @@ rmSync(tmp, { recursive: true, force: true });
 const server = await createServer({ root, configFile: false, server: { middlewareMode: true, watch: null, hmr: false }, appType: 'custom', logLevel: 'error' });
 const BR = await server.ssrLoadModule('/src/lib/sleep/backrest.ts');
 const CS = await server.ssrLoadModule('/src/lib/site/case-sleep.ts');
+const SCN = await server.ssrLoadModule('/scripts/sleep-backrest/frame-3d/scene.ts'); // 立体模型同一份几何（check.mjs 用的那份）
 await server.close();
 const { HIP, KNEE, LEN, HALF, W: BED_W, T_MAT, PELVIS_EDGE: b, sub, add, mul, dot, cross, norm, rot, xf, tipAxis, lineX, slatGeom, slatState, slatPt, bedPieces, pt } = BR;
 
@@ -151,6 +152,7 @@ const isSeat = (q) => q.role === 'seat' || q.role === 'slat';
 const isLeg = (q) => q.role === 'leg';
 
 console.log('\n## 1. 载荷假设（估算）\n');
+console.log(`- 体段比例（Winter 2009 表 4.1，Dempster 数，每侧一份的四肢乘 2）：头颈 ${SEG.headNeck}、躯干 ${SEG.trunk}、上臂 ${SEG.upperArm}、前臂 ${SEG.forearm}、手 ${SEG.hand}、大腿 ${SEG.thigh}、小腿 ${SEG.shank}、足 ${SEG.foot}；身高 ${STATURE}（中间那个参照人体）`);
 console.log(`- 人：体段比例之和 ${f2(bodySum)}；髋以上（头颈、躯干、两臂）占 ${f2(hatCom.m)}，质心离床头 ${f0(hatCom.y)}，在髋上方 ${f0(HIP - hatCom.y)}（= ${f2((HIP - hatCom.y) / STATURE)} × 身高；设计稿 §6 按 0.155 × 身高估 ${f0(0.155 * STATURE)}）`);
 console.log(`- 上臂、前臂、手长 ${f0(L_UA)} / ${f0(L_FA)} / ${f0(L_HAND)}；肘、腕离床头 ${f0(yElbow)} / ${f0(yWrist)}；体段质心高：躯干与头 z ${Z_TRUNK}，四肢 ${Z_LIMB}`);
 console.log(`- BMI（身高 ${STATURE}）：${MASSES.map((m) => `${m} kg → ${f1(m / (STATURE / 1000) ** 2)}`).join('，')}`);
@@ -347,7 +349,7 @@ function solveTip(Lay, tip, back, pts, extraLoads = [], k) {
   const mBall = cross(sub(B, LV.pivot), mul(pf.n, -fb))[0];
   const A0 = armEnd(psi), e = norm(sub(A0, LV.tail));
   const Fact = -mBall / cross(sub(A0, LV.pivot), e)[0];
-  return { f, meta, W, psi, L: leverL(psi), fb, Fact, B, Cn };
+  return { f, meta, W, psi, L: leverL(psi), fb, Fact, B, Cn, cols, rhs };
 }
 /**
  * 解约束力。恰好 12 个未知时就是 12 个平衡方程（力法，高斯消元）。
@@ -429,13 +431,23 @@ for (const S of SETS) for (const side of [1, -1]) for (const back of [30, 0]) {
   if (fbMin < 0) throw new Error('球的力出现负值：翻起那一组会离开球');
   console.log(`| ${S.mass} | ${side > 0 ? '+X' : '−X'} | ${back}° | ${f0(sw.W)} | ${f0(sw.Fact)} / ${f0(vwPeak(S.pts, back, side))} | ${f0(sw.fb)} | ${f0(stMax(sw, '上半段'))} | ${f0(stMax(sw, '下半段靠床头'))} | ${f0(stMax(sw, '下半段靠髋'))} | ${f0(stMax(sw, '另一条上半段'))} | ${f0(typMax(sw, 'tan'))} | ${f0(typMax(sw, 'axial'))} | ${f1(rollerMax(sw) / sw.W)} |`);
 }
+// 翻起那一组对斜线的重力矩（N·m）= 势能对翻身角的导数；和 frame.mjs 第 204 行假设的 112→93（背 30°）/ 132（背 0°）对照
+for (const S of SETS) {
+  const Mt = (back, t) => { const grp = S.pts.filter((q) => q.key === 'T' || q.key === 'Pm'); const U = (tt) => grp.reduce((a, q) => a - q.m * g * dot(gIn(back), xf(q.p, q.key, pose(0, 0, tt, 1), b, H)), 0) / 1000; return (U(t + 0.05) - U(Math.max(0, t - 0.05))) / d2r(t + 0.05 - Math.max(0, t - 0.05)); };
+  console.log(`- ${S.mass} kg 翻起那一组对斜线的重力矩：背 30° 翻 0 / 20° ${f0(Mt(30, 0))} / ${f0(Mt(30, 20))} N·m，背 0° ${f0(Mt(0, 0))} / ${f0(Mt(0, 20))} N·m`);
+}
+for (const back of [30, 0]) {
+  const sw = TIPRES[`120|1|${back}`];
+  const pick = [0, 5, 10, 15, 20].map((t) => sw.rows[TIPS.indexOf(t)]);
+  console.log(`- 120 kg 往 +X、背 ${back}°：翻 0/5/10/15/20° 时两铰距 ${pick.map((r) => f1(r.L)).join(' / ')}，推力 ${pick.map((r) => f0(r.Fact)).join(' / ')} N`);
+}
 // 放大从哪来：最重那一刻，每站两只滚轮的合力有多大，两只各自又是合力的几倍
 console.log('\n放大从哪来（120 kg，背 30°，翻到 20°）：');
 for (const side of [1, -1]) {
   const r = solveTip(layout(side), 20, 30, SETS[2].pts);
   const st = {};
   r.meta.forEach((c, j) => { if (c.type !== 'radial') return; const k = c.tag.split('·')[0]; (st[k] ??= { R: [0, 0, 0], max: 0 }); st[k].R = add(st[k].R, mul(c.d, r.f[j])); st[k].max = Math.max(st[k].max, Math.abs(r.f[j])); });
-  console.log(`- 往 ${side > 0 ? '+X' : '−X'}：${Object.entries(st).map(([k, v]) => `${k} 合力 ${f0(len(v.R))}、单只最大 ${f0(v.max)}（${f1(v.max / len(v.R))} 倍）`).join('；')}；组重 ${f0(r.W)}`);
+  console.log(`- 往 ${side > 0 ? '+X' : '−X'}：${Object.entries(st).map(([k, v]) => `${k} 合力 ${f0(len(v.R))}（组重的 ${f1(len(v.R) / r.W)} 倍）、单只最大 ${f0(v.max)}（合力的 ${f1(v.max / len(v.R))} 倍）`).join('；')}；组重 ${f0(r.W)}`);
 }
 {
   // 每站两只滚轮张开 Δφ：在槽底附近，一个沿切向的力 Ft 要两只各出约 Ft / sin Δφ、方向相反
@@ -550,29 +562,29 @@ for (const S of SETS) {
 console.log(`- 髋处每侧两只滚轮的张角：托架 ${F.hip.carrier.rows[1].phi0 - F.hip.carrier.rows[0].phi0}°、座板 ${F.hip.seat.rows[0].phi0 - F.hip.seat.rows[1].phi0}°`);
 
 /** 不动那块侧板（往 +X 翻时是 Pp）：自重、T 在转轴上半段那站压给它的力、可选的手肘；由另一条斜线下半段两块弧板（5 个约束）和那根锥销平衡 */
-function solveNear(side, tip, back, pts, elbow) {
+function solveNear(side, tip, back, pts, elbow, opts = {}) {
   const near = side > 0 ? 'Pp' : 'Pm';
   const ao = tipAxis(-side, b, H);
-  const Lay = layout(side);
+  const Lay = layout(side, opts.layout ?? {});
   const r = solveTip(Lay, tip, back, pts);
   const cols = [], tags = [];
-  const lowRows = TS.rows.filter((q) => q.k !== 'upper');
-  lowRows.forEach((row, ri) => row.rollers.forEach((rl, i) => {
-    const p = side > 0 ? mirP(rl.p0) : rl.p0; // 另一条斜线
-    const d = norm(perpTo(sub(p, ao.a), ao.u));
-    cols.push([...d, ...cross(p, d)]); tags.push(`${ri === 0 ? '下半段靠床头' : '下半段靠髋'}·φ${rl.phi0}`);
-    if (ri === 0 && i === 0) { cols.push([...ao.u, ...cross(p, ao.u)]); tags.push('挡边'); }
-  }));
+  // 不动那块侧板的弧板 = 往另一边翻时转轴那条斜线下半段那两块（滚轮在这块侧板上），布置跟着 opts.layout 一起改
+  for (const c of layout(-side, opts.layout ?? {}).C) {
+    if (c.kind !== 'axis' || c.piece !== near) continue;
+    const d = c.type === 'radial' ? norm(perpTo(sub(c.p, ao.a), ao.u)) : ao.u;
+    cols.push([...d, ...cross(c.p, d)]); tags.push(c.type === 'radial' ? c.tag : '挡边');
+  }
   const pin = F.lock.pins.find((q) => q.side === -side && q.station === 'lowerA').p;
   const tdir = norm(cross(ao.u, perpTo(sub(pin, ao.a), ao.u)));
   cols.push([...tdir, ...cross(pin, tdir)]); tags.push('锥销');
+  if (opts.sideStop) { const p = [side * opts.sideStop[0], opts.sideStop[1], -PLATE]; cols.push([0, 0, 1, ...cross(p, [0, 0, 1])]); tags.push('侧板下挡'); }
   const rhs = new Array(6).fill(0);
   const addLoad = (p, f) => { const m = cross(p, f); for (let i = 0; i < 3; i++) { rhs[i] -= f[i]; rhs[3 + i] -= m[i]; } };
   const gv = gIn(back);
   for (const q of pts) if (q.key === near) addLoad(q.p, mul(gv, q.m * g));
   r.meta.forEach((c, j) => { if (c.kind === 'axis' && c.piece === 'T') addLoad(c.pw, mul(c.d, -r.f[j])); });
   if (elbow) addLoad(elbow.p, mul(gv, elbow.N));
-  const f = gauss(cols[0].map((_, i) => cols.map((c) => c[i])), rhs);
+  const f = cols.length === 6 ? gauss(cols[0].map((_, i) => cols.map((c) => c[i])), rhs) : stiff(cols, rhs, cols.map(() => 1));
   return Object.fromEntries(tags.map((t, i) => [t, f[i]]));
 }
 const ELBOW = 0.4; // 撑起时手肘压在出口那侧侧板上的力 = 0.4 倍体重（假设，没查到数）
@@ -626,4 +638,187 @@ for (const S of SETS) {
   const Es = 1 / (2 * (1 - 0.3 * 0.3) / 210000), Ep = 1 / ((1 - 0.3 * 0.3) / 210000 + (1 - 0.35 * 0.35) / 3000);
   const hz = (E) => Math.sqrt((Fc * E) / (Math.PI * SL.cam.width * SL.cams.reduce((a, c) => Math.min(a, c.rhoMin), Infinity)));
   console.log(`- 第 1 片凸轮顶板条的力（上限，含 300 N 手压）约 ${f0(Fc)} N；线接触最大压应力：钢对钢 ${f0(hz(Es))} MPa，钢对塑料条 ${f0(hz(Ep))} MPa（凸轮宽 ${SL.cam.width}、最小曲率半径 ${f1(Math.min(...SL.cams.map((c) => c.rhoMin)))}）`);
+}
+
+// ───────── 5b. 平放、四根销都插着（夜里，或背抬起还没拔销）：T、Pm、Pp 三块一起解 ─────────
+// 每块侧板对托架只有另一条斜线下半段两块弧板（相隔 56）和一根销；T 靠下挡。约束 20 个、自由度 18，多出 2 个，按刚度法粗估。
+// 锥销切向留约 1 的间隙（设计稿 §3 第 6 号）：先算「销不受力」那一种，看三块板缺不缺约束。
+function flatSystem(back, pts, opts = {}) {
+  const BOD = { T: 0, Pm: 6, Pp: 12 };
+  const cons = [];
+  const axisOf = (sd) => tipAxis(sd, b, H);
+  const add1 = (a, bb, p, d, tag) => cons.push({ a, b: bb, p, d, tag });
+  const radial = (sd, p) => norm(perpTo(sub(p, axisOf(sd).a), axisOf(sd).u));
+  const tang = (sd, p) => norm(cross(axisOf(sd).u, perpTo(sub(p, axisOf(sd).a), axisOf(sd).u)));
+  const ys = [{ k: 'upper', y: 100 }, ...(opts.extra ? [{ k: `y${opts.extra}`, y: opts.extra }] : [])];
+  for (const sd of [1, -1]) {
+    const P = sd > 0 ? 'Pp' : 'Pm', Q = sd > 0 ? 'Pm' : 'Pp'; // 斜线 sd：上半段是 T 对 P，下半段是 Q 对托架
+    const mp = (p) => (sd > 0 ? p : mirP(p));
+    const perp1 = norm(cross(tipAxis(1, b, H).u, [0, 0, 1]));
+    const stPt = (y, phi) => { const c = [lineX(y, 1, b), y, H]; const s2 = TS.R * Math.sin(d2r(phi)); return [c[0] + perp1[0] * s2, c[1] + perp1[1] * s2, H - TS.R * Math.cos(d2r(phi))]; };
+    for (const st of ys) TS.rows[0].rollers.forEach((r, i) => {
+      const p = mp(stPt(st.y, r.phi0));
+      add1('T', P, p, radial(sd, p), `${sd > 0 ? '+X' : '−X'} ${st.k === 'upper' ? '上半段' : '加站'}`);
+      if (st.k === 'upper' && sd < 0 && i === 0) add1('T', P, p, axisOf(sd).u, '−X 上半段挡边');
+    });
+    TS.rows.filter((q) => q.k !== 'upper').forEach((row, ri) => row.rollers.forEach((r, i) => {
+      const p = mp(r.p0);
+      add1(Q, null, p, radial(sd, p), `${sd > 0 ? '+X' : '−X'} 下半段${ri === 0 ? '靠床头' : '靠髋'}`);
+      if (ri === 0 && i === 0) add1(Q, null, p, axisOf(sd).u, `${sd > 0 ? '+X' : '−X'} 下半段挡边`);
+    }));
+    if (opts.pins) for (const pq of F.lock.pins.filter((q) => q.side === sd)) add1(pq.station === 'upper' ? 'T' : Q, pq.station === 'upper' ? P : null, pq.p, tang(sd, pq.p), `${sd > 0 ? '+X' : '−X'} 锥销·${pq.station === 'upper' ? '上半段' : '下半段'}`);
+  }
+  add1('T', null, LV.flatStop, [0, 0, 1], '下挡');
+  if (opts.sideStop) for (const sd of [1, -1]) add1(sd > 0 ? 'Pp' : 'Pm', null, [sd * opts.sideStop[0], opts.sideStop[1], -PLATE], [0, 0, 1], '侧板下挡');
+  const cols = cons.map((c) => {
+    const col = new Array(18).fill(0), m = cross(c.p, c.d);
+    for (let i = 0; i < 3; i++) { col[BOD[c.a] + i] += c.d[i]; col[BOD[c.a] + 3 + i] += m[i]; if (c.b) { col[BOD[c.b] + i] -= c.d[i]; col[BOD[c.b] + 3 + i] -= m[i]; } }
+    return col;
+  });
+  const rhs = new Array(18).fill(0), gv = gIn(back);
+  for (const q of pts) if (BOD[q.key] !== undefined) { const f = mul(gv, q.m * g), m = cross(q.p, f); for (let i = 0; i < 3; i++) { rhs[BOD[q.key] + i] -= f[i]; rhs[BOD[q.key] + 3 + i] -= m[i]; } }
+  for (const e of opts.loads ?? []) { const m = cross(e.p, e.f); for (let i = 0; i < 3; i++) { rhs[BOD[e.body] + i] -= e.f[i]; rhs[BOD[e.body] + 3 + i] -= m[i]; } }
+  return { cons, cols, rhs };
+}
+function flatSolve(back, pts, opts = {}, k) {
+  const sys = flatSystem(back, pts, opts);
+  let f;
+  try { f = stiff(sys.cols, sys.rhs, k ?? sys.cols.map(() => 1)); } catch { return null; }
+  const by = {};
+  sys.cons.forEach((c, j) => { const key = c.tag; by[key] = Math.max(by[key] ?? 0, Math.abs(f[j])); });
+  // 检查：解出来的力真的平衡（不是奇异矩阵算出来的噪声）
+  const res = sys.rhs.map((r, i) => sys.cols.reduce((a, c, j) => a + c[i] * f[j], 0) - r);
+  return { by, f, cons: sys.cons, n: sys.cons.length, resid: Math.max(...res.map(Math.abs)) };
+}
+const rollMaxOf = (o) => Math.max(...Object.entries(o.by).filter(([k]) => !k.includes('锥销') && !k.includes('挡')).map(([, v]) => v));
+const pinMaxOf = (o) => Math.max(0, ...Object.entries(o.by).filter(([k]) => k.includes('锥销')).map(([, v]) => v));
+/** 约束矩阵的秩（力矩那几行换成米，各列归一，相对容差）：自由度 = 行数 − 秩 */
+function rankOf(cols) {
+  const n = cols[0].length;
+  const M = Array.from({ length: n }, (_, i) => cols.map((c) => { const sc = c.map((v, r) => (r % 6 >= 3 ? v / 1000 : v)); const l = Math.hypot(...sc); return sc[i] / l; }));
+  let r = 0;
+  for (let c = 0; c < cols.length && r < n; c++) {
+    let p = r; for (let i = r + 1; i < n; i++) if (Math.abs(M[i][c]) > Math.abs(M[p][c])) p = i;
+    if (Math.abs(M[p][c]) < 1e-9) continue;
+    [M[r], M[p]] = [M[p], M[r]];
+    for (let i = r + 1; i < n; i++) { const k = M[i][c] / M[r][c]; for (let j = c; j < cols.length; j++) M[i][j] -= k * M[r][j]; }
+    r++;
+  }
+  return r;
+}
+{
+  const dofOf = (opts) => { const sys = flatSystem(0, SETS[2].pts, opts); return 18 - rankOf(sys.cols); };
+  console.log(`\n- 平放、销不受力（只靠下挡与滚轮）：三块板还剩 ${dofOf({})} 个能动的方向；四根销都受力时剩 ${dofOf({ pins: true })} 个；销不受力、两块侧板底下各加一个下挡时剩 ${dofOf({ sideStop: [434, 450] })} 个`);
+  console.log(`- 核对：现行翻身那一组（12 个约束、两块板 12 个自由度）约束矩阵的秩：往 +X ${rankOf(solveTip(layout(1), 10, 30, SETS[2].pts).cols)}、往 −X ${rankOf(solveTip(layout(-1), 10, 30, SETS[2].pts).cols)}`);
+  for (const S of SETS) for (const back of [0, 30]) {
+    const o = flatSolve(back, S.pts, { pins: true });
+    let worst = 0, pinW = 0;
+    for (let i = 0; i < 40; i++) { const kk = o.cons.map(() => 0.3 * Math.pow(10, rnd())); const r = flatSolve(back, S.pts, { pins: true }, kk); worst = Math.max(worst, rollMaxOf(r)); pinW = Math.max(pinW, pinMaxOf(r)); }
+    console.log(`- ${S.mass} kg 平放四根销插着、背 ${back}°：单只滚轮最大 ${f0(rollMaxOf(o))} N（刚度随机 ${f0(worst)}），锥销最大 ${f0(pinMaxOf(o))} N（${f0(pinW)}），下挡 ${f0(o.f[o.cons.findIndex((c) => c.tag === '下挡')])} N；约束 ${o.n} 个`);
+  }
+}
+// 不动那块侧板：翻的时候它整块只吊在另一条斜线下半段两块弧板上
+const nearRoll = (o) => Math.max(...Object.entries(o).filter(([k]) => k.includes('φ')).map(([, v]) => Math.abs(v)));
+const nearWorst = (pts, opts = {}, elbow) => Math.max(...[1, -1].flatMap((sd) => [30, 0].flatMap((bk) => [0, 10, 20].map((t) => nearRoll(solveNear(sd, t, bk, pts, elbow ? { p: [sd * 250, yElbow, T_MAT], N: ELBOW * pts.reduce((a, q) => a + (q.what === 'body' ? q.m : 0), 0) * g } : null, opts))))));
+for (const S of SETS) console.log(`- ${S.mass} kg 翻的时候不动那块侧板的滚轮（另一条斜线下半段）：单只最大 ${f0(nearWorst(S.pts))} N，加手肘 ${f0(nearWorst(S.pts, {}, true))} N`);
+
+// ───────── 4b. 两块侧板底下各加一个下挡（装在托架外侧纵梁上，x ±434），与 C 合用 ─────────
+const SIDE_STOPS = [[434, 300], [434, 450]];
+console.log('\n## 4b. 侧板底下加下挡（120 kg）\n');
+console.log('| 布置 | 平放四根销插着、背 30°：单只滚轮 / 锥销 / 侧板下挡 | 翻的时候不动那块侧板：单只滚轮（含手肘） | 翻起那一组：单只滚轮 |');
+console.log('|---|---|---|---|');
+for (const [name, ss, ex] of [['现行', null, null], ...SIDE_STOPS.map((q) => [`侧板下挡 (±${q[0]}, ${q[1]})`, q, null]), ['C y 350 + 侧板下挡 (±434, 300)', SIDE_STOPS[0], 350]]) {
+  const o = flatSolve(30, SETS[2].pts, { pins: true, sideStop: ss ?? undefined, extra: ex ?? undefined });
+  const ssF = ss ? Math.min(...o.cons.map((c, j) => (c.tag === '侧板下挡' ? o.f[j] : Infinity))) : null;
+  const near = nearWorst(SETS[2].pts, { sideStop: ss ?? undefined, layout: ex ? { extra: EXTRA(ex) } : {} }, true);
+  const mov = Math.max(...[1, -1].flatMap((sd) => [30, 0].map((bk) => rollerMax(sweepTip(layout(sd, ex ? { extra: EXTRA(ex) } : {}), SETS[2].pts, bk)))));
+  console.log(`| ${name} | ${f0(rollMaxOf(o))} / ${f0(pinMaxOf(o))} / ${ss ? f0(ssF) + (ssF < 0 ? '（拉，下挡离开）' : '') : '—'} | ${f0(near)} | ${f0(mov)} |`);
+}
+{
+  const rows = [['现行', {}], ['B 下半段两块隔 100', VARIANTS[3].opts], ['C y 350', { extra: EXTRA(350) }], ['C y 350 + B 隔 100', { ...VARIANTS[3].opts, extra: EXTRA(350) }]];
+  for (const [name, lo] of rows) console.log(`- 翻的时候不动那块侧板（120 kg，含手肘）· ${name}：单只滚轮最大 ${f0(nearWorst(SETS[2].pts, { layout: lo }, true))} N；翻起那一组 ${f0(Math.max(...[1, -1].flatMap((sd) => [30, 0].map((bk) => rollerMax(sweepTip(layout(sd, lo), SETS[2].pts, bk))))))} N`);
+}
+
+// ───────── 6. 放平时机构占的厚度、与床架的间隙（取 frame.mjs 与立体模型已有的结果）─────────
+console.log('\n## 6. 厚度与间隙\n');
+{
+  const NAME = { 0: '床架（示意）', 1: '托架', 2: '髋处槽板与滚轮', 3: '背推杆', 4: '腿推杆', 5: '上半段弧板与滚轮', 6: '锥销', 7: '凸轮鼓', 8: '下半段弧板与滚轮', 9: '翻身杠杆组', 10: '板条弧板与滚轮', 11: '凸轮轴组', 12: '膝铰', 13: '床尾滚轮', 20: '座板框' };
+  const sc = SCN.createScene(F).build({ knee: 0, back: 0, tip: 0, lever: 0, pin: 0 }, '', 1);
+  const low = new Map();
+  for (const p of sc.parts) for (const pc of p.pieces) for (const v of pc.V) { const k = NAME[p.id] ?? p.id; const w = low.get(k); low.set(k, { z: Math.min(w?.z ?? Infinity, v[2]), zt: Math.max(w?.zt ?? -Infinity, v[2]) }); }
+  const rows = [...low].sort((a, c) => a[1].z - c[1].z);
+  console.log(`- 放平时（立体模型同一份几何）各件最低 z（床板面 = 0，床板底 = −${PLATE}）：${rows.map(([k, w]) => `${k} ${f0(w.z)}`).join('，')}`);
+  const mech = rows.filter(([k]) => k !== '床架（示意）');
+  console.log(`- 不算床架，机构最低到 z ${f0(mech[0][1].z)}（${mech[0][0]}）：床板面往下 ${f0(-mech[0][1].z)}，其中床板 ${PLATE}、板底以下 ${f0(-mech[0][1].z - PLATE)}；床架本身（立体模型里是示意）的纵梁在 z −175…−135（frame-scene.ts 的 RZ0 / RZ1），调平脚到 z ${f0(low.get('床架（示意）').z)}`);
+  console.log(`- 槽壁上沿离板底：髋 ${f1(F.hip.carrier.slot.clear)}、翻身站 ${f1(F.tipStations.rows[0].slot.clear)}、板条 ${f1(F.slats.slot.clear)}；槽板最低 z：髋 ${f0(F.hip.carrier.slot.zBottom)}、翻身站 ${f0(F.tipStations.rows[0].slot.zBottom)}、板条 ${f0(F.slats.slot.zBottom)}`);
+  console.log(`- 托架伸到座板下的那根臂离座板底 ${f1(F.hip.armUnderSeat.clear)}；下半段弧板靠中线那头离推杆头 ${f1(F.tipPlan.clrHead)}、离镜像那组 ${f1(F.tipPlan.clrMirror)}；凸轮最外到 x ${f1(F.slats.cam.outerX)}、最低 z ${f1(F.slats.cam.bottom)}`);
+  console.log(`- 整段动作：床头越过原位 ${f1(F.clear.head)}（只抬背 ${f1(F.clear.headBackOnly)}）；远侧板伸出床宽 ${f1(F.clear.sidePm)}、第 1 根板条 ${f1(F.clear.sideSlat)}；床尾滑 ${f1(F.clear.foot)}；膝处板底相挤 ${f1(F.clear.kneeOverlap)}；第一刀顶 / 底 ${f1(F.clear.firstCut.top)} / ${f1(F.clear.firstCut.bottom)}`);
+}
+if (process.argv.includes('--check')) {
+  const out = execFileSync(process.execPath, [join(here, 'frame-3d/check.mjs'), '--both', '--flat-tip'], { encoding: 'utf8' });
+  const keep = out.split('\n').filter((l) => /^## |^- /.test(l));
+  console.log('- frame-3d/check.mjs --both --flat-tip：\n' + keep.map((l) => `  ${l}`).join('\n'));
+}
+
+// ───────── 7. 复核小结 ─────────
+console.log('\n## 7. 复核\n');
+{
+  // 翻起那一组：力法（12 个平衡方程）对刚度法（每个约束换成弹簧、刚度随机），恰好 12 个约束时两者应逐位相同
+  let worst = 0;
+  for (const side of [1, -1]) for (const t of [0, 7, 14, 20]) {
+    const r = solveTip(layout(side), t, 30, SETS[2].pts);
+    for (let i = 0; i < 5; i++) { const k = r.cols.map(() => 0.1 * Math.pow(100, rnd())); const f2s = stiff(r.cols, r.rhs, k); worst = Math.max(worst, ...f2s.map((v, j) => Math.abs(v - r.f[j]))); }
+  }
+  console.log(`- 翻身站滚轮：力法与刚度法（每个约束刚度在 0.1–10 倍之间随机，20 组）最大差 ${worst.toExponential(1)} N`);
+  const b120 = ACT[2].back, l120 = ACT[2].leg;
+  console.log(`- 背推杆（120 kg）：静力 ${f1(peak(b120).F)} N，虚功 ${f1(peak(b120, 'Fvw').Fvw)} N；腿推杆：静力 ${f1(peak(l120).F)} N，虚功 ${f1(peak(l120, 'Fvw').Fvw)} N`);
+  const sw = TIPRES['120|1|30'];
+  console.log(`- 翻身推杆（120 kg，往 +X，背 30°）：杠杆力矩平衡 ${f1(sw.Fact)} N，虚功 ${f1(vwPeak(SETS[2].pts, 30, 1))} N`);
+}
+
+// ───────── 8. 和现成器件的额定值对照 ─────────
+// 额定值抄自 reports/床体硬件选型研究.md 与 research_notes/床体硬件选型研究/推杆_插销_控制器.md（数据手册）；滚轮抄自经销商列的 Schaeffler 数（搜索摘要，未核原厂样本）
+console.log('\n## 8. 额定值对照（需要的取三档体重里最大的那一档）\n');
+{
+  const need = {
+    back: Math.max(...ACT.map((a) => peak(a.back).F)),
+    leg: Math.max(...ACT.map((a) => peak(a.leg).F)),
+    tip: Math.max(...Object.values(TIPRES).map((sw) => sw.Fact)),
+  };
+  // v = 带载速度 mm/s（数据手册，选型研究笔记第 2 节表）；null = 手册里是曲线图、没读出
+  const RATED = [
+    { act: 'back', name: 'LINAK LA27 螺距 4 mm', F: 6000, v: null, base: 170 },
+    { act: 'back', name: 'LINAK LA27 螺距 6 mm', F: 2500, v: null, base: 170 },
+    { act: 'back', name: 'TiMOTION TA10 D 型', F: 6000, v: 3.3, base: 188 },
+    { act: 'back', name: 'TiMOTION TA10 L 型', F: 6000, v: 4.2, base: 188 },
+    { act: 'back', name: 'TiMOTION TA26 B 型', F: 3000, v: 7.5, base: 120 },
+    { act: 'back', name: 'TiMOTION TA16 G 型', F: 3500, v: 6.2, base: 112 },
+    { act: 'leg', name: 'TiMOTION TA26 A 型（拉）', F: 2000, v: 6.1, base: 120 },
+    { act: 'leg', name: 'TiMOTION TA26 C 型（拉）', F: 2000, v: 12.8, base: 120 },
+    { act: 'leg', name: 'LINAK LA20（拉）', F: 800, v: null, base: 170 },
+    { act: 'tip', name: 'LINAK LA23 螺距 6 mm', F: 1500, v: 5.5, base: 110 },
+    { act: 'tip', name: 'TiMOTION TA16 K 型', F: 1500, v: 14.2, base: 112 },
+    { act: 'tip', name: 'LINAK LA23 螺距 5 mm', F: 1800, v: 4.5, base: 110 },
+    { act: 'tip', name: 'LINAK LA23 螺距 3 mm', F: 2500, v: 2.6, base: 110 },
+    { act: 'tip', name: 'TiMOTION TA16 A 型', F: 2500, v: 3.0, base: 112 },
+    { act: 'tip', name: 'TiMOTION TA16 G 型', F: 3500, v: 6.2, base: 112 },
+  ];
+  // 运动表的时长：背 7 s、腿 5 s、翻 7 s（设计稿 §8 第 5 条）
+  const geo = {
+    back: { stroke: F.backAct.stroke, Lmin: F.backAct.Lmin, t: 7 },
+    leg: { stroke: F.legAct.stroke, Lmin: F.legAct.Lmin, t: 5 },
+    tip: { stroke: F.tipLever.stroke, Lmin: F.tipLever.Lrest, t: 7 },
+  };
+  const NAME = { back: '背', leg: '腿', tip: '翻身' };
+  for (const k of ['back', 'leg', 'tip']) console.log(`- ${NAME[k]}推杆：行程 ${f1(geo[k].stroke)}，运动表 ${geo[k].t} s 走完要 ${f1(geo[k].stroke / geo[k].t)} mm/s；收缩时两铰距 ${f1(geo[k].Lmin)}；需要 ${f0(need[k])} N`);
+  console.log('');
+  console.log('| 推杆 | 型号 | 额定（N） | 额定 ÷ 需要 | 带载速度（mm/s） | 走完行程（s） | 最短安装长度（行程取整到 5） |');
+  console.log('|---|---|---|---|---|---|---|');
+  for (const r of RATED) {
+    const st = Math.ceil(geo[r.act].stroke / 5) * 5;
+    console.log(`| ${NAME[r.act]} | ${r.name} | ${r.F} | ${f2(r.F / need[r.act])} | ${r.v ?? '没读出'} | ${r.v ? f1(geo[r.act].stroke / r.v) : '—'} | ${f0(r.base + st)} |`);
+  }
+  const rollNeed = { moving: Math.max(...Object.values(TIPRES).map((sw) => rollerMax(sw))), near: Math.max(...SETS.map((S) => nearWorst(S.pts, {}, true))), hip: Math.max(...SETS.map((S) => Math.max(...[0, 10, 20, 30].map((a) => hipRollers('back', S.pts, a).per)))) };
+  const KR26 = { Cw: 5100, C0w: 6500 }, KRV26 = { C0w: 11600 }; // KR26-PP-A：RS 经销商列表（uk.rs-online.com 1371551）；KRV26-PP：Schaeffler medias 产品页
+  console.log(`- 滚轮：KR26（Ø26）额定动载 ${KR26.Cw}、静载 ${KR26.C0w} N（经销商列表）；满装滚针的 KRV26 静载 ${KRV26.C0w} N。需要：髋处托架 ${f0(rollNeed.hip)}（静载的 ${f2(rollNeed.hip / KR26.C0w)} 倍），翻起那一组 ${f0(rollNeed.moving)}（${f2(rollNeed.moving / KR26.C0w)} 倍），不动那块侧板含手肘 ${f0(rollNeed.near)}（${f2(rollNeed.near / KR26.C0w)} 倍；对 KRV26 ${f2(rollNeed.near / KRV26.C0w)} 倍）`);
 }
