@@ -282,8 +282,8 @@ const segLen = { mid: STRIP.mid[1] - STRIP.mid[0], side: STRIP.side[1] - STRIP.s
 // 扬声器（选型研究：背板上端、朝枕位、留 0.2–0.5 L 密闭腔；2607 需求：跟随背板）：T 的床头端、中线上。⌀46 单元的中心离床头端 23（示意）
 const SPK = { c: [0, 23], d: 46 };
 // 床头灯：床头板，固定；发光面按选型研究估算时用的 1.2 × 0.4 m（横向 1200）。床头板离床板床头端 HB_GAP
-// 床边按键：选型研究「床边，位置固定」；床上位置固定、又够得着枕头的只有床头板，取床头板 +X 那一角（取法，哪一侧没定）
-const KEYS = { x: [430, 590], y: -HB_GAP };
+// 床边按键：选型研究「床边，位置固定」；床上位置固定、又够得着枕头的只有床头板，取床头板 −X 那一角，和信号线同一侧（取法，哪一侧没定）
+const KEYS = { x: [-590, -430], big: [-470, -HB_GAP - 20], y: -HB_GAP };
 // 起夜光：床架下沿、朝地；两侧纵梁的外下沿（取法：两侧，床尾那段没画）
 const FLOOR_LIGHT = { x: HALF - 4, y: [40, LEN - 40] };
 // 控制器、电源、后备电池：一只控制箱，挂在座板那一段的两道横梁（y 1142–1172 与 1340–1370）之间、横梁以下（座板会动，箱子不挂在座板上）
@@ -455,7 +455,7 @@ const ITEMS = [
   { key: 'gnd', name: '开关的公共地', grp: 'S', drv: '开关输入', v: '3.3 V', sig: '地', n: 1, cross: ['slantM', 'slantP', 'hip-'], per: { slantM: 1, slantP: 1 }, route: null },
   { key: 'lamp', name: '床头灯', grp: 'P', drv: '调光级 + 断路 MOSFET', v: '24 V', sig: '恒流调光', n: 4, nAlt: '1100 K 时 6', cross: [], route: [WP.boxP, WP.railP, [580, 0, -180], [590, -60, -180]] },
   { key: 'floor', name: '起夜光（两侧）', grp: 'P', drv: 'MOSFET', v: '24 V', sig: 'PWM', n: 4, cross: [], route: [WP.boxP, [596, 1256, -185]] },
-  { key: 'keys', name: '床边按键', grp: 'S', drv: '按键输入', v: '3.3 V', sig: '通断', n: 7, cross: [], route: [WP.boxS, WP.railS, [-580, 0, -180], [KEYS.x[0], -65, -180]] },
+  { key: 'keys', name: '床边按键', grp: 'S', drv: '按键输入', v: '3.3 V', sig: '通断', n: 7, cross: [], route: [WP.boxS, WP.railS, [-580, 0, -180], [KEYS.big[0], KEYS.big[1], -180]] },
   { key: 'cells', name: '床脚称重 ×4（可选）', grp: 'S', drv: 'HX711 ×4', v: null, sig: '两线串行', n: null, opt: true, cross: [], route: [WP.boxS, WP.railS, [-580, 20, -180], [-580, 20, -400]] },
 ];
 // 每处活动的地方过几根
@@ -470,7 +470,9 @@ for (const it of ITEMS) it.len = it.route ? runLen(it.route) : NaN;
 log('\n## 4. 每件的接法（线数 · 过哪 · 沿图上折线量的长度）');
 for (const it of ITEMS) log(`- ${it.name}：${it.v ?? '电压选型研究里没有'} · ${it.sig} · ${it.n ?? '?'} 根${it.nUnk ? ` + ${it.nUnk}（根数选型研究里没有）` : ''}${it.nAlt ? `（${it.nAlt}）` : ''}；过 ${it.cross.length ? it.cross.map((k) => `${k} Δ${f1(CR[k].best.D)}`).join(' → ') : '不过活动处'}；约 ${Number.isFinite(it.len) ? (it.len / 1000).toFixed(2) + ' m' : '—'}`);
 log('\n## 5. 每处活动的地方过几根（不含选型研究里没写根数的）');
-for (const k of Object.keys(AT)) log(`- ${k}（${CR[k].name}）：${AT[k].n} 根${AT[k].unk.length ? ' + ' + AT[k].unk.join('、') : ''}；Δ ${f1(CR[k].best.D)}，线长 ${f0(Lc(k))}`);
+// 两端最近时线垂下多少：按抛物线估，L ≈ d + 8h²/(3d) ⇒ h ≈ √(3d(L − d)/8)（只是量级，没算线的刚度）
+const sagMax = (k) => { const c = CR[k].best; return Math.sqrt((3 * c.dmin * (Lc(k) - c.dmin)) / 8); };
+for (const k of Object.keys(AT)) log(`- ${k}（${CR[k].name}）：${AT[k].n} 根${AT[k].unk.length ? ' + ' + AT[k].unk.join('、') : ''}；Δ ${f1(CR[k].best.D)}，线长 ${f0(Lc(k))}，两端最近时下垂约 ${f0(sagMax(k))}`);
 const hipBack = (AT['hip+']?.n ?? 0) + (AT['hip-']?.n ?? 0);
 const hipSeat = (AT['seat+']?.n ?? 0) + (AT['seat-']?.n ?? 0);
 log(`- 过髋（托架那一层）共 ${hipBack} 根 + 凸轮鼓编码器；座板那一层另有 ${hipSeat} 根 + 两只编码器；选型研究按旧的锁算的是约 35 根`);
@@ -520,28 +522,29 @@ function planBase(X, Y, s, o = {}) {
   return g;
 }
 // 机构的执行器与件（灰底黑线）
-function planMech(X, Y, s) {
+function planMech(X, Y, s, o = {}) {
+  const ink = o.light ? MUTE : INK, fl = o.light ? PAPER : SOFT; // 走线图里机构件退成灰线，让线读得出来
   let g = '';
-  const act = (A, w = 18) => poly([[X(A.tail[0] - w), Y(A.tail[1])], [X(A.tail[0] + w), Y(A.tail[1])], [X(A.head[0] + w), Y(A.head[1])], [X(A.head[0] - w), Y(A.head[1])]], { fill: SOFT, w: 0.9 });
+  const act = (A, w = 18) => poly([[X(A.tail[0] - w), Y(A.tail[1])], [X(A.tail[0] + w), Y(A.tail[1])], [X(A.head[0] + w), Y(A.head[1])], [X(A.head[0] - w), Y(A.head[1])]], { fill: fl, stroke: ink, w: 0.9 });
   g += act(F.backAct) + act(F.legAct);
   const Lv = F.tipLever;
-  g += poly([[X(-14), Y(Lv.tail[1])], [X(14), Y(Lv.tail[1])], [X(14), Y(Lv.pivot[1])], [X(-14), Y(Lv.pivot[1])]], { fill: SOFT, w: 0.9 });
-  g += L(X(0), Y(Lv.pivot[1]), X(0), Y(Lv.pivot[1] + Lv.ballArm[1]), { w: 1.8 }) + C(X(0), Y(Lv.pivot[1] + Lv.ballArm[1]), 20 * s, { fill: PAPER });
+  g += poly([[X(-14), Y(Lv.tail[1])], [X(14), Y(Lv.tail[1])], [X(14), Y(Lv.pivot[1])], [X(-14), Y(Lv.pivot[1])]], { fill: fl, stroke: ink, w: 0.9 });
+  g += L(X(0), Y(Lv.pivot[1]), X(0), Y(Lv.pivot[1] + Lv.ballArm[1]), { stroke: ink, w: 1.8 }) + C(X(0), Y(Lv.pivot[1] + Lv.ballArm[1]), 20 * s, { fill: PAPER, stroke: ink });
   // 翻身的圆弧板（细）与锥销（黑点）
   const perp = F.tipStations.perp;
   for (const st of F.tipStations.rows) for (const sd of [1, -1]) {
     const x0 = st.x * sd, y0 = st.y, pp = [perp[0] * sd, perp[1]];
     const ends = [-21, 23].map((ph) => [x0 + pp[0] * 280 * Math.sin(d2r(ph)), y0 + pp[1] * 280 * Math.sin(d2r(ph))]);
-    g += L(X(ends[0][0]), Y(ends[0][1]), X(ends[1][0]), Y(ends[1][1]), { w: 2.2, stroke: MUTE });
+    g += L(X(ends[0][0]), Y(ends[0][1]), X(ends[1][0]), Y(ends[1][1]), { w: 2.2, stroke: o.light ? HAIR : MUTE });
   }
   for (const q of F.lock.pins) g += C(X(q.p[0]), Y(q.p[1]), 3, { fill: INK, w: 0 });
   const D = F.lock.drum;
-  g += rect(X, Y, D[0] - 45, D[0] + 45, D[1] - 22, D[1] + 22, { fill: PAPER, w: 0.9 });
+  g += rect(X, Y, D[0] - 45, D[0] + 45, D[1] - 22, D[1] + 22, { fill: PAPER, stroke: ink, w: 0.9 });
   // 板条的凸轮轴与减速电机（每侧一套）
   const Cm = F.slats.cam;
   for (const sd of [1, -1]) {
-    g += L(X(sd * Cm.x), Y(Cm.y0), X(sd * Cm.x), Y(Cm.y1), { w: 1.8 });
-    const m = Cm.motor; g += rect(X, Y, sd * (m[0] - 40), sd * (m[0] + 40), m[1] - 30, m[1] + 30, { fill: SOFT, w: 0.9 });
+    g += L(X(sd * Cm.x), Y(Cm.y0), X(sd * Cm.x), Y(Cm.y1), { stroke: ink, w: o.light ? 1.0 : 1.8 });
+    const m = Cm.motor; g += rect(X, Y, sd * (m[0] - 40), sd * (m[0] + 40), m[1] - 30, m[1] + 30, { fill: fl, stroke: ink, w: 0.9 });
   }
   return g;
 }
@@ -567,7 +570,7 @@ function planMech(X, Y, s) {
   for (const sd of [1, -1]) g += rect(X, Y, sd * wx0, sd * (wx0 + 20), -HB_GAP, 300, { w: 0.9, dash: '5 3' });
   g += L(X(HALF), Y(290), X(wx0), Y(290), { stroke: MUTE, w: 0.6 }) + T(X(HALF) + 1, Y(300) + 10, `${Math.ceil(sideSwingHead)}+10`, { size: 9, fill: MUTE });
   // 床边按键（床头板 −X 一角）：大键 ⌀35、翘板、三只轻触
-  g += C(X(-470), Y(-HB_GAP - 20), 17.5 * s, { w: 1.0 }) + rect(X, Y, -528, -516, -HB_GAP - 35, -HB_GAP - 5, { w: 0.9 });
+  g += C(X(KEYS.big[0]), Y(KEYS.big[1]), 17.5 * s, { w: 1.0 }) + rect(X, Y, -528, -516, -HB_GAP - 35, -HB_GAP - 5, { w: 0.9 });
   for (const x of [-585, -565, -545]) g += rect(X, Y, x - 6, x + 6, -HB_GAP - 26, -HB_GAP - 14, { fill: INK, w: 0 });
   // 扬声器（T 的床头端，中线）
   g += C(X(SPK.c[0]), Y(SPK.c[1]), (SPK.d / 2) * s, { w: 1.1 });
@@ -626,7 +629,7 @@ function planMech(X, Y, s) {
 
 // ───────────────────────── 图二：接线与走线 ─────────────────────────
 {
-  const W = 1500, Hh = 1540;
+  const W = 1500, Hh = 1580;
   let g = head(W, Hh);
   const dl = (k) => `Δ${Math.round(CR[k].best.D)}`;
   g += T(40, 38, '项目三 · 每件怎么接到控制器、线在床里怎么走', { size: 15, bold: true });
@@ -670,26 +673,26 @@ function planMech(X, Y, s) {
   g += T(980, yEnd + 44, `过髋（托架那一层）：+X ${hipP} 根，−X ${hipS} 根 + 凸轮鼓编码器；托架上加分线板后 −X 一束按 ${NODE_BUS} 根总线算`, { size: 10, fill: ACC });
 
   // ── 下半左：走线平面 ──
-  const s = 0.34, ox = 360 + HALF * s - HALF * s, oy = 660 + 110 * s;
-  const X = (x) => 160 + (x + HALF) * s, Y = (y) => oy + y * s;
-  g += T(40, 640, '走线平面（往 +X 翻；往 −X 翻取镜像）', { size: 12, bold: true });
+  const s = 0.38, oy = 670 + 110 * s;
+  const X = (x) => 170 + (x + HALF) * s, Y = (y) => oy + y * s;
+  g += T(40, 650, '走线平面（往 +X 翻；往 −X 翻取镜像）', { size: 12, bold: true });
   g += planBase(X, Y, s);
-  g += planMech(X, Y, s);
-  g += rect(X, Y, -HALF, HALF, -HB_GAP - 40, -HB_GAP, { w: 0.8 }) + L(X(-HALF), Y(-HB_GAP) + 1, X(HALF), Y(-HB_GAP) + 1, { w: 2.4 });
-  for (const sd of [1, -1]) g += L(X(sd * HALF), Y(FLOOR_LIGHT.y[0]), X(sd * HALF), Y(FLOOR_LIGHT.y[1]), { w: 1.8 });
+  g += rect(X, Y, BOX.x[0], BOX.x[1], BOX.y[0], BOX.y[1], { fill: PAPER, w: 1.2 }) + T(X(-95), Y(1290), '控制箱', { size: 10, anchor: 'middle' });
+  g += planMech(X, Y, s, { light: true });
+  g += rect(X, Y, -HALF, HALF, -HB_GAP - 40, -HB_GAP, { w: 0.8 }) + L(X(-HALF), Y(-HB_GAP) + 1, X(HALF), Y(-HB_GAP) + 1, { stroke: MUTE, w: 2.0 });
+  for (const sd of [1, -1]) g += L(X(sd * HALF), Y(FLOOR_LIGHT.y[0]), X(sd * HALF), Y(FLOOR_LIGHT.y[1]), { stroke: MUTE, w: 1.2 });
   for (const [x, y] of CELLS) g += C(X(x), Y(y), 34 * s, { w: 0.8, dash: '4 2' });
   for (const u of PUCKS) g += C(X(u.c[0]), Y(u.c[1]), (u.dev.d / 2) * s, { w: 0.9, fill: PAPER });
   g += C(X(SPK.c[0]), Y(SPK.c[1]), (SPK.d / 2) * s, { w: 0.9 });
-  for (const [x0, x1] of [STRIP.mid, [STRIP.side[0], STRIP.side[1]], [-STRIP.side[1], -STRIP.side[0]]]) g += L(X(x0), Y(STRIP.y), X(x1), Y(STRIP.y), { w: 1.8 });
+  for (const [x0, x1] of [STRIP.mid, [STRIP.side[0], STRIP.side[1]], [-STRIP.side[1], -STRIP.side[0]]]) g += L(X(x0), Y(STRIP.y), X(x1), Y(STRIP.y), { stroke: MUTE, w: 2.0 });
   for (const a of Object.values(AMP)) g += rect(X, Y, a[0] - 14, a[0] + 14, a[1] - 9, a[1] + 9, { fill: INK, w: 0 });
-  g += C(X(-470), Y(-HB_GAP - 20), 17.5 * s, { w: 0.9 });
-  g += rect(X, Y, BOX.x[0], BOX.x[1], BOX.y[0], BOX.y[1], { fill: PAPER, w: 1.2 }) + T(X(0), Y(1262), '控制箱', { size: 10, anchor: 'middle' });
+  g += C(X(KEYS.big[0]), Y(KEYS.big[1]), 17.5 * s, { w: 0.9 });
   const pl = (pts, o) => poly(pts.map((p) => [X(p[0]), Y(p[1])]), { open: true, ...o });
   // 床架上的干线（不动）：+X 动力、−X 信号，走纵梁下面
   g += pl([WP.boxP, WP.railP, WP.railP0, A_('hip+')], { w: 2.4 });
   g += pl([WP.boxS, WP.railS, WP.railS0, A_('hip-')], { w: 2.4 });
   g += pl([[580, 0], [590, -60]], { w: 1.2 }) + pl([[580, 0], WP.railP], { w: 2.4 }); // 床头灯：沿 +X 纵梁到床头
-  g += pl([[-580, 0], [KEYS.x[0] + 60, -65]], { w: 1.2 }) + pl([[-580, 0], WP.railS], { w: 2.4 }); // 按键：沿 −X 纵梁
+  g += pl([[-580, 0], KEYS.big], { w: 1.2 }) + pl([[-580, 0], WP.railS], { w: 2.4 }); // 按键：沿 −X 纵梁
   g += pl([[-100, 1182], [-450, 1157], A_('seat-')], { w: 1.2 }) + pl([[100, 1182], [450, 1157], A_('seat+')], { w: 1.2 }); // 板条电机：沿横梁进箱
   g += pl([[40, BOX.y[1]], A_('pushBack')], { w: 1.2 }) + pl([[-40, BOX.y[0]], A_('pushLeg')], { w: 1.2 });
   g += pl([WP.boxS, [-596, 1256]], { w: 1.0, dash: '3 2' }); // −X 起夜光的供电，沿横梁进箱
@@ -702,16 +705,17 @@ function planMech(X, Y, s) {
   // 板底下的线（随板转）
   const pT = PUCKS.find((u) => u.piece === 'T').c;
   g += pl([M_('apex'), pT, AMP.T, SPK.c], { w: 0.9 });
-  for (const [k, piece, sd] of [['slantP', 'Pp', 1], ['slantM', 'Pm', -1]]) g += pl([M_(k), PUCKS.find((u) => u.piece === piece).c, AMP[piece], PIN(-sd, 'upper')], { w: 0.9 });
+  for (const [k, piece, sd] of [['slantP', 'Pp', 1], ['slantM', 'Pm', -1]]) g += pl([M_(k), PUCKS.find((u) => u.piece === piece).c, AMP[piece], PIN(sd, 'upper')], { w: 0.9 }); // 上半段那根销装在这块侧板上
   // 过活动处（点缀色）
-  for (const k of Object.keys(CR)) { const c = CR[k].best; g += pl([c.A.p, c.M.p], { stroke: ACC, w: 3.2 }); g += C(X(c.A.p[0]), Y(c.A.p[1]), 2.2, { fill: ACC, stroke: ACC, w: 0 }) + C(X(c.M.p[0]), Y(c.M.p[1]), 2.2, { fill: ACC, stroke: ACC, w: 0 }); }
+  const Mw0 = (k) => bodyPt(CR[k].best.M.body, CR[k].best.M.p, S0); // 平放时动的那一头在哪（推杆壳体上的点要换算）
+  for (const k of Object.keys(CR)) { const c = CR[k].best, m = Mw0(k); g += pl([c.A.p, m], { stroke: ACC, w: 3.2 }); g += C(X(c.A.p[0]), Y(c.A.p[1]), 2.4, { fill: ACC, stroke: ACC, w: 0 }) + C(X(m[0]), Y(m[1]), 2.4, { fill: ACC, stroke: ACC, w: 0 }); }
   // 标注：每处过几根、Δ
   const cnt = (k) => `${AT[k].n}${AT[k].unk.length ? ' + ?' : ''} 根`;
   const LBL = [
     ['hip+', '髋', 1], ['hip-', '髋', -1], ['seat+', '座板', 1], ['seat-', '座板', -1], ['slantP', '斜线', 1], ['slantM', '斜线', -1], ['apex', '交点', -1], ['pushBack', '尾铰', 1], ['pushLeg', '尾铰', -1],
   ];
   const Rr = [], Ll = [];
-  for (const [k, nm, sd] of LBL) { const c = CR[k].best; const m = [(c.A.p[0] + c.M.p[0]) / 2, (c.A.p[1] + c.M.p[1]) / 2]; (sd > 0 ? Rr : Ll).push({ px: X(m[0]), py: Y(m[1]), a: `${nm} · ${cnt(k)}`, b: `Δ ${f0(c.D)} · 线长 ${f0(Lc(k))}` }); }
+  for (const [k, nm, sd] of LBL) { const c = CR[k].best, w = Mw0(k); const m = [(c.A.p[0] + w[0]) / 2, (c.A.p[1] + w[1]) / 2]; (sd > 0 ? Rr : Ll).push({ px: X(m[0]), py: Y(m[1]), a: `${nm} · ${cnt(k)}`, b: `Δ ${f0(c.D)} · 线长 ${f0(Lc(k))}` }); }
   const txR = X(HALF) + 30, txL = X(-HALF) - 30;
   g += tagsSide(Rr, txR, 32, (q) => L(q.px, q.py, txR - 3, q.ty, { stroke: ACC, w: 0.5 }) + T(txR, q.ty - 1, q.a, { size: 10, fill: ACC }) + T(txR, q.ty + 12, q.b, { size: 9, fill: ACC }));
   g += tagsSide(Ll, txL, 32, (q) => L(q.px, q.py, txL + 3, q.ty, { stroke: ACC, w: 0.5 }) + T(txL, q.ty - 1, q.a, { size: 10, fill: ACC, anchor: 'end' }) + T(txL, q.ty + 12, q.b, { size: 9, fill: ACC, anchor: 'end' }));
@@ -721,14 +725,15 @@ function planMech(X, Y, s) {
   const xs = CR['hip+'].best.M.p[0];
   const s2 = 0.6, yA = 540, yB = 1190;
   const X2 = (y) => 830 + (y - yA) * s2;
-  g += T(830, 640, `髋线处剖面：x ${f0(xs)}（+X 那一束），从 +X 往 −X 看`, { size: 12, bold: true });
-  const panel = (pose, oz, title, id) => {
+  g += T(830, 650, `髋线处剖面：x ${f0(xs)}（+X 那一束），从 +X 往 −X 看`, { size: 12, bold: true });
+  const panel = (pose, top, zTop, title, id) => {
+    const oz = top + zTop * s2;
     const Z = (z) => oz - z * s2;
     const P = (y, z) => [X2(y), Z(z)];
     const at = (p, body) => { const q = bodyPt(body, p, pose); return P(q[1], q[2]); };
     const shape = (body, pts) => poly(pts.map(([y, z]) => at([xs, y, z], body)), {});
-    let h = `<clipPath id="${id}"><rect x="${X2(yA)}" y="${Z(420)}" width="${(yB - yA) * s2}" height="${660 * s2}"/></clipPath>`;
-    h += T(X2(yA), Z(420) - 8, title, { size: 11, bold: true });
+    let h = `<clipPath id="${id}"><rect x="${X2(yA)}" y="${Z(zTop)}" width="${(yB - yA) * s2}" height="${(zTop + 240) * s2}"/></clipPath>`;
+    h += T(X2(yA), Z(zTop) - 8, title, { size: 11, bold: true });
     h += `<g clip-path="url(#${id})">`;
     // 床架（在 x 434 后面，投影，虚线）
     h += poly([P(yA, -175), P(yB, -175), P(yB, -135), P(yA, -135)], { stroke: MUTE, w: 0.7, dash: '4 3', fill: 'none' });
@@ -736,8 +741,9 @@ function planMech(X, Y, s) {
     // 髋处内层圆弧槽板（x 455，床架上，紧挨着这一层）
     for (const R of [286, 314]) { const pts = []; for (let i = 0; i <= 40; i++) { const ph = d2r(-32.6 + (65.2 * i) / 40); pts.push(P(HIP - R * Math.sin(ph), H - R * Math.cos(ph))); } h += poly(pts, { open: true, stroke: MUTE, w: 0.8 }); }
     // 床垫（示意：按两块板分开画）、床板
-    const mat = (body, y0, y1) => poly([[y0, 0], [y1, 0], [y1, 220], [y0, 220]].map(([y, z]) => at([xs, y, z], body)), { stroke: HAIR, w: 0.9 });
-    h += mat('B', 0, HIP) + mat('seat', HIP, KNEE);
+    // 床垫只画顶面（示意）：髋以上跟背，髋以下跟座板
+    const topPts = [...range(0, HIP, 25).map((y) => at([xs, y, 220], 'B')), ...range(HIP, KNEE, 25).map((y) => at([xs, y, 220], 'seat'))];
+    h += poly(topPts, { open: true, stroke: HAIR, w: 1.0 });
     h += poly([[0, -PLATE], [HIP, -PLATE], [HIP, 0], [0, 0]].map(([y, z]) => at([xs, y, z], 'B')), { fill: SOFT, w: 0.9 });
     h += poly([[HIP, -PLATE], [KNEE, -PLATE], [KNEE, 0], [HIP, 0]].map(([y, z]) => at([xs, y, z], 'seat')), { fill: SOFT, w: 0.9 });
     // 托架纵梁（随背转）
@@ -745,7 +751,7 @@ function planMech(X, Y, s) {
     // 转轴
     h += C(...P(HIP, H), 3.5, { fill: MUTE, stroke: MUTE, w: 0 });
     h += '</g>';
-    h += T(...P(HIP + 10, H + 12), '转轴', { size: 9.5, fill: MUTE });
+    h += T(...P(HIP + 12, H - 22), '转轴', { size: 9.5, fill: MUTE });
     // 线：两端在 M（托架）与 A（床架），线长恒为 Lc，按重力往下垂（三维里求下垂量，再投影）
     const c = CR['hip+'].best;
     const Mw = bodyPt('B', c.M.p, pose), Aw = c.A.p;
@@ -757,13 +763,18 @@ function planMech(X, Y, s) {
     h += poly(cv.map((q) => P(q[1], q[2])), { open: true, stroke: ACC, w: 2.4 });
     h += C(...P(Mw[1], Mw[2]), 3, { fill: ACC, stroke: ACC, w: 0 }) + C(...P(Aw[1], Aw[2]), 3, { fill: ACC, stroke: ACC, w: 0 });
     const dNow = dist(Mw, Aw);
-    h += T(X2(yB) + 12, Z(-60), `两端相距 ${f0(dNow)}`, { size: 10, fill: ACC }) + T(X2(yB) + 12, Z(-60) + 14, `下垂 ${f0(lo)}`, { size: 10, fill: ACC });
-    h += T(...P(Mw[1] + 14, Mw[2] + 16), '托架', { size: 9.5, fill: MUTE }) + T(...P(Aw[1] - 10, Aw[2] - 26), '纵梁', { size: 9.5, fill: MUTE, anchor: 'end' });
+    // 右边一列：件名（引线）与这一刻的数
+    const rx = X2(yB) + 14;
+    const lab = (zl, pt, txt, col = MUTE) => L(pt[0], pt[1], rx - 4, Z(zl) - 4, { stroke: col, w: 0.5 }) + T(rx, Z(zl), txt, { size: 10, fill: col });
+    h += lab(60, at([xs, CAR.tailY[1] - 20, CAR.tailZ[1]], 'B'), '托架（随背转）');
+    h += lab(-90, P(HIP - 314 * Math.sin(d2r(-25)), H - 314 * Math.cos(d2r(-25))), '圆弧槽板（床架）');
+    h += lab(-140, P(yB - 30, -155), '纵梁（投影）');
+    h += T(rx, Z(-185), `两端相距 ${f0(dNow)}`, { size: 10, fill: ACC }) + T(rx, Z(-185) + 14, `下垂 ${f0(lo)}`, { size: 10, fill: ACC });
     return h;
   };
-  g += panel({ back: 0, knee: 0, tip: 0, side: 1 }, 960, '平放', 'cp1');
-  g += panel({ back: 30, knee: 10, tip: 0, side: 1 }, 1365, '背 30° · 腿 10°', 'cp2');
-  g += T(X2(yB) + 12, 700, `线长 ${f0(Lc('hip+'))}`, { size: 10, fill: ACC }) + T(X2(yB) + 12, 714, `（两端最远 ${f0(CR['hip+'].best.dmax)} + ${SLACK}）`, { size: 9, fill: MUTE });
+  g += panel({ back: 0, knee: 0, tip: 0, side: 1 }, 712, 260, '平放', 'cp1');
+  g += panel({ back: 30, knee: 10, tip: 0, side: 1 }, 1070, 420, '背 30° · 腿 10°', 'cp2');
+  g += T(X2(yB) + 14, 712, `线长 ${f0(Lc('hip+'))}`, { size: 10, fill: ACC }) + T(X2(yB) + 14, 726, `（两端最远 ${f0(CR['hip+'].best.dmax)} + ${SLACK}）`, { size: 9, fill: MUTE });
   // 图例
   const gy = Hh - 22;
   g += L(40, gy - 4, 70, gy - 4, { w: 2.4 }) + T(76, gy, '床架上的干线（不动）', { size: 10, fill: MUTE });
