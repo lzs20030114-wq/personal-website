@@ -18,7 +18,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ACC, CEIL, FAINT, FONT, INK, MONO, MUTE, PAPER, arrowHead, downArrow, esc, f1, makeGlyphAt, makeKit, openSpace, svgToPng, text } from './draw-kit.mjs';
+import { ACC, CEIL, FAINT, FONT, INK, MONO, MUTE, PAPER, arrowHead, dot, downArrow, esc, f1, ln, makeGlyphAt, makeKit, openSpace, svgToPng, text } from './draw-kit.mjs';
 import { makeDraw } from '../moments/draw.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -56,24 +56,10 @@ try {
   if (seeing.length < 4) throw new Error(`这一刻头只被 ${seeing.length} 台看见，四格图要四台都看见`);
 
   // ── 小工具 ──
-  const ln = (x1, y1, x2, y2, col, sw, dash = '', op = 1) => `<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke="${col}" stroke-width="${sw}"${dash ? ` stroke-dasharray="${dash}"` : ''}${op < 1 ? ` opacity="${op}"` : ''}/>`;
-  const dot = (x, y, r, fill, stroke = 'none', sw = 0, op = 1) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${fill}"${stroke !== 'none' ? ` stroke="${stroke}" stroke-width="${sw}"` : ''}${op < 1 ? ` opacity="${op}"` : ''}/>`;
   const sub3 = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
   const len3 = (a) => Math.hypot(a.x, a.y, a.z);
   const at = (o, d, t) => ({ x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t });
-  /** 从一台摄像头看 p 的那条线：起点、方向、到 p 的距离、碰到地面或墙的那一点 */
-  const sight = (ci, p) => {
-    const o = { x: cams[ci].x, y: cams[ci].y, z: cams[ci].z };
-    const D = len3(sub3(p, o));
-    const d = { x: (p.x - o.x) / D, y: (p.y - o.y) / D, z: (p.z - o.z) / D };
-    let tEnd = d.z < 0 ? o.z / -d.z : Infinity;
-    for (const ax of ['x', 'y']) {
-      if (Math.abs(d[ax]) < 1e-9) continue;
-      const tw = ((d[ax] > 0 ? half : -half) - o[ax]) / d[ax];
-      if (tw > 0) tEnd = Math.min(tEnd, tw);
-    }
-    return { ci, o, d, D, tEnd, end: at(o, d, tEnd) };
-  };
+  const sight = kit.sight;
   const rays = seeing.map((ci) => sight(ci, head));
   // 第一台取离头最近的（画面里人最大）；第二台取对面那面墙上、和它夹角最接近 90° 的（立面里两条线才分得开）
   const A = [...rays].sort((p, q) => p.D - q.D)[0];
@@ -185,27 +171,8 @@ try {
     return s;
   };
 
-  // ── 正立面（从 y 的负方向看，横轴与平面的横轴对位）──
-  const elev = (x, y, active) => {
-    const EX = (wx) => x + (wx + half) * sc;
-    const EZ = (z) => y + EH - z * sc;
-    let s = `<rect x="${x}" y="${f1(y)}" width="${PS}" height="${f1(EH)}" fill="#fff" stroke="${INK}" stroke-width="0.7"/>` + ln(x, y + EH, x + PS, y + EH, INK, 1.4);
-    // 落下的台：台面一条线 + 芯
-    for (const u of deployed) s += ln(EX(u.x - L.platR), EZ(topOf(u.i)), EX(u.x + L.platR), EZ(topOf(u.i)), LIGHT, 1.6) + ln(EX(u.x), EZ(topOf(u.i)), EX(u.x), EZ(CEIL), FAINT, 0.7);
-    // 摄像头：同一面墙上的两台在立面里重合，编号并排写
-    for (const side of [-1, 1]) {
-      const here = cams.map((c, ci) => ({ c, ci })).filter((k) => Math.sign(k.c.x) === side);
-      if (!here.length) continue;
-      const on = here.filter((k) => active.includes(k.ci));
-      const cx = EX(here[0].c.x);
-      const cy = EZ(here[0].c.z);
-      s += `<rect x="${f1(cx - 5)}" y="${f1(cy - 5)}" width="10" height="10" fill="${on.length ? INK : '#fff'}" stroke="${INK}" stroke-width="0.8"/>`;
-      const lab = (on.length ? on : here).map((k) => k.ci + 1).join(' · ');
-      const hgt = `${n2(here[0].c.z)} m`;
-      s += text(cx + (side < 0 ? 11 : -11), cy + 3.5, side < 0 ? `${lab}   ${hgt}` : lab, { size: 9.5, mono: true, anchor: side < 0 ? 'start' : 'end', col: on.length ? INK : MUTE });
-    }
-    return { s, EX, EZ };
-  };
+  // ── 正立面（从 y 的负方向看，横轴与平面的横轴对位；画法在 draw-kit 的 kit.elev）──
+  const elev = (x, y, active) => kit.elev(x, y, PS, active);
   const elevRay = (el, r, o = {}) => ln(el.EX(r.o.x), el.EZ(r.o.z), el.EX(o.stop ? head.x : r.end.x), el.EZ(o.stop ? head.z : r.end.z), ACC, o.sw ?? 1, o.dash ?? '', o.op ?? 1);
   const elevCands = (el, solved) => {
     let s = '';

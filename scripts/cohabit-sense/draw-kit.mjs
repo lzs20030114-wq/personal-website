@@ -37,6 +37,10 @@ export async function openSpace(root) {
   }
 }
 
+/** 一条线、一个点（2026-12-14 从 principle-plain.mjs 搬来，principle-chain.mjs 同用） */
+export const ln = (x1, y1, x2, y2, col, sw, dash = '', op = 1) => `<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke="${col}" stroke-width="${sw}"${dash ? ` stroke-dasharray="${dash}"` : ''}${op < 1 ? ` opacity="${op}"` : ''}/>`;
+export const dot = (x, y, r, fill, stroke = 'none', sw = 0, op = 1) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${fill}"${stroke !== 'none' ? ` stroke="${stroke}" stroke-width="${sw}"` : ''}${op < 1 ? ` opacity="${op}"` : ''}/>`;
+
 export const arrowHead = (x, y, a, col, s = 6) => `<path d="M${f1(x)},${f1(y)} L${f1(x - Math.cos(a - 0.42) * s)},${f1(y - Math.sin(a - 0.42) * s)} L${f1(x - Math.cos(a + 0.42) * s)},${f1(y - Math.sin(a + 0.42) * s)} Z" fill="${col}"/>`;
 
 /**
@@ -198,7 +202,47 @@ export function makeKit({ L, cams, furn, deployed, topOf, V, AR }) {
   };
   const camTag = (x, y, ci, acc = false) => `<rect x="${x}" y="${y}" width="15" height="15" fill="${acc ? ACC : INK}"/><text x="${x + 7.5}" y="${y + 11.3}" font-size="10" text-anchor="middle" fill="#fff" ${MONO}>${ci + 1}</text>`;
 
-  return { plan, planBody, image, imageBody, camTag };
+  /** 从一台摄像头看 p 的那条线：起点、方向、到 p 的距离、碰到地面或墙的那一点（2026-12-14 从 principle-plain.mjs 搬来） */
+  const sight = (ci, p) => {
+    const o = { x: cams[ci].x, y: cams[ci].y, z: cams[ci].z };
+    const D = Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z);
+    const d = { x: (p.x - o.x) / D, y: (p.y - o.y) / D, z: (p.z - o.z) / D };
+    let tEnd = d.z < 0 ? o.z / -d.z : Infinity;
+    for (const ax of ['x', 'y']) {
+      if (Math.abs(d[ax]) < 1e-9) continue;
+      const tw = ((d[ax] > 0 ? half : -half) - o[ax]) / d[ax];
+      if (tw > 0) tEnd = Math.min(tEnd, tw);
+    }
+    return { ci, o, d, D, tEnd, end: { x: o.x + d.x * tEnd, y: o.y + d.y * tEnd, z: o.z + d.z * tEnd } };
+  };
+
+  /**
+   * 正立面（从 y 的负方向看，横轴与同宽的平面对位；同上搬来）：房间的框、落下的台（台面一条线 + 芯）、摄像头。
+   * active = 这一步用到的摄像头（实心）；同一面墙上的两台在立面里重合，编号并排写。opts.halo：编号的字加白描边（不给时与搬来前相同）。
+   */
+  const elev = (x, y, size, active, opts = {}) => {
+    const sc = size / L.roomM;
+    const EH = CEIL * sc;
+    const LIGHT = '#b9b2a6';
+    const EX = (wx) => x + (wx + half) * sc;
+    const EZ = (z) => y + EH - z * sc;
+    let s = `<rect x="${x}" y="${f1(y)}" width="${size}" height="${f1(EH)}" fill="#fff" stroke="${INK}" stroke-width="0.7"/>` + ln(x, y + EH, x + size, y + EH, INK, 1.4);
+    for (const u of deployed) s += ln(EX(u.x - L.platR), EZ(topOf(u.i)), EX(u.x + L.platR), EZ(topOf(u.i)), LIGHT, 1.6) + ln(EX(u.x), EZ(topOf(u.i)), EX(u.x), EZ(CEIL), FAINT, 0.7);
+    for (const side of [-1, 1]) {
+      const here = cams.map((c, ci) => ({ c, ci })).filter((k) => Math.sign(k.c.x) === side);
+      if (!here.length) continue;
+      const on = here.filter((k) => active.includes(k.ci));
+      const cx = EX(here[0].c.x);
+      const cy = EZ(here[0].c.z);
+      s += `<rect x="${f1(cx - 5)}" y="${f1(cy - 5)}" width="10" height="10" fill="${on.length ? INK : '#fff'}" stroke="${INK}" stroke-width="0.8"/>`;
+      const lab = (on.length ? on : here).map((k) => k.ci + 1).join(' · ');
+      const hgt = `${here[0].c.z.toFixed(2)} m`;
+      s += text(cx + (side < 0 ? 11 : -11), cy + 3.5, side < 0 ? `${lab}   ${hgt}` : lab, { size: 9.5, mono: true, anchor: side < 0 ? 'start' : 'end', col: on.length ? INK : MUTE, halo: opts.halo });
+    }
+    return { s, EX, EZ, EH };
+  };
+
+  return { plan, planBody, image, imageBody, camTag, sight, elev };
 }
 
 /** SVG → PNG（2 倍像素）。没有 playwright 时抛错，由调用的脚本决定怎么说 */
