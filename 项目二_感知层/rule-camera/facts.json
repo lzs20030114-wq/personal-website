@@ -1,0 +1,867 @@
+[
+ {
+  "no": "01",
+  "key": "stillunit",
+  "file": "01-idle",
+  "t": 1.5,
+  "firedAt": null,
+  "patch": [
+   26,
+   27,
+   28,
+   34,
+   35,
+   36,
+   42,
+   43,
+   44
+  ],
+  "script": {
+   "rising": [],
+   "down": [],
+   "retracting": []
+  },
+  "people": [],
+  "cats": [],
+  "hits": [],
+  "idle": [],
+  "firstAt": {}
+ },
+ {
+  "no": "02",
+  "key": "stillwatch",
+  "file": "02-cat-on-unit",
+  "t": 29.5,
+  "firedAt": null,
+  "patch": [
+   26,
+   27,
+   28,
+   34,
+   35,
+   36,
+   42,
+   43,
+   44
+  ],
+  "script": {
+   "rising": [
+    35
+   ],
+   "down": [
+    34
+   ],
+   "retracting": []
+  },
+  "people": [],
+  "cats": [
+   {
+    "n": 1,
+    "posture": "sit",
+    "place": "unit",
+    "unit": 34,
+    "backZ": 1.17,
+    "cams": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "ok": true
+   }
+  ],
+  "hits": [
+   {
+    "row": "foot",
+    "act": "hold",
+    "units": [
+     34
+    ]
+   }
+  ],
+  "idle": [
+   35
+  ],
+  "firstAt": {
+   "foot": 0,
+   "press": 5.57,
+   "stand": 8.57
+  }
+ },
+ {
+  "no": "03",
+  "key": "giveway",
+  "file": "03-pass",
+  "t": 5.4,
+  "firedAt": null,
+  "patch": [
+   26,
+   27,
+   34,
+   35
+  ],
+  "script": {
+   "rising": [],
+   "down": [
+    26,
+    27,
+    34,
+    35
+   ],
+   "retracting": []
+  },
+  "people": [
+   {
+    "n": 1,
+    "posture": "walk",
+    "hipZ": 0.88,
+    "speed": 0.3,
+    "seat": null,
+    "watching": null,
+    "gazeOffDeg": null,
+    "gazeD": null,
+    "watchFor": 0,
+    "gazeFrom": "face",
+    "cams": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "ok": true
+   }
+  ],
+  "cats": [
+   {
+    "n": 1,
+    "posture": "sit",
+    "place": "unit",
+    "unit": 26,
+    "backZ": 1.15,
+    "cams": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "ok": true
+   }
+  ],
+  "hits": [
+   {
+    "row": "foot",
+    "act": "hold",
+    "units": [
+     26
+    ]
+   },
+   {
+    "row": "pass",
+    "act": "bands",
+    "units": [
+     26,
+     27,
+     34,
+     35
+    ],
+    "bands": 32,
+    "held": 0
+   }
+  ],
+  "idle": [
+   27,
+   34,
+   35
+  ],
+  "firstAt": {
+   "foot": 0,
+   "pass": 3.33
+  },
+  "bands": 32,
+  "held": 0,
+  "scriptOpen": 30,
+  "both": 27,
+  "corridor": 1.09
+ },
+ {
+  "no": "04",
+  "key": "stillcorner",
+  "file": "04-corner",
+  "t": 9.5,
+  "firedAt": null,
+  "patch": [
+   26,
+   27,
+   28,
+   34,
+   35,
+   36,
+   42,
+   43,
+   44
+  ],
+  "script": {
+   "rising": [],
+   "down": [
+    27
+   ],
+   "retracting": []
+  },
+  "people": [
+   {
+    "n": 1,
+    "posture": "stand",
+    "hipZ": 0.9,
+    "speed": 0.01,
+    "seat": null,
+    "watching": null,
+    "gazeOffDeg": null,
+    "gazeD": null,
+    "watchFor": 0,
+    "gazeFrom": "face",
+    "cams": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "ok": true
+   }
+  ],
+  "cats": [
+   {
+    "n": 1,
+    "posture": "sit",
+    "place": "unit",
+    "unit": 27,
+    "backZ": 1.13,
+    "cams": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "ok": true
+   }
+  ],
+  "hits": [
+   {
+    "row": "press",
+    "act": "deny",
+    "units": [
+     35
+    ],
+    "gap": 0.092
+   },
+   {
+    "row": "press",
+    "act": "deny",
+    "units": [
+     36
+    ],
+    "gap": 0.086
+   },
+   {
+    "row": "press",
+    "act": "deny",
+    "units": [
+     43
+    ],
+    "gap": 0.103
+   },
+   {
+    "row": "press",
+    "act": "deny",
+    "units": [
+     44
+    ],
+    "gap": 0.097
+   },
+   {
+    "row": "foot",
+    "act": "hold",
+    "units": [
+     27
+    ]
+   }
+  ],
+  "idle": [],
+  "firstAt": {
+   "foot": 0,
+   "press": 5.57
+  },
+  "target": 35,
+  "gaps": [
+   0.092,
+   0.086,
+   0.103,
+   0.097
+  ]
+ },
+ {
+  "no": "05",
+  "key": "stillwatch",
+  "file": "05-stand-watch",
+  "t": 8.57,
+  "firedAt": 8.57,
+  "patch": [
+   26,
+   27,
+   28,
+   34,
+   35,
+   36,
+   42,
+   43,
+   44
+  ],
+  "script": {
+   "rising": [
+    34
+   ],
+   "down": [
+    26
+   ],
+   "retracting": []
+  },
+  "people": [
+   {
+    "n": 1,
+    "posture": "stand",
+    "hipZ": 0.9,
+    "speed": 0.01,
+    "seat": null,
+    "watching": 0,
+    "gazeOffDeg": 16,
+    "gazeD": 1.56,
+    "watchFor": 3.03,
+    "gazeFrom": "face",
+    "cams": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "ok": true
+   }
+  ],
+  "cats": [
+   {
+    "n": 1,
+    "posture": "sit",
+    "place": "unit",
+    "unit": 26,
+    "backZ": 1.12,
+    "cams": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "ok": true
+   }
+  ],
+  "hits": [
+   {
+    "row": "press",
+    "act": "deny",
+    "units": [
+     35
+    ],
+    "gap": 0.102
+   },
+   {
+    "row": "press",
+    "act": "deny",
+    "units": [
+     36
+    ],
+    "gap": 0.09
+   },
+   {
+    "row": "press",
+    "act": "deny",
+    "units": [
+     43
+    ],
+    "gap": 0.099
+   },
+   {
+    "row": "press",
+    "act": "deny",
+    "units": [
+     44
+    ],
+    "gap": 0.086
+   },
+   {
+    "row": "foot",
+    "act": "hold",
+    "units": [
+     26
+    ]
+   },
+   {
+    "row": "stand",
+    "act": "drop",
+    "units": [
+     27,
+     26
+    ],
+    "tie": true
+   }
+  ],
+  "idle": [
+   34
+  ],
+  "firstAt": {
+   "foot": 0,
+   "press": 5.57,
+   "stand": 8.57
+  },
+  "cands": [
+   {
+    "u": 27,
+    "d": 1.317
+   },
+   {
+    "u": 34,
+    "d": 1.321
+   }
+  ],
+  "tie": true,
+  "judgePick": 27,
+  "scriptUnit": 34
+ },
+ {
+  "no": "06",
+  "key": "stillsit",
+  "file": "06-table",
+  "t": 6.23,
+  "firedAt": 6.03,
+  "patch": [
+   26,
+   27,
+   28,
+   34,
+   35,
+   36,
+   42,
+   43,
+   44
+  ],
+  "script": {
+   "rising": [
+    28,
+    43
+   ],
+   "down": [],
+   "retracting": []
+  },
+  "people": [
+   {
+    "n": 1,
+    "posture": "sit",
+    "hipZ": 0.52,
+    "speed": 0.42,
+    "seat": 1,
+    "watching": null,
+    "gazeOffDeg": null,
+    "gazeD": null,
+    "watchFor": 0,
+    "gazeFrom": "face",
+    "cams": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "ok": true
+   }
+  ],
+  "cats": [
+   {
+    "n": 1,
+    "posture": "sit",
+    "place": "floor",
+    "unit": null,
+    "backZ": 0.11,
+    "cams": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "ok": true
+   }
+  ],
+  "hits": [
+   {
+    "row": "overHead",
+    "act": "deny",
+    "units": [
+     42
+    ],
+    "gap": 0.02
+   },
+   {
+    "row": "table",
+    "act": "drop",
+    "units": [
+     43
+    ]
+   },
+   {
+    "row": "seatFar",
+    "act": "drop",
+    "units": [
+     28,
+     35
+    ],
+    "path": [
+     28,
+     27,
+     35
+    ]
+   }
+  ],
+  "idle": [],
+  "firstAt": {
+   "press": 5.53,
+   "overHead": 6.03,
+   "table": 6.03,
+   "seatFar": 6.03
+  },
+  "table": 43,
+  "top": 0.74
+ },
+ {
+  "no": "07",
+  "key": "stillhead",
+  "file": "07-overhead",
+  "t": 26.5,
+  "firedAt": null,
+  "patch": [
+   26,
+   27,
+   28,
+   34,
+   35,
+   36,
+   42,
+   43,
+   44
+  ],
+  "script": {
+   "rising": [],
+   "down": [
+    36,
+    43
+   ],
+   "retracting": [
+    42
+   ]
+  },
+  "people": [
+   {
+    "n": 1,
+    "posture": "sit",
+    "hipZ": 0.49,
+    "speed": 0.02,
+    "seat": 1,
+    "watching": null,
+    "gazeOffDeg": null,
+    "gazeD": null,
+    "watchFor": 0,
+    "gazeFrom": "face",
+    "cams": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "ok": false
+   }
+  ],
+  "cats": [
+   {
+    "n": 1,
+    "posture": "sit",
+    "place": "unit",
+    "unit": 43,
+    "backZ": 1.17,
+    "cams": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "ok": true
+   }
+  ],
+  "hits": [
+   {
+    "row": "overHead",
+    "act": "deny",
+    "units": [
+     44
+    ],
+    "gap": 0.027
+   },
+   {
+    "row": "table",
+    "act": "drop",
+    "units": [
+     36
+    ]
+   },
+   {
+    "row": "foot",
+    "act": "hold",
+    "units": [
+     43
+    ]
+   }
+  ],
+  "idle": [
+   42
+  ],
+  "firstAt": {
+   "foot": 0,
+   "press": 2.2,
+   "stand": 4.5,
+   "overHead": 6.03,
+   "table": 6.03
+  },
+  "deny": 44,
+  "gap": 0.027
+ },
+ {
+  "no": "08",
+  "key": "stillsit",
+  "file": "08-seat-guide",
+  "t": 17.5,
+  "firedAt": null,
+  "patch": [
+   26,
+   27,
+   28,
+   34,
+   35,
+   36,
+   42,
+   43,
+   44
+  ],
+  "script": {
+   "rising": [
+    27
+   ],
+   "down": [
+    28,
+    43
+   ],
+   "retracting": []
+  },
+  "people": [
+   {
+    "n": 1,
+    "posture": "sit",
+    "hipZ": 0.52,
+    "speed": 0.03,
+    "seat": 1,
+    "watching": 0,
+    "gazeOffDeg": 24,
+    "gazeD": 2.32,
+    "watchFor": 0.2,
+    "gazeFrom": "face",
+    "cams": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "ok": false
+   }
+  ],
+  "cats": [
+   {
+    "n": 1,
+    "posture": "walk",
+    "place": "unit",
+    "unit": 28,
+    "backZ": 1.21,
+    "cams": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "ok": true
+   }
+  ],
+  "hits": [
+   {
+    "row": "overHead",
+    "act": "deny",
+    "units": [
+     42
+    ],
+    "gap": 0.02
+   },
+   {
+    "row": "table",
+    "act": "drop",
+    "units": [
+     43
+    ]
+   },
+   {
+    "row": "foot",
+    "act": "hold",
+    "units": [
+     28
+    ]
+   },
+   {
+    "row": "seatFar",
+    "act": "drop",
+    "units": [
+     27,
+     35
+    ],
+    "path": [
+     28,
+     27,
+     35
+    ]
+   }
+  ],
+  "idle": [],
+  "firstAt": {
+   "press": 5.53,
+   "overHead": 6.03,
+   "table": 6.03,
+   "seatFar": 6.03,
+   "foot": 16.2
+  },
+  "path": [
+   28,
+   27,
+   35
+  ],
+  "step": 27
+ },
+ {
+  "no": "09",
+  "key": "stillsit",
+  "file": "09-met",
+  "t": 40.5,
+  "firedAt": null,
+  "patch": [
+   26,
+   27,
+   28,
+   34,
+   35,
+   36,
+   42,
+   43,
+   44
+  ],
+  "script": {
+   "rising": [],
+   "down": [
+    27,
+    35,
+    43
+   ],
+   "retracting": []
+  },
+  "people": [
+   {
+    "n": 1,
+    "posture": "sit",
+    "hipZ": 0.53,
+    "speed": 0.03,
+    "seat": 1,
+    "watching": 0,
+    "gazeOffDeg": 10,
+    "gazeD": 1.22,
+    "watchFor": 1.03,
+    "gazeFrom": "face",
+    "cams": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "ok": true
+   }
+  ],
+  "cats": [
+   {
+    "n": 1,
+    "posture": "sit",
+    "place": "unit",
+    "unit": 35,
+    "backZ": 1,
+    "cams": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "ok": true
+   }
+  ],
+  "hits": [
+   {
+    "row": "overHead",
+    "act": "deny",
+    "units": [
+     42
+    ],
+    "gap": 0.02
+   },
+   {
+    "row": "table",
+    "act": "drop",
+    "units": [
+     43
+    ]
+   },
+   {
+    "row": "foot",
+    "act": "hold",
+    "units": [
+     35
+    ]
+   },
+   {
+    "row": "met",
+    "act": "hold",
+    "units": [
+     35
+    ],
+    "path": [
+     35
+    ]
+   }
+  ],
+  "idle": [
+   27
+  ],
+  "firstAt": {
+   "press": 5.53,
+   "overHead": 6.03,
+   "table": 6.03,
+   "seatFar": 6.03,
+   "foot": 16.2,
+   "met": 38.27
+  },
+  "met": 35,
+  "dist": 1.345,
+  "metAt": 38.27
+ }
+]

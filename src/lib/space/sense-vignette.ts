@@ -699,7 +699,8 @@ export const CAMERA_CASES: readonly CameraCase[] = [
   { no: '03', key: 'giveway', at: 5.4, rows: ['pass'] },
   { no: '04', key: 'stillcorner', at: 9.5, rows: ['press'] },
   { no: '05', key: 'stillwatch', row: 'stand', from: 4, rows: ['stand'] },
-  { no: '06', key: 'stillsit', row: 'table', from: 4, rows: ['table'] },
+  // 坐下那一步人从座位前一步挪到座位点上，看得见与否 0.1 s 才重判一次：多等 0.2 s，画面里的遮挡才是坐下以后的
+  { no: '06', key: 'stillsit', row: 'table', from: 4, settle: 0.2, rows: ['table'] },
   { no: '07', key: 'stillhead', at: 26.5, rows: ['overHead'] },
   { no: '08', key: 'stillsit', at: 17.5, rows: ['seatFar'] },
   { no: '09', key: 'stillsit', at: 40.5, rows: ['met'] },
