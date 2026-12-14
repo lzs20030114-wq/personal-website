@@ -1,8 +1,9 @@
 // 项目三 · App 规划稿的配图与组合表（2026-12-13，方案稿，作者还没定；见 项目三_App规划.md）。
 //
-// 三张（出图原则：只画平面的图，黑白为主，石板蓝只给这张图要读者盯住的那一样，图上少写字；线框里的字是界面上的字）：
+// 四张（出图原则：只画平面的图，黑白为主，石板蓝只给这张图要读者盯住的那一样，图上少写字；线框里的字是界面上的字）：
 //   app-flow        一天里 App、床边按键、床三者各管什么，规则怎么存到床上、记录怎么回到 App
-//   app-wireframes  八屏线框：首次设置三步 · 明早的计划 · 唤醒方式 · 改一项 · 昨晚的记录 · 设置
+//   app-routes      页面分两路（作者 2026-12-14）：初始设置设一次不变，每天睡前的闹钟设置每天可能改；从哪里进、规则怎么到床上
+//   app-wireframes  八屏线框，按两路排：初始设置 1、2、3、8 · 每天睡前的闹钟设置 4、5、6 · 昨晚的记录 7。屏号不变
 //   wake-combos     灯光、振动、声音、床体动作四样任选的十五种组合：各自在什么时候动、到点的保底是什么、有没有叫醒数据
 //
 // 举例的那个早上（起床时间 7:30、提前 30 分钟、推迟时间 10 分钟、7:26 体动、7:33 按键、7:43 离开床）取站上同一份
@@ -167,14 +168,127 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
   files.push(['app-flow', { W, H, svg: g + '</svg>' }]);
 }
 
-// ───────────────────────── 2. 八屏线框 ─────────────────────────
+// ───────────────────────── 1b. 页面分两路 ─────────────────────────
+// 作者 2026-12-14：设一次就不变的设置归一路（从哪边下床、哪些灯亮），每天睡前可能改的闹钟设置归另一路（第 4、5、6 屏）。
+// 屏号沿用八屏线框的。昨晚的记录只看不设，不在两路里。
+// 实心圆点（从哪里进）和「第 3 屏没同意的，第 5 屏选不了」是模型按这句话推的，作者没有单独说过。
 {
-  const PW = 250, PH = 520, GAP = 34, MX = 44, TOP = 76, CAP = 58;
-  const W = MX * 2 + PW * 4 + GAP * 3, H = TOP + (PH + CAP) * 2 + 16;
+  const W = 1120, H = 668;
+  const CX = 180, CR = 964, CW = 154, COL = [226, 408, 590, 796];
+  const bedX = 1000, bedW = 80;
+  const A = { y: 88, h: 152, top: 118, ch: 108 };
+  const B = { y: 296, h: 182, top: 326, ch: 122 };
+  const D = { y: 500, h: 112, top: 530, ch: 72 };
   let g = head(W, H);
-  g += T(MX, 34, 'App 的八屏线框', { size: 14, bold: true });
-  g += T(MX, 52, `时刻为举例：起床时间 ${clock(0)}，提前 ${WAKE.lead} 分钟，推迟时间 ${WAKE.limit} 分钟。线框由模型画，界面稿由作者出`, { size: 10, fill: MUTE });
-  const at = (k) => [MX + (PW + GAP) * (k % 4), TOP + (PH + CAP) * Math.floor(k / 4)];
+  g += T(40, 34, 'App 的页面分两路', { size: 14, bold: true });
+  g += T(40, 52, '设一次就不变的归一路，每天睡前可能改的闹钟设置归另一路。屏号同八屏线框', { size: 10, fill: MUTE });
+  /** 一路的外框与左边的名字 */
+  const lane = (o, tag, title, sub, acc) => {
+    let s = R(CX, o.y, CR - CX, o.h, { rx: 6, stroke: HAIR, w: 0.8 });
+    if (tag) s += T(40, o.y + 22, tag, { size: 10, fill: MUTE });
+    const y0 = o.y + (tag ? 44 : 30);
+    title.forEach((t, i) => (s += T(40, y0 + 18 * i, t, { size: 13, bold: true, fill: acc ? ACC : INK })));
+    return s + T(40, y0 + 18 * title.length + 2, sub, { size: 10, fill: MUTE });
+  };
+  /** 一屏：屏号、屏名、屏上的几项。以 ◦ 开头的一项前面画一个小圈 */
+  const card = (x, o, no, name, lines, acc) => {
+    let s = R(x, o.top, CW, o.ch, { rx: 5, fill: acc ? ACC_L : '#fff', stroke: acc ? ACC : INK, w: acc ? 1.1 : 0.9 });
+    s += T(x + 10, o.top + 19, no, { size: 11.5, bold: true }) + T(x + 26, o.top + 19, name, { size: 11.5, bold: true });
+    s += L(x, o.top + 28, x + CW, o.top + 28, { stroke: acc ? ACC : HAIR, w: 0.7 });
+    lines.forEach((t, k) => {
+      const mark = t.startsWith('◦');
+      if (mark) s += C(x + 13.5, o.top + 41.5 + 16 * k, 2.8, { stroke: INK, w: 1.1 });
+      s += T(x + (mark ? 21 : 10), o.top + 45 + 16 * k, mark ? t.slice(1) : t, { size: 10 });
+    });
+    return s;
+  };
+  const mid = (o) => o.top + o.ch / 2;
+  const cap = (x, o, s) => T(x, o.top - 8, s, { size: 9.5, fill: MUTE });
+  const entry = (x, cy) => C(x - 28, cy, 4, { fill: INK }) + L(x - 22, cy, x - 2, cy, { end: true, w: 1 });
+  const next = (x, cy, acc) => (acc ? L(x + CW + 3, cy, x + CW + 25, cy, { stroke: ACC, w: 1 }).replace('/>', ' marker-end="url(#arrA)"/>') : L(x + CW + 3, cy, x + CW + 25, cy, { end: true, w: 1 }));
+  const dashA = (d) => `<path d="${d}" fill="none" stroke="${ACC}" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#arrA)"/>`;
+
+  // 第一路：初始设置
+  g += lane(A, '第一路', ['初始设置'], '设一次，之后不变');
+  g += cap(COL[0], A, '第一次打开时走一遍') + entry(COL[0], mid(A));
+  g += card(COL[0], A, '1', '连上床', ['床头灯、振动、声音、', '背板和腿板、起夜光', '各试一次']) + next(COL[0], mid(A));
+  g += card(COL[1], A, '2', '下床的一侧', ['左侧或右侧']) + next(COL[1], mid(A));
+  {
+    // 两张小的床的平面：往左下床、往右下床
+    const cy = A.top + 76;
+    [[COL[1] + 50, -1], [COL[1] + 104, 1]].forEach(([cx, side]) => {
+      g += R(cx - 10, cy - 15, 20, 30, { rx: 2, fill: '#fff', w: 0.9 }) + R(cx - 7, cy - 12, 14, 6, { rx: 1, stroke: MUTE, w: 0.7 });
+      g += L(cx + side * 3, cy + 5, cx + side * 26, cy + 5, { end: true, w: 1 });
+    });
+  }
+  g += card(COL[2], A, '3', '床自己做的动作', ['◦早上的床体动作', '到约定的时刻放平背板', '半躺着睡着时慢慢放平', '起夜时床下亮灯']);
+  g += cap(COL[3], A, '想改的时候从「设置」进') + entry(COL[3], mid(A));
+  g += card(COL[3], A, '8', '设置', ['第 2、3 屏的各项', '床自己做的动作全部关掉', '记录，导出或删除']);
+
+  // 第二路：每天睡前的闹钟设置
+  g += lane(B, '第二路', ['每天睡前的', '闹钟设置'], '每天都可能改', true);
+  g += cap(COL[0], B, '睡前打开，先到这一屏') + entry(COL[0], mid(B));
+  g += card(COL[0], B, '4', '明早的计划', ['起床时间', '提前多久开始唤醒', '推迟时间', '唤醒用哪几样  ›'], true) + next(COL[0], mid(B), true);
+  g += card(COL[1], B, '5', '唤醒用哪几样', ['灯光渐亮', '间隔的弱振动', '旋律', '◦床体动作一次', '到点的保底'], true) + next(COL[1], mid(B), true);
+  g += card(COL[2], B, '6', '改一项时问一次', ['只改明早', '以后都这样'], true);
+  {
+    // 在第 4 屏上改一项，也先到第 6 屏
+    const ey = B.top + B.ch + 10;
+    g += `<path d="M${COL[0] + CW / 2} ${B.top + B.ch}V${ey}H${COL[2] + CW / 2}V${B.top + B.ch + 2}" fill="none" stroke="${ACC}" stroke-width="1" marker-end="url(#arrA)"/>`;
+    g += T(COL[1] + CW / 2, ey + 13, '改任何一项，都先到第 6 屏', { size: 9.5, fill: ACC, anchor: 'middle' });
+  }
+  {
+    // 第 3 屏没同意的那一样，第 5 屏选不了
+    const gy = (A.y + A.h + B.y) / 2, x3 = COL[2] + CW / 2, x5 = COL[1] + CW / 2;
+    g += `<path d="M${x3} ${A.top + A.ch}V${gy}H${x5}V${B.top - 2}" fill="none" stroke="${INK}" stroke-width="0.9" stroke-dasharray="3 3" marker-end="url(#arr)"/>`;
+    g += T((x3 + x5) / 2, gy - 6, '这里没同意的，那一样选不了', { size: 9.5, fill: MUTE, anchor: 'middle' });
+  }
+
+  // 昨晚的记录：只看不设
+  g += lane(D, '', ['昨晚的记录'], '只看，不设');
+  g += cap(COL[0], D, '离开床以后打开') + entry(COL[0], mid(D));
+  g += card(COL[0], D, '7', '昨晚的记录', ['床的每次动作和原因', '「这个不对」，起床用时']);
+
+  // 床：两路定下的规则都存在床上，记录从床回到 App
+  g += R(bedX, A.y, bedW, B.y + B.h - A.y, { rx: 6, fill: '#fff', w: 1 });
+  {
+    const by = (A.y + B.y + B.h) / 2, bx = bedX + bedW / 2;
+    g += T(bx, by - 8, '床', { size: 14, bold: true, anchor: 'middle' });
+    g += T(bx, by + 12, '规则存在本地', { size: 9.5, fill: MUTE, anchor: 'middle' }) + T(bx, by + 26, '断网照常', { size: 9.5, fill: MUTE, anchor: 'middle' });
+    g += dashA(`M${COL[3] + CW + 3} ${mid(A)}H${bedX - 2}`) + T((COL[3] + CW + bedX) / 2, mid(A) - 7, '规则', { size: 9.5, fill: ACC, anchor: 'middle' });
+    g += dashA(`M${COL[2] + CW + 3} ${mid(B)}H${bedX - 2}`) + T((COL[3] + CW / 2), mid(B) - 7, '存到床上', { size: 9.5, fill: ACC, anchor: 'middle' });
+    g += dashA(`M${bx} ${B.y + B.h}V${mid(D)}H${COL[0] + CW + 3}`) + T(bx - 6, (B.y + B.h + mid(D)) / 2 + 2, '记录', { size: 9.5, fill: ACC, anchor: 'end' });
+  }
+
+  const ly = H - 26;
+  g += C(46, ly - 4, 4, { fill: INK }) + T(58, ly, '从哪里进', { size: 10, fill: MUTE });
+  g += R(128, ly - 9, 14, 10, { rx: 2, fill: ACC_L, stroke: ACC, w: 1 }) + T(148, ly, '每天都可能改的那一路', { size: 10, fill: MUTE });
+  g += L(276, ly - 4, 308, ly - 4, { stroke: ACC, w: 1.2, dash: '4 3' }) + T(314, ly, '规则与记录在 App 和床之间走', { size: 10, fill: MUTE });
+  g += T(W - 40, ly, '分两路是作者 12-14 定的；从哪里进、「选不了」是模型推的', { size: 10, fill: MUTE, anchor: 'end' });
+  files.push(['app-routes', { W, H, svg: g + '</svg>' }]);
+}
+
+// ───────────────────────── 2. 八屏线框 ─────────────────────────
+// 按作者 2026-12-14 分的两路排：上排 = 初始设置（第 1、2、3、8 屏），下排 = 每天睡前的闹钟设置（第 4、5、6 屏）与昨晚的记录（第 7 屏）。屏号不变。
+{
+  const PW = 250, PH = 520, GAP = 34, MX = 44, TOP = 66, HEAD = 50, CAP = 42;
+  const W = MX * 2 + PW * 4 + GAP * 3, H = TOP + (HEAD + PH + CAP) * 2 + 6;
+  let g = head(W, H);
+  g += T(MX, 34, 'App 的八屏线框，按两路排', { size: 14, bold: true });
+  g += T(MX, 52, `屏号没有变。时刻为举例：起床时间 ${clock(0)}，提前 ${WAKE.lead} 分钟，推迟时间 ${WAKE.limit} 分钟。线框由模型画，界面稿由作者出`, { size: 10, fill: MUTE });
+  /** 第 k 个位置（0–3 上排，4–7 下排）的左上角 */
+  const at = (k) => [MX + (PW + GAP) * (k % 4), TOP + HEAD + (HEAD + PH + CAP) * Math.floor(k / 4)];
+  /** 一排上面的名字：从第 k0 个位置到第 k1 个位置 */
+  const heading = (k0, k1, tag, name, sub, acc) => {
+    const [x0, y] = at(k0), x1 = at(k1)[0] + PW;
+    g += L(x0, y - 36, x1, y - 36, { stroke: acc ? ACC : INK, w: 1.2 });
+    if (tag) g += T(x0, y - 15, tag, { size: 10.5, fill: MUTE });
+    g += T(x0 + (tag ? 44 : 0), y - 15, name, { size: 13, bold: true, fill: acc ? ACC : INK });
+    g += T(x1, y - 15, sub, { size: 10, fill: MUTE, anchor: 'end' });
+  };
+  heading(0, 3, '第一路', '初始设置', '设一次，之后不变。想改的时候从「设置」（第 8 屏）进');
+  heading(4, 6, '第二路', '每天睡前的闹钟设置', '每天都可能改', true);
+  heading(7, 7, '', '昨晚的记录', '只看，不设');
   /** 一只手机的框，返回内容区左上角与宽 */
   const phone = (k, no, name) => {
     const [x, y] = at(k);
@@ -235,16 +349,14 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
     g += T(f.x, y + 22, '规则存在床上。以后断网，床照常工作。', { size: 9.5, fill: MUTE });
     button(f, '下一步');
   }
-  // 2 首次设置：下床在哪一侧，平时几点起
+  // 2 首次设置：下床在哪一侧。起床时间、提前多久每天可能改，归第二路（第 4 屏），这里不再问
   {
     const f = phone(1, '2', '首次设置：下床的一侧');
-    let y = title(f, '你从哪一侧下床', '早上的床体动作往这一侧翻');
+    const y = title(f, '你从哪一侧下床', '早上的床体动作往这一侧翻');
     const cy = y + 54;
     g += bedPlan(f.x + f.w * 0.25, cy, -1, false) + bedPlan(f.x + f.w * 0.75, cy, 1, true);
     g += T(f.x + f.w * 0.25, cy + 60, '左侧', { size: 11, anchor: 'middle' }) + T(f.x + f.w * 0.75, cy + 60, '右侧', { size: 11, anchor: 'middle', bold: true, fill: ACC });
-    y = rule(f, cy + 76) + 4;
-    y = row(f, y, '平时几点起', { value: clock(0), bold: true });
-    y = row(f, y, '提前多久开始唤醒', { value: `${WAKE.lead} 分钟` });
+    rule(f, cy + 76);
     button(f, '下一步');
   }
   // 3 首次设置：哪些动作床会自己做
@@ -261,7 +373,7 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
   }
   // 4 明早的计划
   {
-    const f = phone(3, '4', '明早的计划');
+    const f = phone(4, '4', '明早的计划');
     let y = title(f, '明早的计划', '沿用 12 月 12 日定的');
     y = row(f, y, '起床时间', { value: clock(0), bold: true });
     y = row(f, y, '提前多久开始唤醒', { value: `${WAKE.lead} 分钟` });
@@ -283,7 +395,7 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
   }
   // 5 唤醒用哪几样
   {
-    const f = phone(4, '5', '唤醒用哪几样');
+    const f = phone(5, '5', '唤醒用哪几样');
     const all = PLANS.find((p) => p.on.length === 4);
     let y = title(f, '唤醒用哪几样', '今晚定，明早照做');
     y = section(f, y - 8, `起床时间之前（${clock(-WAKE.lead)} 起）`);
@@ -303,13 +415,13 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
   }
   // 6 改一项
   {
-    const f = phone(5, '6', '改一项时问一次');
+    const f = phone(6, '6', '改一项时问一次');
     let y = title(f, '明早的计划', '沿用 12 月 12 日定的');
     y = row(f, y, '起床时间', { value: clock(0), bold: true });
     y = row(f, y, '提前多久开始唤醒', { value: `${WAKE.lead} 分钟` });
     g += T(f.x, y + 14, '推迟时间（分钟）', { size: 11.5 });
     seg(f, y + 22, ['0', '10', '20', '30'], 2);
-    const [px, py] = at(5);
+    const [px, py] = at(6);
     const sy = py + PH - 208;
     g += `<path d="M${px + 0.6} ${sy}h${PW - 1.2}v${208 - 22}a21.4 21.4 0 0 1 -21.4 21.4h${-(PW - 1.2 - 42.8)}a21.4 21.4 0 0 1 -21.4 -21.4Z" fill="#fff" stroke="none"/>`;
     g += L(px, sy, px + PW, sy, { stroke: INK, w: 1.1 });
@@ -321,7 +433,7 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
   }
   // 7 昨晚的记录
   {
-    const f = phone(6, '7', '昨晚的记录');
+    const f = phone(7, '7', '昨晚的记录');
     let y = title(f, '昨晚的记录', '床的每次动作和原因');
     const log = [
       ['22:40', '背板抬起', '按键调整'],
@@ -348,7 +460,7 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
   }
   // 8 设置
   {
-    const f = phone(7, '8', '设置');
+    const f = phone(3, '8', '设置');
     let y = title(f, '设置');
     y = section(f, y - 8, '睡前');
     y = row(f, y, '到约定的时刻放平背板', { toggle: true, sub: '23:30' });
@@ -418,7 +530,7 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
 
 // ───────────────────────── 写出 SVG 与 PNG ─────────────────────────
 for (const [name, p] of files) writeFileSync(join(OUT, `${name}.svg`), p.svg);
-const browsers = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'];
+const browsers = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium', '/opt/pw-browsers/chromium'];
 const exe = browsers.find((b) => existsSync(b));
 if (!exe) console.log('（没有找到 Chrome / Edge，只出 SVG）');
 else {
