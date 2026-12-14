@@ -70,7 +70,7 @@ function diff(st: Stat, s: 'live' | 'empty', n: number) {
   return { d, lo: Math.max(LO, d - half), hi: Math.min(HI, d + half) };
 }
 
-export function CompareChart({ id = 'FIG.12', lang = 'en' }: { id?: string; lang?: Lang }) {
+export function CompareChart({ id = 'FIG.14', lang = 'en' }: { id?: string; lang?: Lang }) {
   const ui = UI[lang];
   const [tip, setTip] = useState<string | null>(null);
   const scenes = (data.scenes as Array<{ people: number; cats: number; guides: Array<{ key: string; metrics: Record<MetricKey, Stat> }> }>).map((sc) => ({

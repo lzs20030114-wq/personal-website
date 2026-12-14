@@ -37,6 +37,33 @@ export async function openSpace(root) {
   }
 }
 
+/**
+ * 案例页用：把一段按纸面配色画的 SVG 换成页面上的 CSS 变量（颜色由页面定，见 components/site/case/figs/sense-figs.css），
+ * 字体交给页面的样式（等宽的字留 class="m"），id 加前缀免得一页里重名。2026-12-14。
+ */
+const WEB_VARS = [
+  [INK, 'var(--sc-ink)'],
+  [MUTE, 'var(--sc-mute)'],
+  [FAINT, 'var(--sc-faint)'],
+  ['#e6e1d6', 'var(--sc-grid)'],
+  ['#efebe3', 'var(--sc-down)'],
+  ['#ddd6c8', 'var(--sc-roof)'],
+  ['#b9b2a6', 'var(--sc-light)'],
+  [ACC, 'var(--sc-acc)'],
+  [PAPER, 'var(--sc-bg)'],
+  ['#fff', 'var(--sc-bg)'],
+  ['#555', 'var(--sc-mute)'],
+  ['#666', 'var(--sc-mute)'],
+  ['#444', 'var(--sc-mute)'],
+];
+export const toWeb = (svg, idPrefix) => {
+  let o = svg.split(` ${FONT}`).join('').split(FONT).join('').split(MONO).join('class="m"');
+  for (const [from, to] of WEB_VARS) o = o.split(`"${from}"`).join(`"${to}"`);
+  // 字的颜色改写成 style：页面的样式表给图里的字统一上色，属性压不过它
+  o = o.replace(/<text\b([^>]*?)\sfill="([^"]*)"/g, '<text$1 style="fill:$2"');
+  return o.replace(/\bid="([^"]+)"/g, `id="${idPrefix}$1"`).replace(/url\(#([^)]+)\)/g, `url(#${idPrefix}$1)`);
+};
+
 /** 一条线、一个点（2026-12-14 从 principle-plain.mjs 搬来，principle-chain.mjs 同用） */
 export const ln = (x1, y1, x2, y2, col, sw, dash = '', op = 1) => `<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke="${col}" stroke-width="${sw}"${dash ? ` stroke-dasharray="${dash}"` : ''}${op < 1 ? ` opacity="${op}"` : ''}/>`;
 export const dot = (x, y, r, fill, stroke = 'none', sw = 0, op = 1) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${fill}"${stroke !== 'none' ? ` stroke="${stroke}" stroke-width="${sw}"` : ''}${op < 1 ? ` opacity="${op}"` : ''}/>`;
@@ -219,6 +246,7 @@ export function makeKit({ L, cams, furn, deployed, topOf, V, AR }) {
   /**
    * 正立面（从 y 的负方向看，横轴与同宽的平面对位；同上搬来）：房间的框、落下的台（台面一条线 + 芯）、摄像头。
    * active = 这一步用到的摄像头（实心）；同一面墙上的两台在立面里重合，编号并排写。opts.halo：编号的字加白描边（不给时与搬来前相同）。
+   * opts.bare：不画落下的台；opts.noHgt：摄像头旁不写离地高度；opts.noLab：编号也不写，由调用的脚本写在框外（2026-12-14 principle-rays.mjs 用，不给时照旧）。
    */
   const elev = (x, y, size, active, opts = {}) => {
     const sc = size / L.roomM;
@@ -227,7 +255,7 @@ export function makeKit({ L, cams, furn, deployed, topOf, V, AR }) {
     const EX = (wx) => x + (wx + half) * sc;
     const EZ = (z) => y + EH - z * sc;
     let s = `<rect x="${x}" y="${f1(y)}" width="${size}" height="${f1(EH)}" fill="#fff" stroke="${INK}" stroke-width="0.7"/>` + ln(x, y + EH, x + size, y + EH, INK, 1.4);
-    for (const u of deployed) s += ln(EX(u.x - L.platR), EZ(topOf(u.i)), EX(u.x + L.platR), EZ(topOf(u.i)), LIGHT, 1.6) + ln(EX(u.x), EZ(topOf(u.i)), EX(u.x), EZ(CEIL), FAINT, 0.7);
+    if (!opts.bare) for (const u of deployed) s += ln(EX(u.x - L.platR), EZ(topOf(u.i)), EX(u.x + L.platR), EZ(topOf(u.i)), LIGHT, 1.6) + ln(EX(u.x), EZ(topOf(u.i)), EX(u.x), EZ(CEIL), FAINT, 0.7);
     for (const side of [-1, 1]) {
       const here = cams.map((c, ci) => ({ c, ci })).filter((k) => Math.sign(k.c.x) === side);
       if (!here.length) continue;
@@ -237,7 +265,7 @@ export function makeKit({ L, cams, furn, deployed, topOf, V, AR }) {
       s += `<rect x="${f1(cx - 5)}" y="${f1(cy - 5)}" width="10" height="10" fill="${on.length ? INK : '#fff'}" stroke="${INK}" stroke-width="0.8"/>`;
       const lab = (on.length ? on : here).map((k) => k.ci + 1).join(' · ');
       const hgt = `${here[0].c.z.toFixed(2)} m`;
-      s += text(cx + (side < 0 ? 11 : -11), cy + 3.5, side < 0 ? `${lab}   ${hgt}` : lab, { size: 9.5, mono: true, anchor: side < 0 ? 'start' : 'end', col: on.length ? INK : MUTE, halo: opts.halo });
+      if (!opts.noLab) s += text(cx + (side < 0 ? 11 : -11), cy + 3.5, side < 0 && !opts.noHgt ? `${lab}   ${hgt}` : lab, { size: 9.5, mono: true, anchor: side < 0 ? 'start' : 'end', col: on.length ? INK : MUTE, halo: opts.halo });
     }
     return { s, EX, EZ, EH };
   };

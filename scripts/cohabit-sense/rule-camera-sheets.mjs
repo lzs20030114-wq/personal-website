@@ -14,12 +14,19 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ACC, FAINT, FONT, INK, MONO, MUTE, PAPER, arrowHead, downArrow, esc, f1, hitRect, makeGlyphAt, makeKit, openSpace, stepCircle, svgToPng, tagW, text, unitTag } from './draw-kit.mjs';
+import { ACC, FAINT, FONT, INK, MONO, MUTE, PAPER, arrowHead, downArrow, esc, f1, hitRect, makeGlyphAt, makeKit, openSpace, stepCircle, svgToPng, tagW, text, toWeb, unitTag } from './draw-kit.mjs';
 import { makeDraw } from '../moments/draw.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const [OUT = join(root, '项目二_感知层/rule-camera'), ONLY = ''] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+// 带 web：另写案例页那张图（components/site/case/figs/CameraCases.tsx）用的数据，每个情形一份
+//   public/work/letting-agent/cameras/NN.json：四幅画面、整间房的平面、判据与干预两张放大的平面（都是 SVG 片段，颜色换成页面的变量），
+//   和页面上的字（中英两份，用页面的说法：访客、布带、单元）。九张图本身照旧，不带 web 时什么都不多写。
+const WEB = argv.includes('web');
+const [OUT = join(root, '项目二_感知层/rule-camera'), ONLY = ''] = argv.filter((a) => a !== 'web');
+const WEBOUT = join(root, 'public/work/letting-agent/cameras');
 mkdirSync(OUT, { recursive: true });
+if (WEB) mkdirSync(WEBOUT, { recursive: true });
 
 const { server, m, solid, S, V, SV } = await openSpace(root);
 try {
@@ -39,7 +46,13 @@ try {
   const MARGIN = BODY_R + UA.PLAN.ATTENTION.clearance;
   const n2 = (v) => v.toFixed(2);
   const n1 = (v) => v.toFixed(1);
-  const mono = (s) => `<tspan ${MONO}>${esc(s)}</tspan>`;
+  // 字写给谁：null = 图版（人 1 / 猫 1，原样）；'zh' | 'en' = 案例页（T 的第三个参数是页面上另用的中文说法，不给就用图版那句）
+  let WT = null;
+  const T = (zh, en, zhWeb) => (WT === null ? zh : WT === 'en' ? en : (zhWeb ?? zh));
+  const mono = (s) => (WT === null ? `<tspan ${MONO}>${esc(s)}</tspan>` : `<b>${esc(s)}</b>`);
+  /** 给案例页画片段时：画面与平面里人和猫的名字写成记号，由页面换成各自语言的字 */
+  let WD = false;
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const degOf = (a) => Math.round((a * 180) / Math.PI);
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -138,18 +151,18 @@ try {
     const spec = buildSpec();
     function buildSpec() {
       const P = PB ? `人 ${PB.n}` : '';
-      const K = CB ? `猫 ${CB.n}` : '';
+      const K = CB ? T(`猫 ${CB.n}`, 'the cat', '猫') : '';
       const node = (i) => ({ x: U(i).x, y: U(i).y, u: i });
       const seatNode = () => ({ x: seat.x, y: seat.y, seat: true });
       const rowLine = (r) => [0, 1, 2].slice(0, room.n).map((k) => node(patch[r * room.n + k]));
       if (c.no === '01')
         return {
           file: '01-idle',
-          title: '没有人，也没有猫',
+          title: T('没有人，也没有猫', 'No one in the room'),
           marks: [],
           line: rowLine(1),
-          judge: { name: '没有一条成立', rows: ['四台的画面里没有检测到人或猫'] },
-          act: { rows: [{ s: '单元都收在天花板下' }] },
+          judge: { name: T('没有一条成立', 'No rule applies'), rows: [T('四台的画面里没有检测到人或猫', 'None of the four views shows a person or a cat')] },
+          act: { rows: [{ s: T('单元都收在天花板下', 'All units stay beneath the ceiling') }] },
           compare: '这个特写的脚本在第 3 s 直接落下一台，演单元自己的动作，没有输入',
         };
       if (c.no === '02') {
@@ -157,15 +170,19 @@ try {
         const tu = script.rising[0];
         return {
           file: '02-cat-on-unit',
-          title: '猫在一台上',
+          title: T('猫在一台上', 'A cat on a unit', '猫在一台单元上'),
           marks: [{ u: cu, kind: 'hold', tag: true }, { u: tu, kind: 'unknown', tag: true }],
           line: rowLine(Math.floor(room.patchOf[cu] / room.n)),
           cSeg: 0,
           judge: {
-            name: '猫在一台上',
-            rows: [`${K} 的位置在第 ${no(cu)} 台的台面范围里`, `背 ${mono(n2(CR.backZ))} m，台面 ${mono(n2(topOf(cu)))} m`, `它要去哪一台，画面里读不出来`],
+            name: T('猫在一台上', 'Cat on a unit', '猫在一台单元上'),
+            rows: [
+              T(`${K} 的位置在第 ${no(cu)} 台的台面范围里`, `The cat’s position falls within the surface of unit ${no(cu)}`, `猫的位置在第 ${no(cu)} 台的台面范围里`),
+              T(`背 ${mono(n2(CR.backZ))} m，台面 ${mono(n2(topOf(cu)))} m`, `Back at ${mono(n2(CR.backZ))} m, surface at ${mono(n2(topOf(cu)))} m`),
+              T(`它要去哪一台，画面里读不出来`, `Which unit it will go to next cannot be read from the views`),
+            ],
           },
-          act: { rows: [{ tag: cu, s: `第 ${no(cu)} 台保持` }, { s: `第 ${no(tu)} 台不先落`, mute: true }] },
+          act: { rows: [{ tag: cu, s: T(`第 ${no(cu)} 台保持`, `Unit ${no(cu)} stays down`) }, { s: T(`第 ${no(tu)} 台不先落`, `Unit ${no(tu)} does not come down in advance`, `第 ${no(tu)} 台不提前落下`), mute: true }] },
           compare: `脚本按真实状态在第 29.0 s 落第 ${no(tu)} 台（猫要去的那一台），读数里没有它的理由`,
         };
       }
@@ -178,7 +195,7 @@ try {
         const len = Math.hypot(h.corridor[2] - h.corridor[0], h.corridor[3] - h.corridor[1]);
         return {
           file: '03-pass',
-          title: '行走，身边与前方的带收开',
+          title: T('行走，身边与前方的带收开', 'Walking: bands nearby and ahead are drawn up', '行走，身边与前方的布带收起'),
           marks: h.units.map((u) => ({ u, kind: 'bands', tag: false })),
           bands: new Set(h.bands),
           held: new Set(h.held ?? []),
@@ -188,10 +205,14 @@ try {
           cSeg: 0,
           hideCatInSection: true,
           judge: {
-            name: '① 路过',
-            rows: [`读成走，速度 ${mono(n2(PR.speed))} m/s`, `带离身体不到 ${mono(n2(MARGIN))} m`, `或带梢在前方 ${mono(n2(len))} m 的路上（按速度外推）`],
+            name: T('① 路过', 'Passing by', '路过'),
+            rows: [
+              T(`读成走，速度 ${mono(n2(PR.speed))} m/s`, `Read as walking, at ${mono(n2(PR.speed))} m/s`),
+              T(`带离身体不到 ${mono(n2(MARGIN))} m`, `Bands less than ${mono(n2(MARGIN))} m from the body`, `布带离身体不到 ${mono(n2(MARGIN))} m`),
+              T(`或带梢在前方 ${mono(n2(len))} m 的路上（按速度外推）`, `or with their tips on the next ${mono(n2(len))} m of the path, extrapolated from the velocity`, `或布带的末端在前方 ${mono(n2(len))} m 的路上（按速度外推）`),
+            ],
           },
-          act: { rows: [{ s: `${h.bands.length} 条带收回，分在 ${h.units.length} 台上`, acc: true }, { s: `猫身下的带不收`, mute: true }] },
+          act: { rows: [{ s: T(`${h.bands.length} 条带收回，分在 ${h.units.length} 台上`, `${plural(h.bands.length, 'band')} drawn up, on ${plural(h.units.length, 'unit')}`, `${h.bands.length} 条布带收起，分在 ${h.units.length} 台单元上`), acc: true }, { s: T(`猫身下的带不收`, `Bands under the cat stay in place`, `猫身下的布带不收`), mute: true }] },
           compare: `脚本此刻收着 ${open.size} 条带，${both} 条与读数要收的相同；脚本按真实路线，读数按速度直线外推`,
           facts: { bands: h.bands.length, held: h.held?.length ?? 0, scriptOpen: open.size, both, corridor: +len.toFixed(2) },
         };
@@ -203,17 +224,21 @@ try {
         const gaps = hs.map((h) => h.gap);
         return {
           file: '04-corner',
-          title: '站着的人身边，台角会顶到他的台不落',
+          title: T('站着的人身边，台角会顶到他的台不落', 'Standing: units whose corners would touch the visitor stay up', '访客站着，台角会碰到他的单元不落下'),
           marks: hs.map((h) => ({ u: h.units[0], kind: 'deny', tag: h.units[0] === tu, gap: h.gap })).sort((a, b) => (b.tag ? 1 : 0) - (a.tag ? 1 : 0)),
           line: [node(CR.unit), node(tu), { x: pp.x, y: pp.y }],
           pSeg: 1,
           cSeg: 0,
           bodyAt: pp,
           judge: {
-            name: '台角',
-            rows: [`读成站，胯 ${mono(n2(PR.hipZ))} m，速度 ${mono(n2(PR.speed))} m/s`, `身边四台落下时，台角离身体中心 ${mono(n2(Math.min(...gaps)))}–${mono(n2(Math.max(...gaps)))} m`, `小于身体半径 ${mono(n2(BODY_R))} m`],
+            name: T('台角', 'Constraint: corner', '约束：台角'),
+            rows: [
+              T(`读成站，胯 ${mono(n2(PR.hipZ))} m，速度 ${mono(n2(PR.speed))} m/s`, `Read as standing: hips at ${mono(n2(PR.hipZ))} m, speed ${mono(n2(PR.speed))} m/s`),
+              T(`身边四台落下时，台角离身体中心 ${mono(n2(Math.min(...gaps)))}–${mono(n2(Math.max(...gaps)))} m`, `If the four units around came down, their corners would be ${mono(n2(Math.min(...gaps)))}–${mono(n2(Math.max(...gaps)))} m from the centre of the body`),
+              T(`小于身体半径 ${mono(n2(BODY_R))} m`, `less than the body radius of ${mono(n2(BODY_R))} m`),
+            ],
           },
-          act: { rows: [{ tag: tu, s: `第 ${hs.map((h) => no(h.units[0])).join(' · ')} 台不落`, acc: true }, { s: `人走开以后才能落`, mute: true }] },
+          act: { rows: [{ tag: tu, s: T(`第 ${hs.map((h) => no(h.units[0])).join(' · ')} 台不落`, `Units ${hs.map((h) => no(h.units[0])).join(' · ')} do not come down`, `第 ${hs.map((h) => no(h.units[0])).join(' · ')} 台不落下`), acc: true }, { s: T(`人走开以后才能落`, `They can come down once the visitor has moved away`, `访客走开以后才能落下`), mute: true }] },
           compare: `脚本里猫要去第 ${no(tu)} 台（画面里读不出来），这台等人第 13 s 走开、第 15.0 s 才落；台角这道检查不用知道是哪台要落`,
           facts: { target: no(tu), gaps: gaps.map((g) => +g.toFixed(3)) },
         };
@@ -226,7 +251,7 @@ try {
         const other = cands.map((k) => k.u).find((u) => u !== su);
         return {
           file: '05-stand-watch',
-          title: '站着注视一只猫满 3 秒，朝他落一台',
+          title: T('站着注视一只猫满 3 秒，朝他落一台', 'Standing and watching a cat for 3 seconds: one more unit comes down toward the visitor', '站着注视一只猫满 3 秒，朝访客落下一台'),
           marks: [{ u: su, kind: 'drop', tag: true }, ...(other !== undefined ? [{ u: other, kind: 'cand', tag: true }] : [])],
           line: [node(cu), node(su), { x: pp.x, y: pp.y }],
           pSeg: 1,
@@ -234,14 +259,21 @@ try {
           gaze: true,
           cands,
           judge: {
-            name: '② 站立注视',
+            name: T('② 站立注视', 'Standing and watching', '站立注视'),
             rows: [
-              `读成站，注视 ${K} 已 ${mono(n1(PR.watchFor))} s（门槛 ${mono(String(C.SEATS.STAND_S))} s）`,
-              `视线偏 ${mono(String(degOf(PR.gazeOff)))}°（±${mono(String(degOf(C.GAZE_HALF.person)))}° 内），相距 ${mono(n2(PR.gazeD))} m（${mono(String(C.GAZE_D))} m 内）`,
-              `猫脚下相邻、离他更近的台：${cands.map((k) => `第 ${no(k.u)} 台 ${mono(n2(k.d))} m`).join('，')}`,
+              T(`读成站，注视 ${K} 已 ${mono(n1(PR.watchFor))} s（门槛 ${mono(String(C.SEATS.STAND_S))} s）`, `Read as standing, watching the cat for ${mono(n1(PR.watchFor))} s (threshold ${mono(String(C.SEATS.STAND_S))} s)`, `读成站，注视猫已 ${mono(n1(PR.watchFor))} s（门槛 ${mono(String(C.SEATS.STAND_S))} s）`),
+              T(
+                `视线偏 ${mono(String(degOf(PR.gazeOff)))}°（±${mono(String(degOf(C.GAZE_HALF.person)))}° 内），相距 ${mono(n2(PR.gazeD))} m（${mono(String(C.GAZE_D))} m 内）`,
+                `Gaze off by ${mono(String(degOf(PR.gazeOff)))}° (within ±${mono(String(degOf(C.GAZE_HALF.person)))}°), ${mono(n2(PR.gazeD))} m apart (within ${mono(String(C.GAZE_D))} m)`,
+              ),
+              T(
+                `猫脚下相邻、离他更近的台：${cands.map((k) => `第 ${no(k.u)} 台 ${mono(n2(k.d))} m`).join('，')}`,
+                `Units next to the cat and nearer to the visitor: ${cands.map((k) => `unit ${no(k.u)} at ${mono(n2(k.d))} m`).join(', ')}`,
+                `与猫相邻、离访客更近的单元：${cands.map((k) => `第 ${no(k.u)} 台 ${mono(n2(k.d))} m`).join('，')}`,
+              ),
             ],
           },
-          act: { rows: [{ tag: su, s: `第 ${no(su)} 台落下，台面 ${n2(topOf(su))} m`, acc: true }, ...(h.tie ? [{ s: `两台一样远，脚本里落的是第 ${no(su)} 台`, mute: true }] : [])] },
+          act: { rows: [{ tag: su, s: T(`第 ${no(su)} 台落下，台面 ${n2(topOf(su))} m`, `Unit ${no(su)} comes down, surface at ${n2(topOf(su))} m`), acc: true }, ...(h.tie ? [{ s: T(`两台一样远，脚本里落的是第 ${no(su)} 台`, `The two are equally far. Unit ${no(su)} is the one that comes down here`, `两台一样远，这里落下的是第 ${no(su)} 台`), mute: true }] : [])] },
           compare: `脚本第 5.0 s 站定、第 8.0 s 落；按读数第 ${n1(run.firedAt)} s 判出（停下后约半秒才读成站）`,
           facts: { firedAt: +run.firedAt.toFixed(2), cands: cands.map((k) => ({ u: no(k.u), d: +k.d.toFixed(3) })), tie: h.tie, judgePick: no(h.units[0]), scriptUnit: no(su) },
         };
@@ -251,15 +283,19 @@ try {
         const g = hits('seatFar')[0];
         return {
           file: '06-table',
-          title: '坐下，面前那台落下当桌子',
+          title: T('坐下，面前那台落下当桌子', 'Sitting down: the unit in front comes down as a tabletop', '坐下，面前的单元落下作桌面'),
           marks: [{ u: tu, kind: 'drop', tag: true }, ...(g ? [{ u: g.units[0], kind: 'cand', tag: false }] : [])],
           line: [node(tu), seatNode()],
           hideCatInSection: true,
           judge: {
-            name: '桌子',
-            rows: [`读成坐，胯 ${mono(n2(PR.hipZ))} m（低于 ${mono(n2(SV.SOLVE.sitHip))} m）`, `胯落在座位 ${seat.i + 1} 上，差 ${mono(n2(PR.seatD))} m`, `这个座位的桌子台事先按家具定好：第 ${no(tu)} 台`],
+            name: T('桌子', 'Tabletop', '桌面'),
+            rows: [
+              T(`读成坐，胯 ${mono(n2(PR.hipZ))} m（低于 ${mono(n2(SV.SOLVE.sitHip))} m）`, `Read as seated: hips at ${mono(n2(PR.hipZ))} m (below ${mono(n2(SV.SOLVE.sitHip))} m)`),
+              T(`胯落在座位 ${seat.i + 1} 上，差 ${mono(n2(PR.seatD))} m`, `Hips over seat ${seat.i + 1}, off by ${mono(n2(PR.seatD))} m`),
+              T(`这个座位的桌子台事先按家具定好：第 ${no(tu)} 台`, `The table unit for this seat is set in advance by the furniture: unit ${no(tu)}`, `这个座位的桌面事先按家具定好：第 ${no(tu)} 台`),
+            ],
           },
-          act: { rows: [{ tag: tu, s: `第 ${no(tu)} 台落下，台面 ${n2(topOf(tu))} m`, acc: true }, ...(g ? [{ s: `同一刻第 ${no(g.units[0])} 台为猫落下，见 08`, mute: true }] : [])] },
+          act: { rows: [{ tag: tu, s: T(`第 ${no(tu)} 台落下，台面 ${n2(topOf(tu))} m`, `Unit ${no(tu)} comes down, surface at ${n2(topOf(tu))} m`), acc: true }, ...(g ? [{ s: T(`同一刻第 ${no(g.units[0])} 台为猫落下，见 08`, `At the same moment unit ${no(g.units[0])} comes down for the cat (see “Taking a seat”)`, `同一刻第 ${no(g.units[0])} 台为猫落下，见「落座」`), mute: true }] : [])] },
           compare: `脚本第 6.0 s 坐下、同一步落桌子；按读数第 ${n1(run.firedAt)} s 判出`,
           facts: { firedAt: +run.firedAt.toFixed(2), table: no(tu), top: topOf(tu) },
         };
@@ -269,17 +305,21 @@ try {
         const du = h.units[0];
         return {
           file: '07-overhead',
-          title: '坐着的人头顶上方那台不落',
+          title: T('坐着的人头顶上方那台不落', 'Seated: the unit above the visitor’s head stays up', '访客坐着，头顶上方的单元不落下'),
           marks: [{ u: du, kind: 'deny', tag: true, gap: h.gap }],
           line: [node(CR.unit), node(du)],
           pSeg: 0,
           cSeg: 0,
           bodyAt: { x: seat.x, y: seat.y },
           judge: {
-            name: '头顶',
-            rows: [`读成坐，在座位 ${seat.i + 1} 上`, `第 ${no(du)} 台落下会盖到座位：台边离身体中心 ${mono(n2(h.gap))} m`, `小于身体半径 ${mono(n2(BODY_R))} m`],
+            name: T('头顶', 'Constraint: overhead', '约束：头顶'),
+            rows: [
+              T(`读成坐，在座位 ${seat.i + 1} 上`, `Read as seated, on seat ${seat.i + 1}`),
+              T(`第 ${no(du)} 台落下会盖到座位：台边离身体中心 ${mono(n2(h.gap))} m`, `Unit ${no(du)} would cover the seat if it came down: its edge would be ${mono(n2(h.gap))} m from the centre of the body`),
+              T(`小于身体半径 ${mono(n2(BODY_R))} m`, `less than the body radius of ${mono(n2(BODY_R))} m`),
+            ],
           },
-          act: { rows: [{ tag: du, s: `第 ${no(du)} 台不落`, acc: true }, { s: `${K} 留在旁边的第 ${no(CR.unit)} 台`, mute: true }] },
+          act: { rows: [{ tag: du, s: T(`第 ${no(du)} 台不落`, `Unit ${no(du)} does not come down`, `第 ${no(du)} 台不落下`), acc: true }, { s: T(`${K} 留在旁边的第 ${no(CR.unit)} 台`, `The cat stays on unit ${no(CR.unit)} beside it`, `猫留在旁边的第 ${no(CR.unit)} 台`), mute: true }] },
           compare: `脚本里这一台整场没有落；猫沿着台朝人走到第 ${no(CR.unit)} 台为止`,
           facts: { deny: no(du), gap: +h.gap.toFixed(3) },
         };
@@ -290,7 +330,7 @@ try {
         const mu = h.path[h.path.length - 1];
         return {
           file: '08-seat-guide',
-          title: '坐着，猫还没到座位前方那台：落通向座位的下一台',
+          title: T('坐着，猫还没到座位前方那台：落通向座位的下一台', 'Seated, the cat not yet on the unit in front of the seat: the next unit toward the seat comes down', '坐着，猫还没到座位前方的单元：落下通向座位的下一台'),
           marks: [{ u: su, kind: 'drop', tag: true }, ...(mu !== su ? [{ u: mu, kind: 'cand', tag: true }] : [])],
           path: h.path,
           front: mu,
@@ -298,10 +338,14 @@ try {
           line: [...h.path.map(node), seatNode()],
           cSeg: 0,
           judge: {
-            name: '③ 落座，猫未到座位前方那台',
-            rows: [`读成坐，在座位 ${seat.i + 1} 上`, `${K} 在第 ${no(CR.unit)} 台，座位前方那台是第 ${no(mu)} 台`, `路：${h.path.map((u) => no(u)).join(' → ')}`],
+            name: T('③ 落座，猫未到座位前方那台', 'Taking a seat', '落座'),
+            rows: [
+              T(`读成坐，在座位 ${seat.i + 1} 上`, `Read as seated, on seat ${seat.i + 1}`),
+              T(`${K} 在第 ${no(CR.unit)} 台，座位前方那台是第 ${no(mu)} 台`, `The cat is on unit ${no(CR.unit)}. The unit in front of the seat is unit ${no(mu)}`, `猫在第 ${no(CR.unit)} 台，座位前方的单元是第 ${no(mu)} 台`),
+              T(`路：${h.path.map((u) => no(u)).join(' → ')}`, `Path: ${h.path.map((u) => no(u)).join(' → ')}`),
+            ],
           },
-          act: { rows: [{ tag: su, s: `第 ${no(su)} 台落下，台面 ${n2(topOf(su))} m`, acc: true }, { s: `一次只落一步`, mute: true }] },
+          act: { rows: [{ tag: su, s: T(`第 ${no(su)} 台落下，台面 ${n2(topOf(su))} m`, `Unit ${no(su)} comes down, surface at ${n2(topOf(su))} m`), acc: true }, { s: T(`一次只落一步`, `One step at a time`), mute: true }] },
           compare: `脚本此刻正在落第 ${no(script.rising[0])} 台（第 17.0 s 起），与读数判出的同一台`,
           facts: { path: h.path.map(no), step: no(su) },
         };
@@ -311,7 +355,7 @@ try {
       const d = Math.hypot(cp.x - seat.x, cp.y - seat.y);
       return {
         file: '09-met',
-        title: '猫到了座位前方那台：保持，不再落新的台',
+        title: T('猫到了座位前方那台：保持，不再落新的台', 'The cat has reached the unit in front of the seat: it stays down, and no new unit comes down', '猫到了座位前方的单元：保持，不再落下新的单元'),
         marks: [{ u: mu, kind: 'hold', tag: true }],
         front: mu,
         rings: true,
@@ -319,10 +363,13 @@ try {
         line: [node(mu), seatNode()],
         cSeg: 0,
         judge: {
-          name: '④ 相遇',
-          rows: [`${K} 读在座位前方那台（第 ${no(mu)} 台）上`, `离座位 ${mono(n2(d))} m，在 ${mono(n1(C.CAT_NEAR))}–${mono(n1(C.BAND.far))} m 之间`],
+          name: T('④ 相遇', 'Encounter', '相遇'),
+          rows: [
+            T(`${K} 读在座位前方那台（第 ${no(mu)} 台）上`, `The cat is read as on the unit in front of the seat (unit ${no(mu)})`, `猫读在座位前方的单元（第 ${no(mu)} 台）上`),
+            T(`离座位 ${mono(n2(d))} m，在 ${mono(n1(C.CAT_NEAR))}–${mono(n1(C.BAND.far))} m 之间`, `${mono(n2(d))} m from the seat, between ${mono(n1(C.CAT_NEAR))} and ${mono(n1(C.BAND.far))} m`),
+          ],
         },
-        act: { rows: [{ tag: mu, s: `第 ${no(mu)} 台保持`, acc: true }, ...(judge.idle.length ? [{ s: `第 ${judge.idle.map(no).join(' · ')} 台没有理由了，收回`, mute: true }] : [])] },
+        act: { rows: [{ tag: mu, s: T(`第 ${no(mu)} 台保持`, `Unit ${no(mu)} stays down`), acc: true }, ...(judge.idle.length ? [{ s: T(`第 ${judge.idle.map(no).join(' · ')} 台没有理由了，收回`, `${judge.idle.length === 1 ? 'Unit' : 'Units'} ${judge.idle.map(no).join(' · ')} ${judge.idle.length === 1 ? 'has' : 'have'} no reason left and ${judge.idle.length === 1 ? 'retracts' : 'retract'}`), mute: true }] : [])] },
         compare: `脚本里猫第 39.5 s 走到这一台；读数在它跨过两台中线时（第 ${n1(judge.firstAt.get('met'))} s）就读成在这台上`,
         facts: { met: no(mu), dist: +d.toFixed(3), metAt: +judge.firstAt.get('met').toFixed(2) },
       };
@@ -391,8 +438,8 @@ try {
         s += kit.imageBody(im, ci, b, { col: INK, sw: 1.15, dot: 1.6 });
         if (!r) continue;
         s += `<rect x="${f1(r.x1)}" y="${f1(r.y1)}" width="${f1(r.x2 - r.x1)}" height="${f1(r.y2 - r.y1)}" fill="none" stroke="${INK}" stroke-width="0.7" stroke-dasharray="3 2"/>`;
-        const lab = b.kind === 'person' ? `人 ${b.n}` : `猫 ${b.n}`;
-        const lw = 30;
+        const lab = WD ? (b.kind === 'person' ? '@P@' : '@C@') : b.kind === 'person' ? `人 ${b.n}` : `猫 ${b.n}`;
+        const lw = WD ? 44 : 30;
         const spots = [
           [r.x1, r.y1 - 4],
           [r.x1, r.y2 + 12],
@@ -417,6 +464,8 @@ try {
           [r0.x2 + 4, my - 7],
           [mx - tw / 2, r0.y1 - 18],
           [mx - tw / 2, r0.y2 + 4],
+          // 案例页的画面小，四边放不下时再试四个角（图版不加，九张图照旧）
+          ...(WD ? [[r0.x1 - tw - 4, r0.y1 - 18], [r0.x2 + 4, r0.y1 - 18], [r0.x1 - tw - 4, r0.y2 + 4], [r0.x2 + 4, r0.y2 + 4]] : []),
         ].map(([tx, ty]) => [Math.max(x + 3, Math.min(x + w - tw - 3, tx)), Math.max(y + 3, Math.min(y + im.h - 17, ty))]);
         const ok = cands.find(([tx, ty]) => !busy.some((o) => hitRect({ x1: tx, x2: tx + tw, y1: ty, y2: ty + 14 }, o))) ?? cands[0];
         s += unitTag(ok[0], ok[1], no(mk.u), accKind(mk.kind));
@@ -452,8 +501,8 @@ try {
         const right = other ? q.x >= other.x : true;
         return text(pl.X(q.x) + (right ? 0.32 : -0.32) * pl.sc, pl.Y(q.y) + 4, str, { size: 10.5, anchor: right ? 'start' : 'end', halo: true });
       };
-      if (pp) s += lab(pp, cp, `人 ${PB.n}`);
-      if (cp) s += lab(cp, pp, `猫 ${CB.n}`);
+      if (pp) s += lab(pp, cp, WD ? '@P@' : `人 ${PB.n}`);
+      if (cp) s += lab(cp, pp, WD ? '@C@' : `猫 ${CB.n}`);
       return s;
     };
 
@@ -874,6 +923,48 @@ try {
       ...(spec.facts ?? {}),
     };
     console.log(JSON.stringify(fact));
+    if (WEB) {
+      // 案例页那张图：四幅画面排成一排，下面是整间房的平面、判据、干预三张（剖面不上页面）。字由页面排，这里只给片段和两种语言的句子
+      const readText = () => {
+        if (!PB && !CB) return [];
+        const rows = [];
+        if (PB) {
+          const items = [PR.hipZ !== null ? T(`胯 ${mono(n2(PR.hipZ))} m`, `hips at ${mono(n2(PR.hipZ))} m`) : T(`头 ${mono(n2(PR.headZ ?? 0))} m`, `head at ${mono(n2(PR.headZ ?? 0))} m`), T(`速度 ${mono(n2(PR.speed))} m/s`, `speed ${mono(n2(PR.speed))} m/s`), T(`${PR.cams.length} 台摄像头看见`, `seen by ${plural(PR.cams.length, 'camera')}`)];
+          if (PR.seat !== null) items.push(T(`在座位 ${PR.seat + 1} 上（差 ${mono(n2(PR.seatD))} m）`, `on seat ${PR.seat + 1} (off by ${mono(n2(PR.seatD))} m)`));
+          else if (PR.watching !== null && PR.gazeOff !== null) items.push(T(`视线朝着猫，偏 ${mono(String(degOf(PR.gazeOff)))}°，已 ${mono(n1(PR.watchFor))} s`, `looking toward the cat, off by ${mono(String(degOf(PR.gazeOff)))}°, for ${mono(n1(PR.watchFor))} s`));
+          rows.push({ who: T('访客', 'Visitor'), state: { walk: T('走', 'walking'), stand: T('站', 'standing'), sit: T('坐', 'seated') }[PR.posture] ?? T('看不清', 'unclear'), items });
+        }
+        if (CB) {
+          const where = CR.unit >= 0 ? T(`在第 ${no(CR.unit)} 台上`, `on unit ${no(CR.unit)}`) : CR.place === 'furniture' ? T('在家具上', 'on furniture') : T('在地面', 'on the floor');
+          rows.push({ who: T('猫', 'Cat'), state: { walk: T('走', 'walking'), stand: T('站', 'standing'), sit: T('坐', 'sitting'), lie: T('趴', 'lying') }[CR.posture] ?? T('看不清', 'unclear'), items: [T(`背 ${mono(n2(CR.backZ ?? 0))} m`, `back at ${mono(n2(CR.backZ ?? 0))} m`), where, T(`${CR.cams.length} 台摄像头看见`, `seen by ${plural(CR.cams.length, 'camera')}`)] });
+        }
+        return rows;
+      };
+      // 片段按页面上显示的大小画（四幅画面一排、三张平面一排，各约 240 / 320 宽），字才是原大
+      const CW = 244;
+      const RS = 320;
+      const ZS = 320;
+      const frag = (svgPart, w, h) => ({ w, h: +h.toFixed(1), svg: toWeb(svgPart, `cc${c.no}-`) });
+      WD = true;
+      const web = {
+        no: c.no,
+        key: c.key,
+        t: +run.t.toFixed(2),
+        cams: [0, 1, 2, 3].map((ci) => frag(camImage(ci, 0, 0, CW), CW, CW / AR)),
+        room: frag(roomPlan(0, 0, RS), RS, RS),
+        judge: frag(zoomPlan(0, 0, ZS, 'judge'), ZS, ZS),
+        act: frag(zoomPlan(0, 0, ZS, 'act'), ZS, ZS),
+        text: {},
+      };
+      WD = false;
+      for (const lang of ['zh', 'en']) {
+        WT = lang;
+        const sp = buildSpec();
+        web.text[lang] = { title: sp.title, read: readText(), judge: sp.judge, act: sp.act.rows.map((r) => ({ s: r.s, ...(r.tag !== undefined ? { tag: no(r.tag) } : {}), ...(r.acc ? { acc: true } : {}), ...(r.mute ? { mute: true } : {}) })) };
+        WT = null;
+      }
+      writeFileSync(join(WEBOUT, `${c.no}.json`), JSON.stringify(web) + '\n');
+    }
     return fact;
   };
 
