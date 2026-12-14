@@ -3,10 +3,11 @@
 // 四张（出图原则：只画平面的图，黑白为主，石板蓝只给这张图要读者盯住的那一样，图上少写字；线框里的字是界面上的字）：
 //   app-flow        一天里 App、床边按键、床三者各管什么，规则怎么存到床上、记录怎么回到 App
 //   app-routes      页面分两路（作者 2026-12-14）：初始设置设一次不变，每天睡前的闹钟设置每天可能改；从哪里进、规则怎么到床上
-//   app-wireframes  八屏线框，按两路排：初始设置 1、2、3、8 · 每天睡前的闹钟设置 4、5、6 · 昨晚的记录 7。屏号不变
+//   app-wireframes  线框，按两路排：初始设置 1、2、3、8 · 每天睡前的闹钟设置 4、5（旁边一格画这两屏上怎么操作）· 昨晚的记录 7。
+//                   第 6 屏 12-14 撤掉、号空着，其余屏号不变
 //   wake-combos     灯光、振动、声音、床体动作四样任选的十五种组合：各自在什么时候动、到点的保底是什么、有没有叫醒数据
 //
-// 举例的那个早上（起床时间 7:30、提前 30 分钟、推迟时间 10 分钟、7:26 体动、7:33 按键、7:43 离开床）取站上同一份
+// 举例的那个早上（在 7:00–7:30 之间唤醒、最晚推迟到 7:40、7:26 体动、7:33 按键、7:43 离开床）取站上同一份
 // src/lib/site/case-sleep.ts 的 WAKE / clock / snoozeEnd。组合有没有数据照 reports/唤醒方式组合研究.md「十五种组合」一表。
 //
 // 用法：node scripts/sleep-app/draft.mjs [输出目录=项目三_App]
@@ -109,7 +110,7 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
 {
   const W = 1120, H = 470;
   const x0 = 150, colW = 186, y0 = 92, rowH = 104;
-  const cols = ['白天', '睡前', '夜里', `早上，${clock(-WAKE.lead)} 起`, '离开床以后'];
+  const cols = ['白天', '睡前', '夜里', `唤醒时期，${clock(-WAKE.lead)} 起`, '离开床以后'];
   const lanes = ['手机 App', '床边按键', '床'];
   let g = head(W, H);
   g += T(40, 34, '一天里 App、床边按键、床各管什么', { size: 14, bold: true });
@@ -133,8 +134,8 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
     return s;
   };
   // 手机 App
-  g += cell(0, 0, ['起床时间，提前多久', '推迟时间', '唤醒用哪几样'], { acc: true });
-  g += cell(1, 0, ['看明早的计划', '改一项：只改明早', '还是以后都这样'], { acc: true });
+  g += cell(0, 0, ['在哪段时间里唤醒', '最晚推迟到几点', '唤醒用哪几样'], { acc: true });
+  g += cell(1, 0, ['看明早的计划', '改过以后：只改明早', '还是以后都这样'], { acc: true });
   g += cell(2, 0, [], { none: true, note: '不发通知' });
   g += cell(3, 0, [], { none: true, note: '不能在这里停止唤醒' });
   g += cell(4, 0, ['昨晚的记录', '每次动作和原因', '「这个不对」'], { acc: true });
@@ -147,7 +148,7 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
   // 床
   g += cell(0, 2, ['把规则存在本地', '断网照常'], {});
   g += cell(1, 2, ['灯变暗，背板放平', '判定入睡'], {});
-  g += cell(2, 2, ['不动，不发声，不发光', '起夜时床下亮灯'], {});
+  g += cell(2, 2, ['不动，不发声，不发光', '下床时起夜灯亮'], {});
   g += cell(3, 2, ['灯、振动、声音', '一次床体动作', '到点的保底'], {});
   g += cell(4, 2, ['唤醒结束', '把记录交给 App'], {});
   // 规则往下存，记录往上交
@@ -169,8 +170,8 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
 }
 
 // ───────────────────────── 1b. 页面分两路 ─────────────────────────
-// 作者 2026-12-14：设一次就不变的设置归一路（从哪边下床、哪些灯亮），每天睡前可能改的闹钟设置归另一路（第 4、5、6 屏）。
-// 屏号沿用八屏线框的。昨晚的记录只看不设，不在两路里。
+// 作者 2026-12-14：设一次就不变的设置归一路（从哪边下床、哪些灯亮），每天睡前可能改的闹钟设置归另一路（第 4、5 屏；第 6 屏同日撤掉，
+// 它管的「只改明早，还是以后都这样」收进第 4 屏）。屏号沿用线框的。昨晚的记录只看不设，不在两路里。
 // 实心圆点（从哪里进）和「第 3 屏没同意的，第 5 屏选不了」是模型按这句话推的，作者没有单独说过。
 {
   const W = 1120, H = 668;
@@ -181,7 +182,7 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
   const D = { y: 500, h: 112, top: 530, ch: 72 };
   let g = head(W, H);
   g += T(40, 34, 'App 的页面分两路', { size: 14, bold: true });
-  g += T(40, 52, '设一次就不变的归一路，每天睡前可能改的闹钟设置归另一路。屏号同八屏线框', { size: 10, fill: MUTE });
+  g += T(40, 52, '设一次就不变的归一路，每天睡前可能改的闹钟设置归另一路。屏号同线框，第 6 屏撤掉、号空着', { size: 10, fill: MUTE });
   /** 一路的外框与左边的名字 */
   const lane = (o, tag, title, sub, acc) => {
     let s = R(CX, o.y, CR - CX, o.h, { rx: 6, stroke: HAIR, w: 0.8 });
@@ -211,7 +212,7 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
   // 第一路：初始设置
   g += lane(A, '第一路', ['初始设置'], '设一次，之后不变');
   g += cap(COL[0], A, '第一次打开时走一遍') + entry(COL[0], mid(A));
-  g += card(COL[0], A, '1', '连上床', ['床头灯、振动、声音、', '背板和腿板、起夜光', '各试一次']) + next(COL[0], mid(A));
+  g += card(COL[0], A, '1', '连上床', ['床头灯、振动、声音、', '背板和腿板、起夜灯', '各试一次']) + next(COL[0], mid(A));
   g += card(COL[1], A, '2', '下床的一侧', ['左侧或右侧']) + next(COL[1], mid(A));
   {
     // 两张小的床的平面：往左下床、往右下床
@@ -221,22 +222,15 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
       g += L(cx + side * 3, cy + 5, cx + side * 26, cy + 5, { end: true, w: 1 });
     });
   }
-  g += card(COL[2], A, '3', '床自己做的动作', ['◦早上的床体动作', '到约定的时刻放平背板', '半躺着睡着时慢慢放平', '起夜时床下亮灯']);
+  g += card(COL[2], A, '3', '床自动做的事', ['睡前：灯变暗、背板放平', '夜里：背板放平、起夜灯', '◦唤醒时期：床体动作', '唤醒时期：到点的保底']);
   g += cap(COL[3], A, '想改的时候从「设置」进') + entry(COL[3], mid(A));
-  g += card(COL[3], A, '8', '设置', ['第 2、3 屏的各项', '床自己做的动作全部关掉', '记录，导出或删除']);
+  g += card(COL[3], A, '8', '设置', ['第 2、3 屏的各项', '自动做的事全部关掉', '记录，导出或删除']);
 
   // 第二路：每天睡前的闹钟设置
   g += lane(B, '第二路', ['每天睡前的', '闹钟设置'], '每天都可能改', true);
   g += cap(COL[0], B, '睡前打开，先到这一屏') + entry(COL[0], mid(B));
-  g += card(COL[0], B, '4', '明早的计划', ['起床时间', '提前多久开始唤醒', '推迟时间', '唤醒用哪几样  ›'], true) + next(COL[0], mid(B), true);
-  g += card(COL[1], B, '5', '唤醒用哪几样', ['灯光渐亮', '间隔的弱振动', '旋律', '◦床体动作一次', '到点的保底'], true) + next(COL[1], mid(B), true);
-  g += card(COL[2], B, '6', '改一项时问一次', ['只改明早', '以后都这样'], true);
-  {
-    // 在第 4 屏上改一项，也先到第 6 屏
-    const ey = B.top + B.ch + 10;
-    g += `<path d="M${COL[0] + CW / 2} ${B.top + B.ch}V${ey}H${COL[2] + CW / 2}V${B.top + B.ch + 2}" fill="none" stroke="${ACC}" stroke-width="1" marker-end="url(#arrA)"/>`;
-    g += T(COL[1] + CW / 2, ey + 13, '改任何一项，都先到第 6 屏', { size: 9.5, fill: ACC, anchor: 'middle' });
-  }
+  g += card(COL[0], B, '4', '明早的计划', ['在哪段时间里唤醒', '最晚推迟到几点', '改过以后：只改明早，', '还是以后都这样', '唤醒用哪几样  ›'], true) + next(COL[0], mid(B), true);
+  g += card(COL[1], B, '5', '唤醒用哪几样', ['四块，点一下选上或取消', '灯光 · 振动 · 声音', '◦床体动作'], true);
   {
     // 第 3 屏没同意的那一样，第 5 屏选不了
     const gy = (A.y + A.h + B.y) / 2, x3 = COL[2] + CW / 2, x5 = COL[1] + CW / 2;
@@ -256,7 +250,7 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
     g += T(bx, by - 8, '床', { size: 14, bold: true, anchor: 'middle' });
     g += T(bx, by + 12, '规则存在本地', { size: 9.5, fill: MUTE, anchor: 'middle' }) + T(bx, by + 26, '断网照常', { size: 9.5, fill: MUTE, anchor: 'middle' });
     g += dashA(`M${COL[3] + CW + 3} ${mid(A)}H${bedX - 2}`) + T((COL[3] + CW + bedX) / 2, mid(A) - 7, '规则', { size: 9.5, fill: ACC, anchor: 'middle' });
-    g += dashA(`M${COL[2] + CW + 3} ${mid(B)}H${bedX - 2}`) + T((COL[3] + CW / 2), mid(B) - 7, '存到床上', { size: 9.5, fill: ACC, anchor: 'middle' });
+    g += dashA(`M${COL[1] + CW + 3} ${mid(B)}H${bedX - 2}`) + T((COL[3] + CW / 2), mid(B) - 7, '存到床上', { size: 9.5, fill: ACC, anchor: 'middle' });
     g += dashA(`M${bx} ${B.y + B.h}V${mid(D)}H${COL[0] + CW + 3}`) + T(bx - 6, (B.y + B.h + mid(D)) / 2 + 2, '记录', { size: 9.5, fill: ACC, anchor: 'end' });
   }
 
@@ -268,14 +262,23 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
   files.push(['app-routes', { W, H, svg: g + '</svg>' }]);
 }
 
-// ───────────────────────── 2. 八屏线框 ─────────────────────────
-// 按作者 2026-12-14 分的两路排：上排 = 初始设置（第 1、2、3、8 屏），下排 = 每天睡前的闹钟设置（第 4、5、6 屏）与昨晚的记录（第 7 屏）。屏号不变。
+// ───────────────────────── 2. 线框 ─────────────────────────
+// 按作者 2026-12-14 分的两路排：上排 = 初始设置（第 1、2、3、8 屏），下排 = 每天睡前的闹钟设置（第 4、5 屏，旁边一格画这两屏上怎么操作）与昨晚的记录（第 7 屏）。
+// 同日作者看过第一版线框后的四条意见，这一版照改：
+//   第 3 屏  每一项先说在哪个时期、再说是哪样功能（睡前 / 夜里 / 唤醒时期），不写成情景句
+//   第 4 屏  不写死一个起床时间加「提前多久」：一根时间条，用户在上面选一段，在这段时间里唤醒；后面接一段更灰的条，设推迟时间
+//   第 5 屏  灯光、振动、声音、床体动作做成四块去选，不做成一条一条的开关
+//   第 6 屏  和第 4 屏看不出区别。它本来是第 4 屏上改过以后的一问（只改明早，还是以后都这样），撤掉、号空着，那一问收进第 4 屏
+// 时间条只换了表示法，时序没有变：这一段的左头 = 起床时间前 lead 分钟（灯开始亮），右头 = 起床时间（到点），灰条的右头 = 最晚再叫一次的时刻。
+// 到点的保底放在第 3、8 屏是模型的建议（规划稿第 7 节第 13 条），作者还没定。
 {
-  const PW = 250, PH = 520, GAP = 34, MX = 44, TOP = 66, HEAD = 50, CAP = 42;
+  const PW = 250, PH = 520, GAP = 34, MX = 44, TOP = 82, HEAD = 50, CAP = 42;
   const W = MX * 2 + PW * 4 + GAP * 3, H = TOP + (HEAD + PH + CAP) * 2 + 6;
+  const GREY = '#b9b3a6';
   let g = head(W, H);
-  g += T(MX, 34, 'App 的八屏线框，按两路排', { size: 14, bold: true });
-  g += T(MX, 52, `屏号没有变。时刻为举例：起床时间 ${clock(0)}，提前 ${WAKE.lead} 分钟，推迟时间 ${WAKE.limit} 分钟。线框由模型画，界面稿由作者出`, { size: 10, fill: MUTE });
+  g += T(MX, 34, 'App 的线框，按两路排', { size: 14, bold: true });
+  g += T(MX, 52, '第 6 屏撤掉、号空着：它是第 4 屏上改过以后的一问，不是另一页。其余屏号没有变', { size: 10, fill: MUTE });
+  g += T(MX, 67, `时刻为举例：在 ${clock(-WAKE.lead)}–${clock(0)} 之间唤醒，最晚推迟到 ${clock(WAKE.limit)}。到点的保底放在第 3、8 屏是模型的建议，作者还没定。线框由模型画，界面稿由作者出`, { size: 10, fill: MUTE });
   /** 第 k 个位置（0–3 上排，4–7 下排）的左上角 */
   const at = (k) => [MX + (PW + GAP) * (k % 4), TOP + HEAD + (HEAD + PH + CAP) * Math.floor(k / 4)];
   /** 一排上面的名字：从第 k0 个位置到第 k1 个位置 */
@@ -328,6 +331,11 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
     });
     return y + 34;
   };
+  /** 一个勾选的小片（到点的保底用） */
+  const chip = (xr, y, s, on) => {
+    const w = s.length * 9.5 + 12;
+    return [R(xr - w, y, w, 18, { rx: 9, fill: on ? ACC_L : '#fff', stroke: on ? ACC : INK, w: 0.9 }) + T(xr - w / 2, y + 12.5, s, { size: 9.5, anchor: 'middle' }), xr - w - 4];
+  };
   /** 床的平面小图：人往哪一侧下床（side = 1 右，−1 左） */
   const bedPlan = (cx, cy, side, sel) => {
     let s = R(cx - 26, cy - 40, 52, 80, { rx: 3, fill: sel ? ACC_L : '#fff', stroke: sel ? ACC : INK, w: sel ? 1.2 : 0.9 });
@@ -336,100 +344,206 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
     s += L(x1, cy + 8, x2, cy + 8, { stroke: sel ? ACC : INK, w: 1.2 }).replace('/>', ` marker-end="url(#${sel ? 'arrA' : 'arr'})"/>`);
     return s;
   };
+  /** 四样各一个图标，画在 (cx, cy)，占 s 见方 */
+  const icon = (kind, cx, cy, s, col, w = 1.4) => {
+    const n = (v) => v.toFixed(1);
+    const P = (d) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (kind === 'light') {
+      let d = '';
+      for (let k = 0; k < 8; k++) {
+        const a = (Math.PI / 4) * k, c = Math.cos(a), si = Math.sin(a);
+        d += `M${n(cx + c * s * 0.34)} ${n(cy + si * s * 0.34)}L${n(cx + c * s * 0.5)} ${n(cy + si * s * 0.5)}`;
+      }
+      return C(cx, cy, s * 0.2, { stroke: col, w }) + P(d);
+    }
+    if (kind === 'vibe') {
+      const u = s * 0.25;
+      const wave = (dy) => `M${n(cx - s * 0.5)} ${n(cy + dy)}q${n(u / 2)} ${n(-s * 0.26)} ${n(u)} 0t${n(u)} 0t${n(u)} 0t${n(u)} 0`;
+      return P(wave(-s * 0.17) + wave(s * 0.17));
+    }
+    if (kind === 'sound') {
+      const x0 = cx - s * 0.46, x1 = cx - s * 0.26, x2 = cx - s * 0.04, ax = cx + s * 0.04, a = Math.PI / 4.2;
+      const body = `M${n(x0)} ${n(cy - s * 0.12)}H${n(x1)}L${n(x2)} ${n(cy - s * 0.32)}V${n(cy + s * 0.32)}L${n(x1)} ${n(cy + s * 0.12)}H${n(x0)}Z`;
+      const arc = (r) => `M${n(ax + r * Math.cos(a))} ${n(cy - r * Math.sin(a))}A${n(r)} ${n(r)} 0 0 1 ${n(ax + r * Math.cos(a))} ${n(cy + r * Math.sin(a))}`;
+      return P(body + arc(s * 0.22) + arc(s * 0.42));
+    }
+    // 床的侧面：上身抬起，膝拱起，下面是床架
+    const pts = [[-0.5, -0.3], [-0.1, 0.08], [0.2, -0.04], [0.52, 0.08]].map(([a, b]) => `${n(cx + a * s)} ${n(cy + b * s)}`);
+    return P(`M${pts.join('L')}`) + P(`M${n(cx - s * 0.52)} ${n(cy + s * 0.26)}H${n(cx + s * 0.54)}M${n(cx - s * 0.44)} ${n(cy + s * 0.26)}v${n(s * 0.12)}M${n(cx + s * 0.46)} ${n(cy + s * 0.26)}v${n(s * 0.12)}`);
+  };
+  /** 四样里的一块。state：'on' 选上 · 'off' 没选 · 'no' 初始设置里没同意、选不了。高过 80 的是大块（带一行小字和右上角的勾） */
+  const tile = (x, y, w, h, c, state, o = {}) => {
+    const on = state === 'on', no = state === 'no', big = h > 80;
+    const col = on ? ACC : no ? MUTE : INK;
+    let s = R(x, y, w, h, { rx: big ? 8 : 6, fill: on ? ACC_L : '#fff', stroke: col, w: on ? 1.2 : 0.9, dash: no ? '3 3' : undefined });
+    s += icon(c.key, x + w / 2, y + (big ? h * 0.36 : h * 0.37), big ? 40 : 20, col, big ? 1.6 : 1.2);
+    s += T(x + w / 2, y + (big ? h - 34 : h - 9), c.zh, { size: big ? 13 : 9.5, bold: big, anchor: 'middle', fill: no ? MUTE : INK });
+    if (big && o.sub) s += T(x + w / 2, y + h - 17, o.sub, { size: 9.5, fill: MUTE, anchor: 'middle' });
+    if (big || o.mark) {
+      const mx = x + w - (big ? 15 : 11), my = y + (big ? 15 : 11), r = big ? 7 : 5;
+      s += on
+        ? C(mx, my, r, { fill: ACC, stroke: ACC }) + `<path d="M${(mx - r * 0.46).toFixed(1)} ${(my + 0.2).toFixed(1)}l${(r * 0.33).toFixed(1)} ${(r * 0.35).toFixed(1)}l${(r * 0.6).toFixed(1)} ${(-r * 0.7).toFixed(1)}" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>`
+        : C(mx, my, r, { fill: '#fff', stroke: no ? HAIR : MUTE, w: 0.9 });
+    }
+    return s;
+  };
+  /**
+   * 时间条。石板蓝的一段（a…b）= 在这段时间里唤醒，后面接一段更灰的（b…b+lim）= 推迟时间。分钟数以举例的起床时间为 0。
+   * 三个圆点是能拖的地方。返回画好的条和分钟数到横坐标的换算。
+   */
+  const timeBar = (x, y, w, h, a, b, lim, o = {}) => {
+    const t0 = o.t0 ?? -60, t1 = o.t1 ?? 40, X = (t) => x + ((t - t0) / (t1 - t0)) * w;
+    let s = R(x, y, w, h, { rx: 4, fill: SOFT, stroke: HAIR, w: 0.8 });
+    for (let t = Math.ceil(t0 / 10) * 10; t <= t1; t += 10) {
+      const major = ((t % 30) + 30) % 30 === 0;
+      s += L(X(t), y + h + 2, X(t), y + h + (major ? 8 : 5), { stroke: major ? INK : HAIR, w: 0.8 });
+      if (major && o.labels !== false) s += T(X(t), y + h + 20, clock(t), { size: 9.5, fill: MUTE, anchor: t === t0 ? 'start' : 'middle' });
+    }
+    s += R(X(a), y, X(b) - X(a), h, { fill: ACC, stroke: ACC, w: 0.8 });
+    if (lim > 0) s += R(X(b), y, X(b + lim) - X(b), h, { fill: GREY, stroke: GREY, w: 0.8 });
+    const r = h > 30 ? 7 : 5.5;
+    s += C(X(a), y + h / 2, r, { fill: '#fff', stroke: ACC, w: 1.5 }) + C(X(b), y + h / 2, r, { fill: '#fff', stroke: ACC, w: 1.5 });
+    s += C(X(b + lim), y + h / 2, r - 1.5, { fill: '#fff', stroke: MUTE, w: 1.3 });
+    return { svg: s, X };
+  };
+  /** 一个圆点上面的左右箭头：这里能拖 */
+  const drag = (x, y, acc) => `<path d="M${(x - 10).toFixed(1)} ${y.toFixed(1)}H${(x + 10).toFixed(1)}" fill="none" stroke="${acc ? ACC : INK}" stroke-width="1.1" marker-start="url(#${acc ? 'arrA' : 'arr'})" marker-end="url(#${acc ? 'arrA' : 'arr'})"/>`;
 
-  // 1 首次设置：连上床，各试一次
+  // 1 初始设置：连上床，各试一次
   {
-    const f = phone(0, '1', '首次设置：连上床');
+    const f = phone(0, '1', '初始设置：连上床');
     let y = title(f, '连上床', '每样试一次，你在旁边时才动');
     y = row(f, y, '床头灯', { value: '试过了', fill: MUTE });
     y = row(f, y, '振动', { value: '试过了', fill: MUTE });
     y = row(f, y, '声音', { value: '试过了', fill: MUTE });
     y = row(f, y, '背板和腿板', { value: '试一下', bold: true, fill: ACC, sub: '腿、上身、侧翻各动一次，随时能停' });
-    y = row(f, y, '床下的起夜光', { value: '还没试', fill: MUTE });
+    y = row(f, y, '起夜灯', { value: '还没试', fill: MUTE });
     g += T(f.x, y + 22, '规则存在床上。以后断网，床照常工作。', { size: 9.5, fill: MUTE });
     button(f, '下一步');
   }
-  // 2 首次设置：下床在哪一侧。起床时间、提前多久每天可能改，归第二路（第 4 屏），这里不再问
+  // 2 初始设置：下床在哪一侧
   {
-    const f = phone(1, '2', '首次设置：下床的一侧');
-    const y = title(f, '你从哪一侧下床', '早上的床体动作往这一侧翻');
+    const f = phone(1, '2', '初始设置：下床的一侧');
+    const y = title(f, '你从哪一侧下床', '唤醒时期的床体动作往这一侧翻');
     const cy = y + 54;
     g += bedPlan(f.x + f.w * 0.25, cy, -1, false) + bedPlan(f.x + f.w * 0.75, cy, 1, true);
     g += T(f.x + f.w * 0.25, cy + 60, '左侧', { size: 11, anchor: 'middle' }) + T(f.x + f.w * 0.75, cy + 60, '右侧', { size: 11, anchor: 'middle', bold: true, fill: ACC });
     rule(f, cy + 76);
     button(f, '下一步');
   }
-  // 3 首次设置：哪些动作床会自己做
+  // 3 初始设置：床自动做的事。按时期分三组，从上到下就是一晚的先后；每一项的名字是功能，小字是它做什么
   {
-    const f = phone(2, '3', '首次设置：床自己做的动作');
-    let y = title(f, '这些动作床会自己做', '每一项都要你事先同意');
-    y = row(f, y, '早上的床体动作', { toggle: true, sub: '腿、上身、侧翻，做完放平' });
-    y = row(f, y, '到约定的时刻放平背板', { toggle: true, sub: '23:30，灯同时变暗' });
-    y = row(f, y, '半躺着睡着时慢慢放平', { toggle: true, sub: '只做一次' });
-    y = row(f, y, '起夜时床下亮灯', { toggle: true, sub: '回到床上就灭' });
-    g += T(f.x, y + 20, '床做完自动动作以后，按床边的撤销键', { size: 9.5, fill: MUTE });
-    g += T(f.x, y + 34, '可以退回。撤销键只在睡前有效。', { size: 9.5, fill: MUTE });
+    const f = phone(2, '3', '初始设置：床自动做的事');
+    let y = title(f, '床自动做的事', '分三个时期。每一项都要你同意');
+    const lx = f.x + 3, gx = f.x + 14, gw = f.w - 14 + 6;
+    const y0 = y + 6;
+    /** 一个时期：左边时间线上的一个点，右边一组 */
+    const group = (yy, name, hint, items) => {
+      const h = 26 + items.length * 40 + 2;
+      g += C(lx, yy + 13, 3.5, { fill: INK });
+      g += R(gx, yy, gw, h, { rx: 6, fill: '#fff', stroke: INK, w: 0.8 });
+      g += T(gx + 8, yy + 17, name, { size: 11.5, bold: true }) + T(gx + gw - 8, yy + 17, hint, { size: 9.5, fill: MUTE, anchor: 'end' });
+      items.forEach(([label, sub, ctl], i) => {
+        const iy = yy + 26 + 40 * i;
+        g += L(gx, iy, gx + gw, iy, { stroke: HAIR, w: 0.7 });
+        g += T(gx + 8, iy + 17, label, { size: 11.5 }) + T(gx + 8, iy + 31, sub, { size: 9.5, fill: MUTE });
+        if (ctl === true || ctl === false) g += toggle(gx + gw - 38, iy + 12, ctl);
+        else {
+          let xr = gx + gw - 8;
+          ctl.slice().reverse().forEach((s) => {
+            const [svg, nx] = chip(xr, iy + 11, s, true);
+            g += svg;
+            xr = nx;
+          });
+        }
+      });
+      return yy + h + 10;
+    };
+    y = group(y, '睡前', '到 23:30', [['床头灯变暗，背板放平', '提醒该睡了。可按撤销键退回', true]]);
+    y = group(y, '夜里', '入睡以后', [
+      ['睡着后放平背板', '还半躺着就睡着时，慢慢放平', true],
+      ['起夜灯', '下床时床下亮起，回床熄灭', true],
+    ]);
+    y = group(y, '唤醒时期', `${clock(-WAKE.lead)} – ${clock(0)}`, [
+      ['床体动作', '抬腿、抬上身、向下床一侧翻', true],
+      ['到点还没醒', '至少留一样', ['保底铃声', '强振动']],
+    ]);
+    g += L(lx, y0 + 7, lx, y - 10 - 20, { stroke: INK, w: 0.9 }).replace('/>', ' marker-end="url(#arr)"/>');
     button(f, '完成');
   }
-  // 4 明早的计划
+  // 4 明早的计划：一根时间条。选一段，在这段时间里唤醒；后面更灰的一段是推迟时间
   {
     const f = phone(4, '4', '明早的计划');
     let y = title(f, '明早的计划', '沿用 12 月 12 日定的');
-    y = row(f, y, '起床时间', { value: clock(0), bold: true });
-    y = row(f, y, '提前多久开始唤醒', { value: `${WAKE.lead} 分钟` });
-    g += T(f.x, y + 14, '推迟时间（分钟）', { size: 11.5 });
-    y = seg(f, y + 22, ['0', '10', '20', '30'], [0, 10, 20, 30].indexOf(WAKE.limit));
-    rule(f, y);
-    y = row(f, y + 2, '唤醒用哪几样', { value: '四样都用  ›', fill: ACC, bold: true });
-    y = section(f, y + 2, '床会做什么');
-    const list = [
-      [clock(-WAKE.lead), '灯开始变亮，间隔弱振动'],
-      ['有动静时', '旋律，床体动作一次'],
-      [clock(0), '还没醒：保底铃声，强振动'],
-      [`最晚 ${clock(WAKE.limit)}`, '推迟结束，再叫一次'],
-    ];
-    list.forEach(([t, s], i) => {
-      g += T(f.x, y + 14 + 30 * i, t, { size: 10, fill: MUTE }) + T(f.x, y + 27 + 30 * i, s, { size: 10.5 });
-    });
-    g += T(f.x + f.w / 2, f.bottom - 4, '已存到床上', { size: 10, fill: MUTE, anchor: 'middle' });
+    const cx = f.x + f.w / 2;
+    g += T(cx, y + 40, `${clock(-WAKE.lead)} – ${clock(0)}`, { size: 30, bold: true, anchor: 'middle' });
+    g += T(cx, y + 60, '在这段时间里唤醒', { size: 10.5, fill: MUTE, anchor: 'middle' });
+    const by = y + 86;
+    g += timeBar(f.x, by, f.w, 40, -WAKE.lead, 0, WAKE.limit).svg;
+    const ly = by + 40 + 46;
+    g += R(f.x, ly - 9, 12, 10, { rx: 2, fill: ACC, stroke: ACC }) + T(f.x + 17, ly, '唤醒', { size: 10.5 });
+    g += R(f.x + 56, ly - 9, 12, 10, { rx: 2, fill: GREY, stroke: GREY }) + T(f.x + 73, ly, `推迟，最晚到 ${clock(WAKE.limit)}`, { size: 10.5 });
+    y = rule(f, ly + 18);
+    g += T(f.x, y + 26, '唤醒用哪几样', { size: 11.5 }) + T(f.x + f.w, y + 26, '›', { size: 14, fill: ACC, bold: true, anchor: 'end' });
+    const tw = (f.w - 24) / 4;
+    CH.forEach((c, i) => (g += tile(f.x + (tw + 8) * i, y + 38, tw, 58, c, 'on')));
+    g += T(cx, f.bottom - 4, '已存到床上', { size: 10, fill: MUTE, anchor: 'middle' });
   }
-  // 5 唤醒用哪几样
+  // 5 唤醒用哪几样：四块，点一下选上，再点一下取消
   {
     const f = phone(5, '5', '唤醒用哪几样');
     const all = PLANS.find((p) => p.on.length === 4);
-    let y = title(f, '唤醒用哪几样', '今晚定，明早照做');
-    y = section(f, y - 8, `起床时间之前（${clock(-WAKE.lead)} 起）`);
-    y = row(f, y, '灯光渐亮', { toggle: true });
-    y = row(f, y, '间隔的弱振动', { toggle: true });
-    y = section(f, y + 2, '你有动静以后');
-    y = row(f, y, '旋律', { toggle: true });
-    y = row(f, y, '床体动作一次', { toggle: true });
-    y = section(f, y + 2, `到 ${clock(0)} 还没醒`);
-    y = row(f, y, '保底铃声', { toggle: true });
-    y = row(f, y, '强振动', { toggle: true });
-    g += T(f.x, y + 14, '这两样至少留一样', { size: 9.5, fill: ACC, bold: true });
+    let y = title(f, '唤醒用哪几样', '点一下选上，再点一下取消');
+    const tw = (f.w - 10) / 2, th = 116;
+    const SUB = { light: '慢慢变亮', vibe: '间隔的弱振动', sound: '旋律', move: '抬腿、抬上身、侧翻' };
+    CH.forEach((c, i) => (g += tile(f.x + (tw + 10) * (i % 2), y + (th + 10) * Math.floor(i / 2), tw, th, c, 'on', { sub: SUB[c.key] })));
+    y += th * 2 + 10 + 24;
+    g += T(f.x, y, `到 ${clock(0)} 还没醒：保底铃声，强振动`, { size: 10.5 });
+    g += T(f.x, y + 15, '这一项在「设置」里定', { size: 9.5, fill: MUTE });
     g += R(f.x, f.bottom - 62, f.w, 54, { rx: 4, fill: SOFT, stroke: HAIR, w: 0.8 });
     g += T(f.x + 10, f.bottom - 43, all.data[0] === 'none' ? '这样组合没有做过叫醒的试验' : `这样组合的叫醒试验：${all.data[1]}`, { size: 10 });
     g += T(f.x + 10, f.bottom - 28, '其中声音单用，试验里几乎都能叫醒', { size: 10 });
     g += T(f.x + 10, f.bottom - 13, '看每一种组合知道什么  ›', { size: 10, fill: ACC });
   }
-  // 6 改一项
+  // 第 4、5 屏上怎么操作。这一格不是一屏，原来第 6 屏的那一问画在这里的第三项
   {
-    const f = phone(6, '6', '改一项时问一次');
-    let y = title(f, '明早的计划', '沿用 12 月 12 日定的');
-    y = row(f, y, '起床时间', { value: clock(0), bold: true });
-    y = row(f, y, '提前多久开始唤醒', { value: `${WAKE.lead} 分钟` });
-    g += T(f.x, y + 14, '推迟时间（分钟）', { size: 11.5 });
-    seg(f, y + 22, ['0', '10', '20', '30'], 2);
-    const [px, py] = at(6);
-    const sy = py + PH - 208;
-    g += `<path d="M${px + 0.6} ${sy}h${PW - 1.2}v${208 - 22}a21.4 21.4 0 0 1 -21.4 21.4h${-(PW - 1.2 - 42.8)}a21.4 21.4 0 0 1 -21.4 -21.4Z" fill="#fff" stroke="none"/>`;
-    g += L(px, sy, px + PW, sy, { stroke: INK, w: 1.1 });
-    g += T(f.x, sy + 30, '推迟时间改成 20 分钟', { size: 12.5, bold: true });
-    g += C(f.x + 7, sy + 58, 6, {}) + T(f.x + 22, sy + 62, '只改明早', { size: 11.5 });
-    g += C(f.x + 7, sy + 86, 6, { stroke: ACC, w: 1.2 }) + C(f.x + 7, sy + 86, 3, { fill: ACC, stroke: ACC }) + T(f.x + 22, sy + 90, '以后都这样', { size: 11.5, bold: true });
-    g += T(f.x, sy + 118, '改动在下一次睡前存到床上', { size: 9.5, fill: MUTE });
-    button(f, '确定');
+    const [x, y] = at(6);
+    g += R(x, y, PW, PH, { rx: 8, stroke: HAIR, w: 0.9, dash: '4 3' });
+    g += T(x, y + PH + 22, '第 4、5 屏上怎么操作', { size: 11 });
+    const f = { x: x + 18, w: PW - 36 };
+    let yy = y + 32;
+    const step = (no, s) => {
+      g += T(f.x, yy, no, { size: 10.5, bold: true, fill: MUTE }) + T(f.x + 16, yy, s, { size: 10.5, bold: true });
+      yy += 12;
+    };
+    step('4', '拖两头，改在哪段时间里唤醒');
+    {
+      const b = timeBar(f.x, yy + 16, f.w, 24, -45, -15, WAKE.limit);
+      g += b.svg + drag(b.X(-45), yy + 8, true) + drag(b.X(-15), yy + 8, true);
+      yy += 16 + 24 + 22 + 30;
+    }
+    step('4', '拖灰条的右头，改推迟时间');
+    {
+      const b = timeBar(f.x, yy + 16, f.w, 24, -WAKE.lead, 0, 20, { labels: false });
+      g += b.svg + drag(b.X(20), yy + 8, false);
+      [0, 10, 20, 30].forEach((m) => (g += T(b.X(m), yy + 16 + 24 + 20, String(m), { size: 9.5, fill: m === 20 ? INK : MUTE, bold: m === 20, anchor: 'middle' })));
+      g += T(b.X(30) + 10, yy + 16 + 24 + 20, '分钟', { size: 9.5, fill: MUTE });
+      yy += 16 + 24 + 22 + 30;
+    }
+    step('4', '改过以后问一次');
+    yy = seg(f, yy + 4, ['只改明早', '以后都这样'], 0);
+    g += T(f.x, yy + 6, '选「只改明早」，过了明早回到原来的', { size: 9.5, fill: MUTE });
+    yy += 6 + 34;
+    step('5', '一块的三种样子');
+    {
+      const tw = (f.w - 16) / 3;
+      const st = [['on', ['选上']], ['off', ['没选']], ['no', ['初始设置里', '没同意，选不了']]];
+      st.forEach(([state, cap], i) => {
+        const tx = f.x + (tw + 8) * i;
+        g += tile(tx, yy + 6, tw, 66, CH[3], state, { mark: true });
+        cap.forEach((s, k) => (g += T(tx + tw / 2, yy + 6 + 66 + 16 + 13 * k, s, { size: 9.5, fill: MUTE, anchor: 'middle' })));
+      });
+    }
   }
   // 7 昨晚的记录
   {
@@ -439,8 +553,8 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
       ['22:40', '背板抬起', '按键调整'],
       ['23:28', '灯变暗，背板放平', '按键，准备入睡'],
       ['23:51', '灯熄灭', '已睡着'],
-      ['03:12', '床下亮起琥珀色光', '起夜'],
-      [clock(-WAKE.lead), '灯开始变亮，弱振动', `起床时间前 ${WAKE.lead} 分钟`],
+      ['03:12', '起夜灯亮起', '离开床'],
+      [clock(-WAKE.lead), '灯开始变亮，弱振动', `唤醒的时间段开始`],
       [clock(WAKE.stirAt), '旋律，床体动作一次', '检测到体动', true],
       [clock(WAKE.keyAt), '声音和振动停止', '按下「推迟」键'],
       [clock(END), '声音，强振动，床体再动作', '推迟结束'],
@@ -458,18 +572,21 @@ if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合�
     g += T(f.x, f.bottom - 20, `从声音开始到离开床 ${used} 分钟`, { size: 10.5, bold: true });
     g += T(f.x, f.bottom - 5, '近两周平均 21 分钟（举例）', { size: 9.5, fill: MUTE });
   }
-  // 8 设置
+  // 8 设置：和第 3 屏同一种分法（睡前 / 夜里 / 唤醒时期）
   {
     const f = phone(3, '8', '设置');
     let y = title(f, '设置');
     y = section(f, y - 8, '睡前');
-    y = row(f, y, '到约定的时刻放平背板', { toggle: true, sub: '23:30' });
-    y = row(f, y, '起夜时床下亮灯', { toggle: true });
-    y = section(f, y + 2, '早上');
+    y = row(f, y, '床头灯变暗，背板放平', { toggle: true, sub: '到 23:30' });
+    y = section(f, y + 2, '夜里');
+    y = row(f, y, '睡着后放平背板', { toggle: true });
+    y = row(f, y, '起夜灯', { toggle: true });
+    y = section(f, y + 2, '唤醒时期');
     y = row(f, y, '下床的一侧', { value: '右侧' });
-    y = row(f, y, '早上的床体动作', { toggle: true });
+    y = row(f, y, '床体动作', { toggle: true });
+    y = row(f, y, '到点还没醒', { value: '保底铃声，强振动  ›' });
     y = section(f, y + 2, '整张床');
-    y = row(f, y, '床自己做的动作全部关掉', { toggle: false, sub: '床变回一张普通的床，记录照常' });
+    y = row(f, y, '自动做的事全部关掉', { toggle: false, sub: '床变回一张普通的床，记录照常' });
     y = row(f, y, '记录', { toggle: true });
     y = row(f, y, '导出或删除记录', { value: '›' });
     g += T(f.x + f.w / 2, f.bottom - 4, '规则存在床上，断网照常', { size: 10, fill: MUTE, anchor: 'middle' });
