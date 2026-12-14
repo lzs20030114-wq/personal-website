@@ -449,7 +449,7 @@ export function bandAngle(j: number): number {
   return ((j + 0.5) * 2 * Math.PI) / BANDS;
 }
 /** 点到线段的距离 */
-function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+export function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
   const vx = bx - ax;
   const vy = by - ay;
   const L2 = vx * vx + vy * vy;

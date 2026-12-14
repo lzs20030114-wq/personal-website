@@ -16,7 +16,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ACC, FAINT, FONT, INK, MONO, MUTE, PAPER, arrowHead, esc, f1, makeKit, openSpace, svgToPng } from './draw-kit.mjs';
+import { ACC, FAINT, FONT, INK, MONO, MUTE, PAPER, arrowHead, downArrow, esc, f1, hitRect, makeGlyphAt, makeKit, openSpace, stepCircle, svgToPng, tagW, text, unitTag } from './draw-kit.mjs';
 import { makeDraw } from '../moments/draw.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -176,21 +176,8 @@ try {
   const DOWN = '#efebe3'; // 落着的台的底
   const MD = makeDraw({ INK, MID: MUTE, PALE: FAINT, TONE: DOWN, DIM: LIGHT, PAPER: '#fff', DOWN });
   const PERSON_GLYPH = { sit: 'sit', walk: 'walk', stand: 'stand' };
-  const glyphAt = (kind, cx, cy, hgt, fill) => {
-    const box = kind === 'cat' ? 24 : 28;
-    const k = hgt / box;
-    return `<g transform="translate(${f1(cx - 12 * k)} ${f1(cy - (box / 2) * k)}) scale(${k.toFixed(4)})">${MD.glyph(kind, fill, true)}</g>`;
-  };
-  const text = (x, y, s, o = {}) =>
-    `<text x="${f1(x)}" y="${f1(y)}" font-size="${o.size ?? 10.5}" ${o.anchor ? `text-anchor="${o.anchor}"` : ''} fill="${o.col ?? INK}" ${o.mono ? MONO : FONT}${o.halo ? ` stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round"` : ''}${o.weight ? ` font-weight="${o.weight}"` : ''}>${o.raw ? s : esc(s)}</text>`;
-  /** 单元的编号签：落下的那一台 = 紫底白字，别的 = 白底黑框 */
-  const unitTag = (x, y, n, acc) => {
-    const w = String(n).length * 6.4 + 8;
-    return `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="14" fill="${acc ? ACC : '#fff'}" stroke="${acc ? ACC : INK}" stroke-width="0.9"/>` + text(x + w / 2, y + 10.4, String(n), { size: 9.5, anchor: 'middle', mono: true, col: acc ? '#fff' : INK });
-  };
-  const tagW = (n) => String(n).length * 6.4 + 8;
-  const stepCircle = (x, y, n, r = 6.4) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="1"/>` + text(x, y + 3.4, String(n), { size: 9, anchor: 'middle', mono: true });
-  const downArrow = (x, y, len, col) => `<line x1="${f1(x)}" y1="${f1(y)}" x2="${f1(x)}" y2="${f1(y + len - 5)}" stroke="${col}" stroke-width="1.3"/>` + arrowHead(x, y + len, Math.PI / 2, col, 7);
+  // 字、编号签、步数圈、箭头、图标的摆法在 draw-kit.mjs（rule-camera-sheets.mjs 同用）
+  const glyphAt = makeGlyphAt(MD);
 
   // ── 一台摄像头的画面：这条规则牵涉的人和猫画黑、带检测框和编号，其余的人和猫画淡；落下的那一台画在它要落到的高度（紫虚线）──
   /** 检测框：这台看见的关键点外包一圈；看见的不到 3 个就不画 */
@@ -200,7 +187,6 @@ try {
     if (vis.length < 3) return null;
     return { x1: Math.min(...vis.map((q) => q.x)) - 5, x2: Math.max(...vis.map((q) => q.x)) + 5, y1: Math.min(...vis.map((q) => q.y)) - 5, y2: Math.max(...vis.map((q) => q.y)) + 5 };
   };
-  const hitRect = (r, o) => r.x1 < o.x2 && r.x2 > o.x1 && r.y1 < o.y2 && r.y2 > o.y1;
   const camImage = (ci, x, y, w) => {
     const im = kit.image(ci, x, y, w);
     let s = im.s;

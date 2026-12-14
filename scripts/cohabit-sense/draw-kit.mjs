@@ -40,6 +40,28 @@ export async function openSpace(root) {
 export const arrowHead = (x, y, a, col, s = 6) => `<path d="M${f1(x)},${f1(y)} L${f1(x - Math.cos(a - 0.42) * s)},${f1(y - Math.sin(a - 0.42) * s)} L${f1(x - Math.cos(a + 0.42) * s)},${f1(y - Math.sin(a + 0.42) * s)} Z" fill="${col}"/>`;
 
 /**
+ * 图上的字与几样小记号（2026-12-14 从 rule-camera-sample.mjs 抽出，rule-camera-sheets.mjs 同用；抽出前后样张的两张 SVG 逐字节相同）。
+ * text：o.size / anchor / col / mono / halo（白描边）/ weight / raw（s 已是 SVG 片段，不转义）。
+ */
+export const text = (x, y, s, o = {}) =>
+  `<text x="${f1(x)}" y="${f1(y)}" font-size="${o.size ?? 10.5}" ${o.anchor ? `text-anchor="${o.anchor}"` : ''} fill="${o.col ?? INK}" ${o.mono ? MONO : FONT}${o.halo ? ` stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round"` : ''}${o.weight ? ` font-weight="${o.weight}"` : ''}>${o.raw ? s : esc(s)}</text>`;
+export const tagW = (n) => String(n).length * 6.4 + 8;
+/** 单元的编号签：这一步涉及的那一台 = 紫底白字，别的 = 白底黑框 */
+export const unitTag = (x, y, n, acc) => {
+  const w = tagW(n);
+  return `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="14" fill="${acc ? ACC : '#fff'}" stroke="${acc ? ACC : INK}" stroke-width="0.9"/>` + text(x + w / 2, y + 10.4, String(n), { size: 9.5, anchor: 'middle', mono: true, col: acc ? '#fff' : INK });
+};
+export const stepCircle = (x, y, n, r = 6.4) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="1"/>` + text(x, y + 3.4, String(n), { size: 9, anchor: 'middle', mono: true });
+export const downArrow = (x, y, len, col) => `<line x1="${f1(x)}" y1="${f1(y)}" x2="${f1(x)}" y2="${f1(y + len - 5)}" stroke="${col}" stroke-width="1.3"/>` + arrowHead(x, y + len, Math.PI / 2, col, 7);
+export const hitRect = (r, o) => r.x1 < o.x2 && r.x2 > o.x1 && r.y1 < o.y2 && r.y2 > o.y1;
+/** 人和猫的图标（决定性瞬间 draw.mjs 的 glyph）摆到 (cx, cy)、高 hgt */
+export const makeGlyphAt = (MD) => (kind, cx, cy, hgt, fill) => {
+  const box = kind === 'cat' ? 24 : 28;
+  const k = hgt / box;
+  return `<g transform="translate(${f1(cx - 12 * k)} ${f1(cy - (box / 2) * k)}) scale(${k.toFixed(4)})">${MD.glyph(kind, fill, true)}</g>`;
+};
+
+/**
  * 同一刻的画法。L = 平面布局 · cams = 摄像头 · furn = 家具块（S.furnitureScene）· deployed = 落下的单元 ·
  * topOf(u) = 那台的台面高度 · V = sense-view 模块 · AR = 画面的宽高比。
  */
