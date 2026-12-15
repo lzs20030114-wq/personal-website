@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一台单元的成形 · 伞式做法（原理演示）</title>
+<style>
+/* 伞式做法的原理演示（2026-12-15，课后清单 2-A2）。纸色底、墨线，绿 = 带子上贴板条的那一段，橙 = 撑杆。
+   左边一张图：剖面在上、平面在下，上下对位；右边是滑条、几个切换和读数。由 build.mjs 打成一个文件。 */
+:root {
+  --paper: #fbfaf7; --panel: #f3f0e8; --ink: #222; --mute: #8a847a; --hair: #cfc8ba;
+  --green: #2f7d5b; --key: #e06b3d;
+  --sans: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+  --mono: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; }
+.wrap { display: grid; grid-template-columns: minmax(300px, 1fr) 400px; gap: 28px; max-width: 1180px; margin: 0 auto; padding: 20px 24px 28px; min-height: 100vh; }
+.fig { display: flex; justify-content: center; align-items: flex-start; position: sticky; top: 20px; height: calc(100vh - 48px); }
+.fig svg { height: 100%; width: auto; max-width: 100%; display: block; }
+.fig .u * { vector-effect: non-scaling-stroke; }
+h1 { font-size: 19px; font-weight: 700; margin: 0 0 2px; letter-spacing: 0.01em; }
+.sub { color: var(--mute); font-size: 12.5px; margin: 0 0 18px; }
+.grp { border-top: 1px solid var(--hair); padding: 12px 0 13px; }
+.grp > label, .lab { display: block; font-size: 12px; color: var(--mute); margin-bottom: 7px; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+button { font: inherit; font-size: 13px; color: var(--ink); background: transparent; border: 1px solid var(--hair); border-radius: 3px; padding: 4px 11px; cursor: pointer; }
+button:hover { border-color: var(--ink); }
+button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.slide { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+input[type="range"] { width: 100%; accent-color: var(--green); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.big { font-family: var(--mono); font-size: 15px; min-width: 76px; text-align: right; }
+.check { display: flex; gap: 8px; align-items: baseline; font-size: 13px; margin-top: 4px; cursor: pointer; }
+.check input { accent-color: var(--green); }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+td, th { padding: 3px 0; text-align: left; font-weight: 400; vertical-align: baseline; }
+td.n, th.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 10px; }
+th { color: var(--mute); font-size: 11.5px; border-bottom: 1px solid var(--hair); }
+tr.gap td { padding-top: 8px; }
+.hint { color: var(--mute); font-size: 12px; margin: 6px 0 0; }
+.leg { display: grid; grid-template-columns: 34px 1fr; gap: 5px 8px; align-items: center; font-size: 12px; color: var(--mute); }
+.leg svg { display: block; }
+.note { border-top: 1px solid var(--hair); padding-top: 11px; color: var(--mute); font-size: 12px; }
+@media (max-width: 860px) {
+  .wrap { grid-template-columns: 1fr; gap: 14px; padding: 14px; }
+  .fig { position: static; height: 62vh; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="fig"><svg id="fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="一台单元的剖面与平面"></svg></div>
+  <div class="side">
+    <h1>一台单元的成形 · 伞式做法</h1>
+    <p class="sub">原理演示。上面是剖面，下面是平面，上下对位。</p>
+
+    <div class="grp">
+      <label for="open">芯缩短</label>
+      <div class="slide">
+        <button id="play" type="button">▶ 成形</button>
+        <input id="open" type="range" min="0" max="1000" value="0" aria-label="芯缩短">
+        <span class="big"><span id="mm">0</span> mm</span>
+      </div>
+    </div>
+
+    <div class="grp">
+      <span class="lab">剖面切过哪一档的带</span>
+      <div class="row" id="cut">
+        <button type="button" data-cut="0">面 226</button>
+        <button type="button" data-cut="1">边 266</button>
+        <button type="button" data-cut="2">角 362</button>
+      </div>
+    </div>
+
+    <div class="grp">
+      <span class="lab">层</span>
+      <div class="row" id="layers">
+        <button type="button" data-mode="one">一层</button>
+        <button type="button" data-mode="two">两层</button>
+        <button type="button" data-mode="half">两层 · 半圈有顶</button>
+      </div>
+    </div>
+
+    <div class="grp">
+      <span class="lab">让路</span>
+      <div class="row">
+        <button type="button" id="lane">收起朝右的 5 条</button>
+        <button type="button" id="clear">全部放回</button>
+      </div>
+      <p class="hint">也可以在平面上点某一条带，这条带的卷轴把它的根提回去，别的带不动。</p>
+    </div>
+
+    <div class="grp">
+      <label class="check"><input type="checkbox" id="engine" checked> 叠上引擎里成形后的剖面</label>
+      <label class="check"><input type="checkbox" id="soffit"> 底布贴着撑杆（台底露不露撑杆还没定）</label>
+    </div>
+
+    <div class="grp">
+      <table>
+        <tr><td>根离止挡</td><td class="n"><span id="r-root">0</span> mm</td></tr>
+        <tr><td>伞骨离水平</td><td class="n"><span id="r-droop">0</span>°</td></tr>
+        <tr><td>台面外端离带子 面 · 边 · 角</td><td class="n" id="r-tips"></td></tr>
+        <tr><td>让路的带</td><td class="n" id="r-away"></td></tr>
+      </table>
+    </div>
+
+    <div class="grp">
+      <table>
+        <tr><th>成形以后的台面</th><th class="n">引擎里</th><th class="n">伞式</th></tr>
+        <tbody id="cmp"></tbody>
+      </table>
+      <p class="hint">引擎的数是现跑 Lab 2-15 那只方台的带子量的。</p>
+    </div>
+
+    <div class="grp">
+      <div class="leg">
+        <svg width="34" height="10"><line x1="3" y1="5" x2="31" y2="5" stroke="#2f7d5b" stroke-width="5" stroke-linecap="round"/></svg><span>伞骨：带子上贴板条的那一段</span>
+        <svg width="34" height="10"><line x1="3" y1="5" x2="28" y2="5" stroke="#e06b3d" stroke-width="2.6"/><circle cx="28" cy="5" r="3.2" fill="#fbfaf7" stroke="#e06b3d" stroke-width="1.2"/></svg><span>撑杆，二十根一样长，都接在离根 226 的那一圈</span>
+        <svg width="34" height="10"><rect x="13" y="1" width="8" height="8" fill="#222"/></svg><span>根，沿筒上的竖槽滑，成台时落在止挡上</span>
+        <svg width="34" height="14"><circle cx="17" cy="7" r="5" fill="#fbfaf7" stroke="#222" stroke-width="1.2"/></svg><span>收布卷轴，每条带一个，在上夹环里</span>
+        <svg width="34" height="10"><line x1="3" y1="5" x2="31" y2="5" stroke="#8a847a" stroke-width="1" stroke-dasharray="2 3"/></svg><span>引擎里成形后的剖面</span>
+        <svg width="34" height="14"><rect x="9" y="1" width="16" height="12" fill="none" stroke="#cfc8ba" stroke-width="1" stroke-dasharray="5 4"/></svg><span>引擎里的方台，边长 690</span>
+      </div>
+    </div>
+
+    <p class="note">示意。单位 mm。这是方案，没有做过样件，受力的数是估算。</p>
+  </div>
+</div>
+<script>(function(){var e={H:65,M:226,RIBS:[226,266,362],STOW_DEG:6,STATION:121.875,COUNT:20,NECK:420,GAP:514},{H:t,M:n}=e,r=Math.hypot(n,t);function i(e){let t=e*Math.PI/180;return n*Math.cos(t)+Math.sqrt(r*r-(n*Math.sin(t))**2)}var a=i(e.STOW_DEG),o=a-t;function s(e){let t=(e*e+r*r-n*n)/(2*e);return{x:Math.sqrt(Math.max(0,r*r-t*t)),y:t}}function c(e,t){let r=s(e),i=t/n;return{d:e,root:{x:0,y:e},joint:r,tip:{x:r.x*i,y:e+(r.y-e)*i},droop:Math.atan2(e-r.y,r.x)*180/Math.PI}}var l=e=>Math.min(1,Math.max(0,e));function u(e,n=0){return t+o*(1-l(e)*(1-l(n)))}function d(n,r=1){return(r-1)*f(1)+t+o*(1-l(n))+e.NECK}function f(n){return n*(t+e.GAP)}function p(t){return(t+.5)*Math.PI*2/e.COUNT}function m(t){let n=Math.PI*2/e.COUNT,r=(p(t)%(Math.PI/2)+Math.PI/2)%(Math.PI/2);return Math.round(Math.min(r,Math.PI/2-r)/n-.5)||0}function h(t=1,n=!1){return(t-1)*f(1)+a+(n?120:e.NECK)}var g={note:`引擎成形后台面那一段的剖面：[离带子站位, 离下根点的高度]，mm。由 check.mjs 写出。`,single:[[[0,65],[26.9,64.8],[34.7,64.8],[42.8,64.7],[51,64.7],[58.4,64.7],[66,64.6],[75,64.6],[83.3,64.5],[90.5,64.5],[99.6,64.4],[108.5,64.4],[116.1,64.3],[124,64.3],[131.1,64.2],[140.3,64.2],[149.5,64.1],[156.6,64.1],[164.2,64],[172.8,64],[180.2,63.9],[187.6,63.9],[196,63.8],[204.4,63.8],[213.1,63.7],[225.6,63.7],[225.6,55.6],[225.7,47.4],[225.7,39.3],[225.7,31.2],[225.7,23.1],[225.8,14.9],[225.8,6.8],[225.8,-1.3],[213.3,-1.3],[204.6,-1.2],[196.3,-1.2],[187.8,-1.1],[180.4,-1.1],[173.1,-1],[164.4,-1],[156.9,-.9],[149.8,-.9],[140.6,-.8],[131.5,-.8],[124.3,-.7],[116.4,-.7],[108.8,-.6],[99.9,-.6],[90.8,-.5],[83.6,-.5],[75.3,-.4],[66.3,-.4],[58.7,-.3],[51.3,-.3],[43.1,-.3],[35.1,-.2],[27.3,-.2],[0,0]],[[0,65],[27.5,64.9],[35.2,64.8],[42.8,64.8],[51.7,64.7],[59.1,64.7],[66.6,64.7],[74.3,64.6],[83.1,64.6],[90.4,64.5],[97.9,64.5],[106.4,64.4],[114.9,64.4],[122.6,64.4],[130.5,64.3],[139.6,64.3],[149.8,64.2],[157.2,64.2],[165,64.1],[172.8,64.1],[181.6,64],[188.8,64],[196.2,64],[204.3,63.9],[212.6,63.9],[220,63.8],[227.5,63.8],[236.3,63.8],[244.5,63.7],[252.3,63.7],[265.7,63.6],[265.8,55.5],[265.8,47.4],[265.8,39.2],[265.8,31.1],[265.9,23],[265.9,14.9],[265.9,6.7],[265.9,-1.4],[252.6,-1.3],[244.8,-1.3],[236.6,-1.2],[227.7,-1.2],[220.2,-1.2],[212.8,-1.1],[204.6,-1.1],[196.5,-1],[189.1,-1],[181.9,-1],[173.1,-.9],[165.4,-.9],[157.6,-.8],[150.2,-.8],[139.9,-.7],[130.7,-.7],[122.8,-.6],[115.2,-.6],[106.6,-.6],[98.2,-.5],[90.6,-.5],[83.4,-.4],[74.6,-.4],[66.9,-.3],[59.4,-.3],[52.1,-.3],[43.1,-.2],[35.6,-.2],[27.9,-.1],[0,0]],[[0,65],[25.2,64.9],[32.9,64.9],[41,64.8],[49.3,64.8],[56.8,64.8],[64.6,64.8],[72.7,64.7],[81.2,64.7],[89,64.7],[96.9,64.6],[105.9,64.6],[114.3,64.6],[122.1,64.5],[130,64.5],[137.9,64.5],[147.5,64.4],[155.3,64.4],[162.9,64.4],[170.9,64.3],[179.3,64.3],[187,64.3],[194.8,64.3],[202.8,64.2],[211.6,64.2],[219.4,64.2],[227.3,64.1],[235.9,64.1],[244.3,64.1],[252.1,64],[260,64],[267.9,64],[277.4,63.9],[285.1,63.9],[292.7,63.9],[300.7,63.8],[308.9,63.8],[316.8,63.8],[324.1,63.8],[332.3,63.7],[340.9,63.7],[348.8,63.7],[362.1,63.6],[362.1,55.5],[362.1,47.4],[362.2,39.2],[362.2,31.1],[362.2,23],[362.2,14.9],[362.2,6.7],[362.3,-1.4],[349.1,-1.3],[341.1,-1.3],[332.5,-1.3],[324.4,-1.2],[317,-1.2],[309.1,-1.2],[301,-1.2],[293,-1.1],[285.4,-1.1],[277.6,-1.1],[268.1,-1],[260.2,-1],[252.3,-1],[244.6,-.9],[236.1,-.9],[227.5,-.9],[219.7,-.8],[211.9,-.8],[203,-.8],[195,-.7],[187.2,-.7],[179.5,-.7],[171.2,-.7],[163.2,-.6],[155.6,-.6],[147.7,-.6],[138.2,-.5],[130.2,-.5],[122.3,-.5],[114.6,-.4],[106.1,-.4],[97.2,-.4],[89.2,-.3],[81.5,-.3],[72.9,-.3],[64.8,-.2],[57,-.2],[49.5,-.2],[41.3,-.2],[33.2,-.1],[25.5,-.1],[0,0]]],dual:[[[[0,65],[26.9,64.8],[34.7,64.8],[42.9,64.7],[51,64.7],[58.4,64.7],[66.1,64.6],[75,64.6],[83.3,64.5],[90.6,64.5],[99.6,64.4],[108.5,64.4],[116.1,64.3],[124,64.3],[131.2,64.2],[140.4,64.2],[149.5,64.1],[156.6,64.1],[164.2,64],[172.8,64],[180.2,63.9],[187.6,63.9],[196,63.8],[204.4,63.8],[213.1,63.7],[225.6,63.7],[225.6,55.5],[225.7,47.4],[225.7,39.3],[225.7,31.2],[225.7,23],[225.8,14.9],[225.8,6.8],[225.8,-1.3],[213.3,-1.3],[204.6,-1.2],[196.3,-1.2],[187.8,-1.1],[180.4,-1.1],[173.1,-1],[164.4,-1],[156.9,-.9],[149.8,-.9],[140.6,-.8],[131.4,-.8],[124.3,-.7],[116.4,-.7],[108.8,-.6],[99.9,-.6],[90.8,-.5],[83.6,-.5],[75.3,-.4],[66.3,-.4],[58.7,-.3],[51.3,-.3],[43.1,-.3],[35.1,-.2],[27.3,-.2],[0,0]],[[0,65],[26.9,64.8],[34.7,64.8],[42.8,64.7],[51,64.7],[58.4,64.7],[66,64.6],[75,64.6],[83.3,64.5],[90.5,64.5],[99.6,64.4],[108.5,64.4],[116.1,64.3],[124,64.3],[131.1,64.2],[140.3,64.2],[149.5,64.1],[156.6,64.1],[164.2,64],[172.8,64],[180.2,63.9],[187.6,63.9],[196,63.8],[204.4,63.8],[213.1,63.7],[225.6,63.7],[225.6,55.6],[225.7,47.4],[225.7,39.3],[225.7,31.2],[225.7,23.1],[225.8,14.9],[225.8,6.8],[225.8,-1.3],[213.3,-1.3],[204.6,-1.2],[196.3,-1.2],[187.8,-1.1],[180.4,-1.1],[173.1,-1],[164.4,-1],[156.9,-.9],[149.8,-.9],[140.6,-.8],[131.5,-.8],[124.3,-.7],[116.4,-.7],[108.8,-.6],[99.9,-.6],[90.8,-.5],[83.6,-.5],[75.3,-.4],[66.3,-.4],[58.7,-.3],[51.3,-.3],[43.1,-.3],[35.1,-.2],[27.3,-.2],[0,0]]],[[[0,65],[27.5,64.9],[35.2,64.8],[42.8,64.8],[51.7,64.7],[59.1,64.7],[66.6,64.7],[74.3,64.6],[83.1,64.6],[90.4,64.5],[97.9,64.5],[106.4,64.4],[114.9,64.4],[122.6,64.4],[130.5,64.3],[139.6,64.3],[149.8,64.2],[157.2,64.2],[165,64.1],[172.8,64.1],[181.6,64],[188.8,64],[196.2,64],[204.3,63.9],[212.6,63.9],[220,63.8],[227.5,63.8],[236.3,63.8],[244.5,63.7],[252.3,63.7],[265.7,63.6],[265.8,55.5],[265.8,47.4],[265.8,39.2],[265.8,31.1],[265.9,23],[265.9,14.9],[265.9,6.7],[265.9,-1.4],[252.6,-1.3],[244.8,-1.3],[236.6,-1.2],[227.7,-1.2],[220.2,-1.2],[212.8,-1.1],[204.6,-1.1],[196.5,-1],[189.1,-1],[181.9,-1],[173.1,-.9],[165.4,-.9],[157.6,-.8],[150.2,-.8],[139.9,-.7],[130.7,-.7],[122.8,-.6],[115.2,-.6],[106.6,-.6],[98.2,-.5],[90.6,-.5],[83.4,-.4],[74.6,-.4],[66.9,-.3],[59.4,-.3],[52.1,-.3],[43.1,-.2],[35.6,-.2],[27.9,-.1],[0,0]],[[0,65],[27.5,64.9],[35.2,64.8],[42.8,64.8],[51.7,64.7],[59.1,64.7],[66.6,64.7],[74.3,64.6],[83.1,64.6],[90.4,64.5],[97.9,64.5],[106.4,64.4],[114.9,64.4],[122.6,64.4],[130.5,64.3],[139.6,64.3],[149.8,64.2],[157.2,64.2],[165,64.1],[172.8,64.1],[181.6,64],[188.8,64],[196.2,64],[204.3,63.9],[212.6,63.9],[220,63.8],[227.5,63.8],[236.3,63.8],[244.5,63.7],[252.3,63.7],[265.7,63.6],[265.8,55.5],[265.8,47.4],[265.8,39.2],[265.8,31.1],[265.9,23],[265.9,14.9],[265.9,6.7],[265.9,-1.4],[252.6,-1.3],[244.8,-1.3],[236.6,-1.2],[227.7,-1.2],[220.2,-1.2],[212.8,-1.1],[204.6,-1.1],[196.5,-1],[189.1,-1],[181.9,-1],[173.1,-.9],[165.4,-.9],[157.6,-.8],[150.2,-.8],[139.9,-.7],[130.7,-.7],[122.8,-.6],[115.2,-.6],[106.6,-.6],[98.2,-.5],[90.6,-.5],[83.4,-.4],[74.6,-.4],[66.9,-.3],[59.4,-.3],[52.1,-.3],[43.1,-.2],[35.6,-.2],[27.9,-.1],[0,0]]],[[[0,65],[25.2,64.9],[32.9,64.9],[41,64.8],[49.3,64.8],[56.8,64.8],[64.6,64.8],[72.7,64.7],[81.2,64.7],[89,64.7],[96.9,64.6],[105.9,64.6],[114.3,64.6],[122.1,64.5],[130,64.5],[137.9,64.5],[147.5,64.4],[155.3,64.4],[162.9,64.4],[170.9,64.3],[179.3,64.3],[187,64.3],[194.8,64.3],[202.8,64.2],[211.6,64.2],[219.4,64.2],[227.3,64.1],[235.9,64.1],[244.3,64.1],[252.1,64],[260,64],[267.9,64],[277.4,63.9],[285.1,63.9],[292.7,63.9],[300.7,63.8],[308.9,63.8],[316.8,63.8],[324.1,63.8],[332.3,63.7],[340.9,63.7],[348.8,63.7],[362.1,63.6],[362.1,55.5],[362.1,47.4],[362.2,39.2],[362.2,31.1],[362.2,23],[362.2,14.9],[362.2,6.7],[362.3,-1.4],[349.1,-1.3],[341.1,-1.3],[332.5,-1.3],[324.4,-1.2],[317,-1.2],[309.1,-1.2],[301,-1.2],[293,-1.1],[285.4,-1.1],[277.6,-1.1],[268.1,-1],[260.2,-1],[252.3,-1],[244.6,-.9],[236.1,-.9],[227.5,-.9],[219.7,-.8],[211.9,-.8],[203,-.8],[195,-.7],[187.2,-.7],[179.5,-.7],[171.2,-.7],[163.2,-.6],[155.6,-.6],[147.7,-.6],[138.2,-.5],[130.2,-.5],[122.3,-.5],[114.6,-.4],[106.1,-.4],[97.2,-.4],[89.2,-.3],[81.5,-.3],[72.9,-.3],[64.8,-.2],[57,-.2],[49.5,-.2],[41.3,-.2],[33.2,-.1],[25.5,-.1],[0,0]],[[0,65],[25.2,64.9],[32.9,64.9],[41,64.8],[49.3,64.8],[56.8,64.8],[64.6,64.8],[72.7,64.7],[81.2,64.7],[89,64.7],[96.9,64.6],[105.9,64.6],[114.3,64.6],[122.1,64.5],[130,64.5],[137.9,64.5],[147.5,64.4],[155.3,64.4],[162.9,64.4],[170.9,64.3],[179.3,64.3],[187,64.3],[194.8,64.3],[202.8,64.2],[211.6,64.2],[219.4,64.2],[227.3,64.1],[235.9,64.1],[244.3,64.1],[252.1,64],[260,64],[267.9,64],[277.4,63.9],[285.1,63.9],[292.7,63.9],[300.7,63.8],[308.9,63.8],[316.8,63.8],[324.1,63.8],[332.3,63.7],[340.9,63.7],[348.8,63.7],[362.1,63.6],[362.1,55.5],[362.1,47.4],[362.2,39.2],[362.2,31.1],[362.2,23],[362.2,14.9],[362.2,6.7],[362.3,-1.4],[349.1,-1.3],[341.1,-1.3],[332.5,-1.3],[324.4,-1.2],[317,-1.2],[309.1,-1.2],[301,-1.2],[293,-1.1],[285.4,-1.1],[277.6,-1.1],[268.1,-1],[260.2,-1],[252.3,-1],[244.6,-.9],[236.1,-.9],[227.5,-.9],[219.7,-.8],[211.9,-.8],[203,-.8],[195,-.7],[187.2,-.7],[179.5,-.7],[171.2,-.7],[163.2,-.6],[155.6,-.6],[147.7,-.6],[138.2,-.5],[130.2,-.5],[122.3,-.5],[114.6,-.4],[106.1,-.4],[97.2,-.4],[89.2,-.3],[81.5,-.3],[72.9,-.3],[64.8,-.2],[57,-.2],[49.5,-.2],[41.3,-.2],[33.2,-.1],[25.5,-.1],[0,0]]]]},_=`#222`,v=`#8a847a`,y=`#cfc8ba`,b=`#fbfaf7`,x=`#2f7d5b`,S=`#e06b3d`,{STATION:C,COUNT:w,H:T}=e,E=e=>(Math.round(e*10)/10).toString(),D=C+e.RIBS[2]+46;function O(e){return{halfW:D,secTop:d(0,e)+110,secBottom:-64}}var k=(e,t,n)=>{let r=e.lifts[t]??0;return n===1?Math.max(r,e.upper?.[t]??0):r},A=(t,n,r)=>c(u(t.open,k(t,n,r)),e.RIBS[m(n)]);function j(e){let t=O(e.layers),n=d(e.open,e.layers),r=f(e.layers-1)+T+o+24,i=C-9,a=``;a+=`<line x1="0" y1="${t.secBottom+14}" x2="0" y2="${t.secTop}" stroke="${y}" stroke-width="1" stroke-dasharray="14 4 2 4"/>`,a+=`<rect x="-17" y="${E(n+44)}" width="34" height="${E(t.secTop-n-44)}" fill="${b}" stroke="${v}" stroke-width="1"/>`,a+=`<rect x="${-i}" y="0" width="${2*i}" height="${E(r)}" fill="#f3f0e8" stroke="${y}" stroke-width="1"/>`,a+=`<rect x="${-(C+16)}" y="-40" width="${2*(C+16)}" height="40" fill="#ece8de" stroke="${_}" stroke-width="1.2"/>`;for(let t of[1,-1]){let r=(e.cut+(t>0?0:w/2))%w,i=m(r),o=e=>E(t*(C+e));for(let s=0;s<e.layers;s++){let c=f(s),l=A(e,r,s);if(e.engine){let t=e.layers===2?g.dual[i][1-s]:g.single[i];a+=`<polyline points="${t.map(([e,t])=>`${o(e)},${E(c+t)}`).join(` `)}" fill="none" stroke="${v}" stroke-width="1" stroke-dasharray="2 3"/>`}a+=`<line x1="${o(-9)}" y1="${E(c+T-5)}" x2="${o(9)}" y2="${E(c+T-5)}" stroke="${_}" stroke-width="2.4"/>`,s===e.layers-1?a+=`<line x1="${o(0)}" y1="${E(c+l.d)}" x2="${o(0)}" y2="${E(n)}" stroke="${_}" stroke-width="1.3"/>`:a+=`<line x1="${o(-5)}" y1="${E(c+l.d)}" x2="${o(-5)}" y2="${E(n)}" stroke="${v}" stroke-width="1" stroke-dasharray="5 4"/>`,e.soffit&&(a+=`<polyline points="${o(0)},${E(c-14)} ${o(l.joint.x)},${E(c+l.joint.y-16)} ${o(l.tip.x)},${E(c+l.tip.y-16)}" fill="none" stroke="${x}" stroke-width="1.4" stroke-dasharray="6 4"/>`),a+=`<line x1="${o(0)}" y1="${E(c)}" x2="${o(l.joint.x)}" y2="${E(c+l.joint.y)}" stroke="${S}" stroke-width="2.6" stroke-linecap="round"/>`,a+=`<line x1="${o(0)}" y1="${E(c+l.d)}" x2="${o(l.tip.x)}" y2="${E(c+l.tip.y)}" stroke="${x}" stroke-width="5" stroke-linecap="round"/>`,a+=`<circle cx="${o(0)}" cy="${E(c)}" r="6.5" fill="${b}" stroke="${S}" stroke-width="1.6"/>`,a+=`<circle cx="${o(l.joint.x)}" cy="${E(c+l.joint.y)}" r="6.5" fill="${b}" stroke="${S}" stroke-width="1.6"/>`,a+=`<rect x="${E(t*C-9)}" y="${E(c+l.d-9)}" width="18" height="18" fill="${_}"/>`}a+=`<circle cx="${o(0)}" cy="${E(n+20)}" r="13" fill="${b}" stroke="${_}" stroke-width="1.3"/>`}return a+=`<rect x="${-(C+22)}" y="${E(n)}" width="${2*(C+22)}" height="44" fill="none" stroke="${_}" stroke-width="1.2"/>`,a}function M(e){let t=-p(e.cut),n=(e,n)=>{let r=p(e)+t;return[n*Math.cos(r),-n*Math.sin(r)]},r=(e,t)=>n(e,t).map(E).join(`,`),i=``,a=[0,1,2,3].map(e=>{let n=Math.PI/4+e*Math.PI/2+t;return`${E(345*Math.SQRT2*Math.cos(n))},${E(-345*Math.SQRT2*Math.sin(n))}`});i+=`<polygon points="${a.join(` `)}" fill="none" stroke="${y}" stroke-width="1" stroke-dasharray="5 4"/>`,i+=`<line x1="${-D+6}" y1="0" x2="${D-6}" y2="0" stroke="${v}" stroke-width="1" stroke-dasharray="14 4 2 4"/>`;for(let t of e.layers===2?[0,1]:[0]){let a=t===e.layers-1,o=Array.from({length:w},(n,r)=>A(e,r,t)),s=Array.from({length:w},(n,r)=>k(e,r,t)),c=e=>C+o[e].tip.x,l=a?1:.38;for(let e=0;e<w;e++){let t=(e+1)%w;Math.abs(s[e]-s[t])>.02||(i+=`<polygon points="${r(e,C)} ${r(e,c(e))} ${r(t,c(t))} ${r(t,C)}" fill="${x}" fill-opacity="${.13*l}" stroke="none"/>`,i+=`<line x1="${E(n(e,c(e))[0])}" y1="${E(n(e,c(e))[1])}" x2="${E(n(t,c(t))[0])}" y2="${E(n(t,c(t))[1])}" stroke="${_}" stroke-opacity="${l}" stroke-width="1"/>`)}for(let e=0;e<w;e++){let[t,r]=n(e,C),[s,u]=n(e,c(e));if(i+=`<line x1="${E(t)}" y1="${E(r)}" x2="${E(s)}" y2="${E(u)}" stroke="${x}" stroke-opacity="${l}" stroke-width="${a?3.6:2.4}" stroke-linecap="round"/>`,a){let[t,r]=n(e,C+o[e].joint.x);i+=`<circle cx="${E(t)}" cy="${E(r)}" r="4.5" fill="${b}" stroke="${S}" stroke-width="1.4"/>`}}}i+=`<circle cx="0" cy="0" r="${C-9}" fill="#f3f0e8" stroke="${y}" stroke-width="1"/>`;for(let t=0;t<w;t++){let[r,a]=n(t,C),o=k(e,t,e.layers-1)>.5;i+=`<rect x="${E(r-6)}" y="${E(a-6)}" width="12" height="12" fill="${o?b:_}" stroke="${_}" stroke-width="1.2"/>`}if(e.hit){let e=Math.PI/w;for(let n=0;n<w;n++){let r=p(n)+t-e,a=p(n)+t+e,o=D-4,s=(e,t)=>`${E(e*Math.cos(t))},${E(-e*Math.sin(t))}`;i+=`<polygon data-band="${n}" points="${s(30,r)} ${s(o,r)} ${s(o,a)} ${s(30,a)}" fill="#000" fill-opacity="0" style="cursor:pointer"/>`}}return i}function N(e){let t=O(e.layers),n=t.secTop-t.secBottom;return{body:`<g class="u" transform="translate(${D},${E(t.secTop)}) scale(1,-1)">${j(e)}</g><g class="u" transform="translate(${D},${E(n+36+D)})">${M(e)}</g>`,w:2*D,h:n+36+2*D,secH:n}}var P={note:`引擎的数现跑；伞式的数出自 src/lib/space/unit-umbrella.ts。单位 mm。伞式是方案，没有做过样件。`,station:{engine:121.875,umbrella:121.875},order:{engine:`01210012100121001210`,umbrella:`01210012100121001210`},single:[{tier:`面`,engine:{reach:225.8,thick:65,keys:10,topWave:1.2,coreShorten:691.8,neck:380.1,tail:166.7},umbrella:{rib:226,rootThick:65,strut:235.2,stroke:393.7,overhang:0,halfSide:343.6,tipLoadRoot:0,tipLoadStrut:3.62,foldedReach:23.6},diff:{reach:.2}},{tier:`边`,engine:{reach:265.9,thick:65,keys:10,topWave:1.2,coreShorten:691.8,neck:385,tail:161.8},umbrella:{rib:266,rootThick:65,strut:235.2,stroke:393.7,overhang:40,halfSide:345.6,tipLoadRoot:-.18,tipLoadStrut:4.26,foldedReach:27.8},diff:{reach:.1}},{tier:`角`,engine:{reach:362.3,thick:65,keys:10,topWave:1.2,coreShorten:691.8,neck:384.3,tail:162.5},umbrella:{rib:362,rootThick:65,strut:235.2,stroke:393.7,overhang:136,halfSide:342.2,tipLoadRoot:-.6,tipLoadStrut:5.79,foldedReach:37.8},diff:{reach:-.3}}],dual:{gapUmbrella:514,rows:[{tier:`面`,upperReach:225.8,lowerReach:225.8,gap:514.4,upperThick:65,lowerThick:65,coreShorten:1383.7},{tier:`边`,upperReach:265.9,lowerReach:265.9,gap:514.3,upperThick:65,lowerThick:65,coreShorten:1383.7},{tier:`角`,upperReach:362.3,lowerReach:362.3,gap:514.3,upperThick:65,lowerThick:65,coreShorten:1383.7}]},stowed:{one:878.7,oneReeled:578.7,two:1457.7,twoReeled:1157.7},giveWay:{lift185Reach:193.6,fullLift:393.7}},F=e.COUNT,I=e=>document.getElementById(e),L=e=>String(Math.round(e)),R={open:0,cut:2,mode:`one`,soffit:!1,engine:!0,want:Array(F).fill(0),lifts:Array(F).fill(0),upper:Array(F).fill(0),upperWant:Array(F).fill(0)},z=0,B=e=>Array.from({length:F},(t,n)=>+(Math.cos(p(n)-p(e))>0)),V=I(`fig`);function H(){let t=N({open:R.open,lifts:R.lifts,upper:R.upper,layers:R.mode===`one`?1:2,cut:R.cut,soffit:R.soffit,engine:R.engine,hit:!0});V.setAttribute(`viewBox`,`0 0 ${t.w} ${Math.round(t.h)}`),V.innerHTML=t.body;let n=u(R.open);I(`mm`).textContent=L(R.open*o),I(`open`).value=String(Math.round(R.open*1e3)),I(`r-root`).textContent=L(n-e.H),I(`r-droop`).textContent=L(c(n,e.RIBS[0]).droop),I(`r-tips`).textContent=e.RIBS.map(e=>L(c(n,e).tip.x)).join(` · `);let r=R.want.filter(e=>e>.5).length;I(`r-away`).textContent=r?`${r} 条，卷轴各收 ${L(R.open*o)} mm`:`0 条`,I(`play`).textContent=z?`❚❚ 暂停`:R.open>.999?`◀ 收起`:`▶ 成形`;for(let e of document.querySelectorAll(`#cut button`))e.setAttribute(`aria-pressed`,String(Number(e.dataset.cut)===m(R.cut)));for(let e of document.querySelectorAll(`#layers button`))e.setAttribute(`aria-pressed`,String(e.dataset.mode===R.mode))}function U(){let t=P.single,n=[[`外端 面 · 边 · 角`,t.map(e=>L(e.engine.reach)).join(` · `),t.map(e=>String(e.umbrella.rib)).join(` · `)],[`根部的厚度`,L(t[0].engine.thick),String(e.H)],[`外端的厚度`,L(t[0].engine.thick),`板条的厚度`],[`芯缩短`,L(t[0].engine.coreShorten),L(o)],[`每条带要控制的件`,`${t[0].engine.keys} 颗键`,`0`],[`收起时的长度`,`约 200`,`${L(h(1))}（卷轴收回后 ${L(h(1,!0))}）`],[`两层时上下相隔`,L(P.dual.rows[0].gap),String(e.GAP)]];I(`cmp`).innerHTML=n.map(([e,t,n])=>`<tr><td>${e}</td><td class="n">${t}</td><td class="n">${n}</td></tr>`).join(``)}var W=performance.now();function G(e){let t=Math.min(.05,(e-W)/1e3);W=e;let n=!1,r=(e,r)=>{for(let i=0;i<F;i++){if(e[i]===r[i])continue;let a=t/.9;e[i]=Math.abs(r[i]-e[i])<=a?r[i]:e[i]+Math.sign(r[i]-e[i])*a,n=!0}};r(R.lifts,R.want),r(R.upper,R.upperWant),z&&(R.open=Math.min(1,Math.max(0,R.open+z*t/4.5)),(R.open===0||R.open===1)&&(z=0),n=!0),n&&H(),requestAnimationFrame(G)}I(`open`).addEventListener(`input`,e=>{z=0,R.open=Number(e.target.value)/1e3,H()}),I(`play`).addEventListener(`click`,()=>{z=z?0:R.open>.999?-1:1,H()}),I(`cut`).addEventListener(`click`,e=>{let t=e.target.closest(`button`);t&&(R.cut=Number(t.dataset.cut),R.mode===`half`&&(R.upperWant=B(R.cut)),H())}),I(`layers`).addEventListener(`click`,e=>{let t=e.target.closest(`button`);t&&(R.mode=t.dataset.mode,R.upperWant=R.mode===`half`?B(R.cut):Array(F).fill(0),R.mode!==`half`&&(R.upper=R.upperWant.slice()),H())}),I(`lane`).addEventListener(`click`,()=>{for(let e=0;e<F;e++){let t=Math.min((e-R.cut+F)%F,(R.cut-e+F)%F);R.want[e]=+(t<=2)}H()}),I(`clear`).addEventListener(`click`,()=>{R.want.fill(0),H()}),V.addEventListener(`click`,e=>{let t=e.target.closest(`[data-band]`);if(!t)return;let n=Number(t.getAttribute(`data-band`));R.want[n]=R.want[n]>.5?0:1,H()}),I(`engine`).addEventListener(`change`,e=>{R.engine=e.target.checked,H()}),I(`soffit`).addEventListener(`change`,e=>{R.soffit=e.target.checked,H()}),U(),H(),requestAnimationFrame(G)})();</script>
+</body>
+</html>

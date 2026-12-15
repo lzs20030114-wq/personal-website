@@ -1,0 +1,133 @@
+{
+ "note": "引擎的数现跑；伞式的数出自 src/lib/space/unit-umbrella.ts。单位 mm。伞式是方案，没有做过样件。",
+ "station": {
+  "engine": 121.875,
+  "umbrella": 121.875
+ },
+ "order": {
+  "engine": "01210012100121001210",
+  "umbrella": "01210012100121001210"
+ },
+ "single": [
+  {
+   "tier": "面",
+   "engine": {
+    "reach": 225.8,
+    "thick": 65,
+    "keys": 10,
+    "topWave": 1.2,
+    "coreShorten": 691.8,
+    "neck": 380.1,
+    "tail": 166.7
+   },
+   "umbrella": {
+    "rib": 226,
+    "rootThick": 65,
+    "strut": 235.2,
+    "stroke": 393.7,
+    "overhang": 0,
+    "halfSide": 343.6,
+    "tipLoadRoot": 0,
+    "tipLoadStrut": 3.62,
+    "foldedReach": 23.6
+   },
+   "diff": {
+    "reach": 0.2
+   }
+  },
+  {
+   "tier": "边",
+   "engine": {
+    "reach": 265.9,
+    "thick": 65,
+    "keys": 10,
+    "topWave": 1.2,
+    "coreShorten": 691.8,
+    "neck": 385,
+    "tail": 161.8
+   },
+   "umbrella": {
+    "rib": 266,
+    "rootThick": 65,
+    "strut": 235.2,
+    "stroke": 393.7,
+    "overhang": 40,
+    "halfSide": 345.6,
+    "tipLoadRoot": -0.18,
+    "tipLoadStrut": 4.26,
+    "foldedReach": 27.8
+   },
+   "diff": {
+    "reach": 0.1
+   }
+  },
+  {
+   "tier": "角",
+   "engine": {
+    "reach": 362.3,
+    "thick": 65,
+    "keys": 10,
+    "topWave": 1.2,
+    "coreShorten": 691.8,
+    "neck": 384.3,
+    "tail": 162.5
+   },
+   "umbrella": {
+    "rib": 362,
+    "rootThick": 65,
+    "strut": 235.2,
+    "stroke": 393.7,
+    "overhang": 136,
+    "halfSide": 342.2,
+    "tipLoadRoot": -0.6,
+    "tipLoadStrut": 5.79,
+    "foldedReach": 37.8
+   },
+   "diff": {
+    "reach": -0.3
+   }
+  }
+ ],
+ "dual": {
+  "gapUmbrella": 514,
+  "rows": [
+   {
+    "tier": "面",
+    "upperReach": 225.8,
+    "lowerReach": 225.8,
+    "gap": 514.4,
+    "upperThick": 65,
+    "lowerThick": 65,
+    "coreShorten": 1383.7
+   },
+   {
+    "tier": "边",
+    "upperReach": 265.9,
+    "lowerReach": 265.9,
+    "gap": 514.3,
+    "upperThick": 65,
+    "lowerThick": 65,
+    "coreShorten": 1383.7
+   },
+   {
+    "tier": "角",
+    "upperReach": 362.3,
+    "lowerReach": 362.3,
+    "gap": 514.3,
+    "upperThick": 65,
+    "lowerThick": 65,
+    "coreShorten": 1383.7
+   }
+  ]
+ },
+ "stowed": {
+  "one": 878.7,
+  "oneReeled": 578.7,
+  "two": 1457.7,
+  "twoReeled": 1157.7
+ },
+ "giveWay": {
+  "lift185Reach": 193.6,
+  "fullLift": 393.7
+ }
+}

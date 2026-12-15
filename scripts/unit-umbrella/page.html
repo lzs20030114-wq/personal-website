@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一台单元的成形 · 伞式做法（原理演示）</title>
+<style>
+/* 伞式做法的原理演示（2026-12-15，课后清单 2-A2）。纸色底、墨线，绿 = 带子上贴板条的那一段，橙 = 撑杆。
+   左边一张图：剖面在上、平面在下，上下对位；右边是滑条、几个切换和读数。由 build.mjs 打成一个文件。 */
+:root {
+  --paper: #fbfaf7; --panel: #f3f0e8; --ink: #222; --mute: #8a847a; --hair: #cfc8ba;
+  --green: #2f7d5b; --key: #e06b3d;
+  --sans: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+  --mono: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; }
+.wrap { display: grid; grid-template-columns: minmax(300px, 1fr) 400px; gap: 28px; max-width: 1180px; margin: 0 auto; padding: 20px 24px 28px; min-height: 100vh; }
+.fig { display: flex; justify-content: center; align-items: flex-start; position: sticky; top: 20px; height: calc(100vh - 48px); }
+.fig svg { height: 100%; width: auto; max-width: 100%; display: block; }
+.fig .u * { vector-effect: non-scaling-stroke; }
+h1 { font-size: 19px; font-weight: 700; margin: 0 0 2px; letter-spacing: 0.01em; }
+.sub { color: var(--mute); font-size: 12.5px; margin: 0 0 18px; }
+.grp { border-top: 1px solid var(--hair); padding: 12px 0 13px; }
+.grp > label, .lab { display: block; font-size: 12px; color: var(--mute); margin-bottom: 7px; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+button { font: inherit; font-size: 13px; color: var(--ink); background: transparent; border: 1px solid var(--hair); border-radius: 3px; padding: 4px 11px; cursor: pointer; }
+button:hover { border-color: var(--ink); }
+button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.slide { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; }
+input[type="range"] { width: 100%; accent-color: var(--green); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.big { font-family: var(--mono); font-size: 15px; min-width: 76px; text-align: right; }
+.check { display: flex; gap: 8px; align-items: baseline; font-size: 13px; margin-top: 4px; cursor: pointer; }
+.check input { accent-color: var(--green); }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+td, th { padding: 3px 0; text-align: left; font-weight: 400; vertical-align: baseline; }
+td.n, th.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 10px; }
+th { color: var(--mute); font-size: 11.5px; border-bottom: 1px solid var(--hair); }
+tr.gap td { padding-top: 8px; }
+.hint { color: var(--mute); font-size: 12px; margin: 6px 0 0; }
+.leg { display: grid; grid-template-columns: 34px 1fr; gap: 5px 8px; align-items: center; font-size: 12px; color: var(--mute); }
+.leg svg { display: block; }
+.note { border-top: 1px solid var(--hair); padding-top: 11px; color: var(--mute); font-size: 12px; }
+@media (max-width: 860px) {
+  .wrap { grid-template-columns: 1fr; gap: 14px; padding: 14px; }
+  .fig { position: static; height: 62vh; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="fig"><svg id="fig" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="一台单元的剖面与平面"></svg></div>
+  <div class="side">
+    <h1>一台单元的成形 · 伞式做法</h1>
+    <p class="sub">原理演示。上面是剖面，下面是平面，上下对位。</p>
+
+    <div class="grp">
+      <label for="open">芯缩短</label>
+      <div class="slide">
+        <button id="play" type="button">▶ 成形</button>
+        <input id="open" type="range" min="0" max="1000" value="0" aria-label="芯缩短">
+        <span class="big"><span id="mm">0</span> mm</span>
+      </div>
+    </div>
+
+    <div class="grp">
+      <span class="lab">剖面切过哪一档的带</span>
+      <div class="row" id="cut">
+        <button type="button" data-cut="0">面 226</button>
+        <button type="button" data-cut="1">边 266</button>
+        <button type="button" data-cut="2">角 362</button>
+      </div>
+    </div>
+
+    <div class="grp">
+      <span class="lab">层</span>
+      <div class="row" id="layers">
+        <button type="button" data-mode="one">一层</button>
+        <button type="button" data-mode="two">两层</button>
+        <button type="button" data-mode="half">两层 · 半圈有顶</button>
+      </div>
+    </div>
+
+    <div class="grp">
+      <span class="lab">让路</span>
+      <div class="row">
+        <button type="button" id="lane">收起朝右的 5 条</button>
+        <button type="button" id="clear">全部放回</button>
+      </div>
+      <p class="hint">也可以在平面上点某一条带，这条带的卷轴把它的根提回去，别的带不动。</p>
+    </div>
+
+    <div class="grp">
+      <label class="check"><input type="checkbox" id="engine" checked> 叠上引擎里成形后的剖面</label>
+      <label class="check"><input type="checkbox" id="soffit"> 底布贴着撑杆（台底露不露撑杆还没定）</label>
+    </div>
+
+    <div class="grp">
+      <table>
+        <tr><td>根离止挡</td><td class="n"><span id="r-root">0</span> mm</td></tr>
+        <tr><td>伞骨离水平</td><td class="n"><span id="r-droop">0</span>°</td></tr>
+        <tr><td>台面外端离带子 面 · 边 · 角</td><td class="n" id="r-tips"></td></tr>
+        <tr><td>让路的带</td><td class="n" id="r-away"></td></tr>
+      </table>
+    </div>
+
+    <div class="grp">
+      <table>
+        <tr><th>成形以后的台面</th><th class="n">引擎里</th><th class="n">伞式</th></tr>
+        <tbody id="cmp"></tbody>
+      </table>
+      <p class="hint">引擎的数是现跑 Lab 2-15 那只方台的带子量的。</p>
+    </div>
+
+    <div class="grp">
+      <div class="leg">
+        <svg width="34" height="10"><line x1="3" y1="5" x2="31" y2="5" stroke="#2f7d5b" stroke-width="5" stroke-linecap="round"/></svg><span>伞骨：带子上贴板条的那一段</span>
+        <svg width="34" height="10"><line x1="3" y1="5" x2="28" y2="5" stroke="#e06b3d" stroke-width="2.6"/><circle cx="28" cy="5" r="3.2" fill="#fbfaf7" stroke="#e06b3d" stroke-width="1.2"/></svg><span>撑杆，二十根一样长，都接在离根 226 的那一圈</span>
+        <svg width="34" height="10"><rect x="13" y="1" width="8" height="8" fill="#222"/></svg><span>根，沿筒上的竖槽滑，成台时落在止挡上</span>
+        <svg width="34" height="14"><circle cx="17" cy="7" r="5" fill="#fbfaf7" stroke="#222" stroke-width="1.2"/></svg><span>收布卷轴，每条带一个，在上夹环里</span>
+        <svg width="34" height="10"><line x1="3" y1="5" x2="31" y2="5" stroke="#8a847a" stroke-width="1" stroke-dasharray="2 3"/></svg><span>引擎里成形后的剖面</span>
+        <svg width="34" height="14"><rect x="9" y="1" width="16" height="12" fill="none" stroke="#cfc8ba" stroke-width="1" stroke-dasharray="5 4"/></svg><span>引擎里的方台，边长 690</span>
+      </div>
+    </div>
+
+    <p class="note">示意。单位 mm。这是方案，没有做过样件，受力的数是估算。</p>
+  </div>
+</div>
+<script>/*__JS__*/</script>
+</body>
+</html>
