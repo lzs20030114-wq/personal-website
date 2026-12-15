@@ -11,4 +11,6 @@ export const RoundSquare = dynamic(() => import('./figs/RoundSquare').then((m) =
 export const RulesLive = dynamic(() => import('./figs/RulesLive').then((m) => m.RulesLive));
 export const CloseupsLive = dynamic(() => import('./figs/CloseupsLive').then((m) => m.CloseupsLive));
 export const SenseLive = dynamic(() => import('./figs/SenseLive').then((m) => m.SenseLive));
+export const SightRays = dynamic(() => import('./figs/SightRays').then((m) => m.SightRays));
+export const CameraCases = dynamic(() => import('./figs/CameraCases').then((m) => m.CameraCases));
 export const SkinSolidBench = dynamic(() => import('../../lab/SkinSolidBench').then((m) => m.SkinSolidBench));

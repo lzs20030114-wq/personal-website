@@ -13,7 +13,7 @@
  *
  * 坐标：平面坐标（米，房间中心为原点，与 PlanLayout 同一套）+ z = 离地高度（米）。
  */
-import { COHABIT, type Cat, type CohabitSim, type SpaceSense, type Visitor } from './cohabit';
+import { COHABIT, type Cat, type CohabitSim, type FurnRect, type SpaceMode, type SpaceSense, type Visitor } from './cohabit';
 import { TABLE_TOP, UNITS_PER_M, furnitureBoxes, tableTopFor } from './cohabit-solid';
 import { makeRng } from './crowd-plan';
 import { ROOM } from './skin-grid';
@@ -161,14 +161,14 @@ export interface Scene {
   boxes: OBox[];
 }
 
-function makeBox(cx: number, cy: number, hx: number, hy: number, z0: number, z1: number, c = 1, s = 0): OBox {
+export function makeBox(cx: number, cy: number, hx: number, hy: number, z0: number, z1: number, c = 1, s = 0): OBox {
   const ex = Math.abs(hx * c) + Math.abs(hy * s);
   const ey = Math.abs(hx * s) + Math.abs(hy * c);
   return { cx, cy, hx, hy, z0, z1, c, s, bx0: cx - ex, bx1: cx + ex, by0: cy - ey, by1: cy + ey };
 }
 
 /** 家具（cohabit-solid furnitureBoxes 的那几块：座面、靠背、扶手）换成米 */
-export function furnitureScene(sim: Pick<CohabitSim, 'furn'>): OBox[] {
+export function furnitureScene(sim: Pick<SceneSource, 'furn'>): OBox[] {
   if (!sim.furn) return [];
   const U = UNITS_PER_M;
   return furnitureBoxes(sim.furn.rects).map((b) => {
@@ -224,8 +224,21 @@ export function unitOccluders(l: PlanLayout, x: number, y: number, degree: numbe
   }
 }
 
+/**
+ * sceneOf / furnitureScene 读的那几样（2026-12-14 从 CohabitSim 放宽成这一份，CohabitSim 满足它；运行时没有变化）。
+ * 把小样放进整间房的适配（sense-vignette.ts）给的也是这几样。
+ */
+export interface SceneSource {
+  readonly layout: PlanLayout;
+  readonly space: SpaceMode;
+  readonly furn: { readonly rects: readonly FurnRect[] } | null;
+  readonly tableBy: ArrayLike<number>;
+  readonly act: { readonly degree: ArrayLike<number> };
+  readonly people: readonly { id: number; seated: boolean; walker: { present: boolean; x: number; y: number } }[];
+}
+
 /** 此刻房间里挡视线的东西：单元（按程度与桌子高度）+ 家具 + 在场的访客。furn = 预先算好的家具块（家具不动时复用） */
-export function sceneOf(sim: CohabitSim, furn: OBox[] = furnitureScene(sim)): Scene {
+export function sceneOf(sim: SceneSource, furn: OBox[] = furnitureScene(sim)): Scene {
   const cyls: Cyl[] = [];
   const boxes: OBox[] = [...furn];
   const l = sim.layout;

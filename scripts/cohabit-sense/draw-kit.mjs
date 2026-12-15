@@ -37,7 +37,60 @@ export async function openSpace(root) {
   }
 }
 
+/**
+ * 案例页用：把一段按纸面配色画的 SVG 换成页面上的 CSS 变量（颜色由页面定，见 components/site/case/figs/sense-figs.css），
+ * 字体交给页面的样式（等宽的字留 class="m"），id 加前缀免得一页里重名。2026-12-14。
+ */
+const WEB_VARS = [
+  [INK, 'var(--sc-ink)'],
+  [MUTE, 'var(--sc-mute)'],
+  [FAINT, 'var(--sc-faint)'],
+  ['#e6e1d6', 'var(--sc-grid)'],
+  ['#efebe3', 'var(--sc-down)'],
+  ['#ddd6c8', 'var(--sc-roof)'],
+  ['#b9b2a6', 'var(--sc-light)'],
+  [ACC, 'var(--sc-acc)'],
+  [PAPER, 'var(--sc-bg)'],
+  ['#fff', 'var(--sc-bg)'],
+  ['#555', 'var(--sc-mute)'],
+  ['#666', 'var(--sc-mute)'],
+  ['#444', 'var(--sc-mute)'],
+];
+export const toWeb = (svg, idPrefix) => {
+  let o = svg.split(` ${FONT}`).join('').split(FONT).join('').split(MONO).join('class="m"');
+  for (const [from, to] of WEB_VARS) o = o.split(`"${from}"`).join(`"${to}"`);
+  // 字的颜色改写成 style：页面的样式表给图里的字统一上色，属性压不过它
+  o = o.replace(/<text\b([^>]*?)\sfill="([^"]*)"/g, '<text$1 style="fill:$2"');
+  return o.replace(/\bid="([^"]+)"/g, `id="${idPrefix}$1"`).replace(/url\(#([^)]+)\)/g, `url(#${idPrefix}$1)`);
+};
+
+/** 一条线、一个点（2026-12-14 从 principle-plain.mjs 搬来，principle-chain.mjs 同用） */
+export const ln = (x1, y1, x2, y2, col, sw, dash = '', op = 1) => `<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke="${col}" stroke-width="${sw}"${dash ? ` stroke-dasharray="${dash}"` : ''}${op < 1 ? ` opacity="${op}"` : ''}/>`;
+export const dot = (x, y, r, fill, stroke = 'none', sw = 0, op = 1) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${fill}"${stroke !== 'none' ? ` stroke="${stroke}" stroke-width="${sw}"` : ''}${op < 1 ? ` opacity="${op}"` : ''}/>`;
+
 export const arrowHead = (x, y, a, col, s = 6) => `<path d="M${f1(x)},${f1(y)} L${f1(x - Math.cos(a - 0.42) * s)},${f1(y - Math.sin(a - 0.42) * s)} L${f1(x - Math.cos(a + 0.42) * s)},${f1(y - Math.sin(a + 0.42) * s)} Z" fill="${col}"/>`;
+
+/**
+ * 图上的字与几样小记号（2026-12-14 从 rule-camera-sample.mjs 抽出，rule-camera-sheets.mjs 同用；抽出前后样张的两张 SVG 逐字节相同）。
+ * text：o.size / anchor / col / mono / halo（白描边）/ weight / raw（s 已是 SVG 片段，不转义）。
+ */
+export const text = (x, y, s, o = {}) =>
+  `<text x="${f1(x)}" y="${f1(y)}" font-size="${o.size ?? 10.5}" ${o.anchor ? `text-anchor="${o.anchor}"` : ''} fill="${o.col ?? INK}" ${o.mono ? MONO : FONT}${o.halo ? ` stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round"` : ''}${o.weight ? ` font-weight="${o.weight}"` : ''}>${o.raw ? s : esc(s)}</text>`;
+export const tagW = (n) => String(n).length * 6.4 + 8;
+/** 单元的编号签：这一步涉及的那一台 = 紫底白字，别的 = 白底黑框 */
+export const unitTag = (x, y, n, acc) => {
+  const w = tagW(n);
+  return `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="14" fill="${acc ? ACC : '#fff'}" stroke="${acc ? ACC : INK}" stroke-width="0.9"/>` + text(x + w / 2, y + 10.4, String(n), { size: 9.5, anchor: 'middle', mono: true, col: acc ? '#fff' : INK });
+};
+export const stepCircle = (x, y, n, r = 6.4) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="1"/>` + text(x, y + 3.4, String(n), { size: 9, anchor: 'middle', mono: true });
+export const downArrow = (x, y, len, col) => `<line x1="${f1(x)}" y1="${f1(y)}" x2="${f1(x)}" y2="${f1(y + len - 5)}" stroke="${col}" stroke-width="1.3"/>` + arrowHead(x, y + len, Math.PI / 2, col, 7);
+export const hitRect = (r, o) => r.x1 < o.x2 && r.x2 > o.x1 && r.y1 < o.y2 && r.y2 > o.y1;
+/** 人和猫的图标（决定性瞬间 draw.mjs 的 glyph）摆到 (cx, cy)、高 hgt */
+export const makeGlyphAt = (MD) => (kind, cx, cy, hgt, fill) => {
+  const box = kind === 'cat' ? 24 : 28;
+  const k = hgt / box;
+  return `<g transform="translate(${f1(cx - 12 * k)} ${f1(cy - (box / 2) * k)}) scale(${k.toFixed(4)})">${MD.glyph(kind, fill, true)}</g>`;
+};
 
 /**
  * 同一刻的画法。L = 平面布局 · cams = 摄像头 · furn = 家具块（S.furnitureScene）· deployed = 落下的单元 ·
@@ -176,7 +229,48 @@ export function makeKit({ L, cams, furn, deployed, topOf, V, AR }) {
   };
   const camTag = (x, y, ci, acc = false) => `<rect x="${x}" y="${y}" width="15" height="15" fill="${acc ? ACC : INK}"/><text x="${x + 7.5}" y="${y + 11.3}" font-size="10" text-anchor="middle" fill="#fff" ${MONO}>${ci + 1}</text>`;
 
-  return { plan, planBody, image, imageBody, camTag };
+  /** 从一台摄像头看 p 的那条线：起点、方向、到 p 的距离、碰到地面或墙的那一点（2026-12-14 从 principle-plain.mjs 搬来） */
+  const sight = (ci, p) => {
+    const o = { x: cams[ci].x, y: cams[ci].y, z: cams[ci].z };
+    const D = Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z);
+    const d = { x: (p.x - o.x) / D, y: (p.y - o.y) / D, z: (p.z - o.z) / D };
+    let tEnd = d.z < 0 ? o.z / -d.z : Infinity;
+    for (const ax of ['x', 'y']) {
+      if (Math.abs(d[ax]) < 1e-9) continue;
+      const tw = ((d[ax] > 0 ? half : -half) - o[ax]) / d[ax];
+      if (tw > 0) tEnd = Math.min(tEnd, tw);
+    }
+    return { ci, o, d, D, tEnd, end: { x: o.x + d.x * tEnd, y: o.y + d.y * tEnd, z: o.z + d.z * tEnd } };
+  };
+
+  /**
+   * 正立面（从 y 的负方向看，横轴与同宽的平面对位；同上搬来）：房间的框、落下的台（台面一条线 + 芯）、摄像头。
+   * active = 这一步用到的摄像头（实心）；同一面墙上的两台在立面里重合，编号并排写。opts.halo：编号的字加白描边（不给时与搬来前相同）。
+   * opts.bare：不画落下的台；opts.noHgt：摄像头旁不写离地高度；opts.noLab：编号也不写，由调用的脚本写在框外（2026-12-14 principle-rays.mjs 用，不给时照旧）。
+   */
+  const elev = (x, y, size, active, opts = {}) => {
+    const sc = size / L.roomM;
+    const EH = CEIL * sc;
+    const LIGHT = '#b9b2a6';
+    const EX = (wx) => x + (wx + half) * sc;
+    const EZ = (z) => y + EH - z * sc;
+    let s = `<rect x="${x}" y="${f1(y)}" width="${size}" height="${f1(EH)}" fill="#fff" stroke="${INK}" stroke-width="0.7"/>` + ln(x, y + EH, x + size, y + EH, INK, 1.4);
+    if (!opts.bare) for (const u of deployed) s += ln(EX(u.x - L.platR), EZ(topOf(u.i)), EX(u.x + L.platR), EZ(topOf(u.i)), LIGHT, 1.6) + ln(EX(u.x), EZ(topOf(u.i)), EX(u.x), EZ(CEIL), FAINT, 0.7);
+    for (const side of [-1, 1]) {
+      const here = cams.map((c, ci) => ({ c, ci })).filter((k) => Math.sign(k.c.x) === side);
+      if (!here.length) continue;
+      const on = here.filter((k) => active.includes(k.ci));
+      const cx = EX(here[0].c.x);
+      const cy = EZ(here[0].c.z);
+      s += `<rect x="${f1(cx - 5)}" y="${f1(cy - 5)}" width="10" height="10" fill="${on.length ? INK : '#fff'}" stroke="${INK}" stroke-width="0.8"/>`;
+      const lab = (on.length ? on : here).map((k) => k.ci + 1).join(' · ');
+      const hgt = `${here[0].c.z.toFixed(2)} m`;
+      if (!opts.noLab) s += text(cx + (side < 0 ? 11 : -11), cy + 3.5, side < 0 && !opts.noHgt ? `${lab}   ${hgt}` : lab, { size: 9.5, mono: true, anchor: side < 0 ? 'start' : 'end', col: on.length ? INK : MUTE, halo: opts.halo });
+    }
+    return { s, EX, EZ, EH };
+  };
+
+  return { plan, planBody, image, imageBody, camTag, sight, elev };
 }
 
 /** SVG → PNG（2 倍像素）。没有 playwright 时抛错，由调用的脚本决定怎么说 */

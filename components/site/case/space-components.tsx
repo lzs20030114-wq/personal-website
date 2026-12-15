@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import type { SlotLang } from '../slots';
-import { BandFold, CloseupsLive, CompareChart, RingForm, RoundSquare, RulesLive, SenseLive, SkinSolidBench } from './space-dynamic';
+import { BandFold, CameraCases, CloseupsLive, CompareChart, RingForm, RoundSquare, RulesLive, SenseLive, SightRays, SkinSolidBench } from './space-dynamic';
 import { RuleFigure } from './RuleFigure';
 import { NearMount } from './figs/NearMount';
 import { UnitHeights } from './figs/UnitHeights';
@@ -59,6 +59,14 @@ export const components = (lang: SlotLang) => ({
   SenseLive: () => (
     <NearMount ratio="772 / 570">
       <SenseLive lang={lang} />
+    </NearMount>
+  ),
+  // 2026-12-14：「传感器的配置」一节的两张图。定位的原理是一张可点的图（每台摄像头一条视线，叠在一起交在一点）；
+  // 九个情形里摄像头的输入点到哪个取哪份数据，快滚到时才挂载
+  SightRays: (p: ComponentProps<typeof SightRays>) => <SightRays {...p} lang={lang} />,
+  CameraCases: (p: ComponentProps<typeof CameraCases>) => (
+    <NearMount minHeight={720}>
+      <CameraCases {...p} lang={lang} />
     </NearMount>
   ),
 });

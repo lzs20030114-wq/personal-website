@@ -10,13 +10,13 @@
  * 看得见与否每 0.1 s 判一次（与研究里的读数节奏相同）；误差是慢慢变的偏移，画面上读得出是「抖」而不是「闪」。
  * 遮挡、摄像头位置、标签高度都取 cohabit-sense，解算与读动作在 sense-solve。
  */
-import { CAM, SENSE, SENSE_BODY, cameraLayout, furnitureScene, floorSurface, sceneOf, type Camera, type CamLayout, type OBox, type Scene } from './cohabit-sense';
-import { COHABIT, type CohabitSim } from './cohabit';
+import { CAM, SENSE, SENSE_BODY, cameraLayout, furnitureScene, floorSurface, sceneOf, type Camera, type CamLayout, type OBox, type Scene, type SceneSource } from './cohabit-sense';
+import { COHABIT } from './cohabit';
 import { TABLE_TOP, tableTopFor } from './cohabit-solid';
 import { makeRng } from './crowd-plan';
 import type { CatPose } from './figure';
 import { alongRay, closestOnRay, rayTo, readCat, readPerson, SOLVE, SpeedWindow, triangulate, trilaterate, type CatPostureRead, type Posture, type Ray } from './sense-solve';
-import { catKeypoints, catTag, DEPTH, depthCams, personKeypoints, personTag, seenBy, tagRanges, PERSON_H, TAG_NLOS_BIAS, type P3, type Seen } from './sense-view';
+import { catKeypoints, catTag, DEPTH, depthCams, personKeypoints, personTag, seenBy, tagRanges, PERSON_H, TAG_NLOS_BIAS, type CatPoseIn, type P3, type Seen } from './sense-view';
 
 export type SenseView = 'camera' | 'tag';
 export type CamKind = 'rgb' | 'depth';
@@ -76,6 +76,39 @@ export interface ObservedBody {
   headingEst: number;
 }
 
+/**
+ * 观测器读的那几样（2026-12-14）。CohabitSim 满足它；把小样放进整间房的适配（sense-vignette.ts）也给这几样，
+ * 所以这里不写死成 CohabitSim。
+ */
+export interface ObservedSim extends SceneSource {
+  readonly people: readonly {
+    id: number;
+    seated: boolean;
+    watching: number | null;
+    ignores: boolean;
+    walker: { present: boolean; x: number; y: number; heading: number; gaze: number; state: string; distance: number };
+  }[];
+  readonly cats: readonly {
+    id: number;
+    unit: { i: number; x: number; y: number } | null;
+    state: string;
+    walker: { present: boolean; x: number; y: number; heading: number; state: string; distance: number };
+  }[];
+}
+
+/**
+ * 可选的钩子（2026-12-14，全部省略 = 与加之前逐位相同）。平面模型不知道一台成了什么形、猫站在哪一层；
+ * 小样的脚本知道，由这里交给观测器：
+ *   topOf    一台此刻的台面离地多高（省略 = 桌子按家具、其余 1.05 m）；
+ *   catPose  这只猫此刻的位置、朝向、姿态、站的面多高、在哪种面上（省略 = 按脚下那台 / 家具顶面推）；
+ *   scene    此刻挡视线的东西（省略 = cohabit-sense 的 sceneOf）。
+ */
+export interface ObserveHooks {
+  topOf?(u: number): number;
+  catPose?(catId: number): (CatPoseIn & { place: Place }) | null;
+  scene?(furn: OBox[]): Scene;
+}
+
 /** 读数节奏与误差的慢偏移 */
 export const OBSERVE = {
   /** 看得见与否多久判一次（s）：与研究里的 10 次/秒相同 */
@@ -122,6 +155,8 @@ export class SenseObserver {
   scene: Scene = { cyls: [], boxes: [] };
   cams: Camera[];
   kind: CamKind = 'rgb';
+  /** 可选的钩子，见 ObserveHooks */
+  hooks: ObserveHooks = {};
   readonly anchors: Camera[];
   private layoutKey: CamLayout;
   private roomM: number;
@@ -166,16 +201,18 @@ export class SenseObserver {
   }
 
   /** 读一帧：真实姿态与解算每帧更新；看得见与否每 OBSERVE.every 秒判一次 */
-  update(sim: CohabitSim, dt: number): void {
+  update(sim: ObservedSim, dt: number): void {
     this.time += dt;
     if (this.furnKey !== sim.furn) {
       this.furn = furnitureScene(sim);
       this.furnKey = sim.furn;
     }
-    const furn = this.furn!;
+    // 没有家具的场景（sim.furn 一直是 null）：上面那个判断不会进去，这里补成空的
+    const furn = this.furn ?? (this.furn = []);
     const L = sim.layout;
     const rects = sim.furn?.rects ?? [];
     const topOf = (u: number) => {
+      if (this.hooks.topOf) return this.hooks.topOf(u);
       const f = sim.tableBy[u];
       return f >= 0 && rects[f] ? tableTopFor(rects[f]) : TABLE_TOP.stand;
     };
@@ -198,6 +235,14 @@ export class SenseObserver {
       const w = c.walker;
       if (!w.present) continue;
       cn++;
+      const given = this.hooks.catPose?.(c.id);
+      if (given) {
+        const b = this.carry('cat', c.id, cn, false, given.place === 'unit', catKeypoints(given), catTag(given), given.heading);
+        const posture = given.pose === 'walk' ? 'walk' : given.pose === 'lie' || given.pose === 'curl' ? 'lie' : given.pose === 'stand' ? 'stand' : 'sit';
+        b.real = { posture, watching: null, lean: false, place: given.place };
+        next.push(b);
+        continue;
+      }
       let x = w.x;
       let y = w.y;
       let base = 0;
@@ -238,7 +283,7 @@ export class SenseObserver {
     const judge = this.acc >= OBSERVE.every;
     if (judge) {
       this.acc = 0;
-      this.scene = sceneOf(sim, furn);
+      this.scene = this.hooks.scene ? this.hooks.scene(furn) : sceneOf(sim, furn);
     }
     const catsRead: { id: number; x: number; y: number }[] = [];
     // 先解猫（人读「看着哪只猫」要用读到的猫的位置）
@@ -325,7 +370,7 @@ export class SenseObserver {
   }
 
   /** 方案 A：从解出来的关键点读在做什么，与真实对照 */
-  private readCamera(b: ObservedBody, tr: Track, nz: Noise, sim: CohabitSim, cats: { id: number; x: number; y: number }[], dt: number): void {
+  private readCamera(b: ObservedBody, tr: Track, nz: Noise, sim: ObservedSim, cats: { id: number; x: number; y: number }[], dt: number): void {
     const ok = b.fix.map((f) => f === 'tri' || f === 'depth');
     // 速度：躯干上定住的那几个点的平均
     const core = b.kind === 'person' ? [2, 3, 6, 9, 12] : [1, 2, 3];
@@ -365,7 +410,7 @@ export class SenseObserver {
    * 猫站的面：读到的平面位置上能站的面有地面（或家具顶面，高度已知）与成形单元的台面（高度按单元此刻的状态），
    * 取离读到的高度（背的高度减去背离脚的那一截）最近的那个。
    */
-  private surfaceAt(sim: CohabitSim, p: P3, zGuess: number): { z: number; place: Place } {
+  private surfaceAt(sim: ObservedSim, p: P3, zGuess: number): { z: number; place: Place } {
     const ground = floorSurface(this.furn ?? [], p.x, p.y);
     const cands: { z: number; place: Place }[] = [{ z: ground, place: ground > 0.05 ? 'furniture' : 'floor' }];
     const L = sim.layout;
@@ -374,7 +419,7 @@ export class SenseObserver {
     for (const u of L.units) {
       if (sim.act.degree[u.i] < 0.5 || Math.hypot(p.x - u.x, p.y - u.y) > R) continue;
       const f = sim.tableBy[u.i];
-      cands.push({ z: f >= 0 && rects[f] ? tableTopFor(rects[f]) : TABLE_TOP.stand, place: 'unit' });
+      cands.push({ z: this.hooks.topOf ? this.hooks.topOf(u.i) : f >= 0 && rects[f] ? tableTopFor(rects[f]) : TABLE_TOP.stand, place: 'unit' });
     }
     let best = cands[0];
     for (const c of cands) if (Math.abs(c.z - zGuess) < Math.abs(best.z - zGuess)) best = c;
