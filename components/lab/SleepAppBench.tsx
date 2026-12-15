@@ -10,9 +10,11 @@ import { BED_VIEWS, BackrestBench, type BedDrive, type BedViewKey } from './Back
 import { LabFold, LabPause, LabViewDock } from './LabCtl';
 import { LabControlLabel } from './LabControlLabel';
 import { useBenchLang } from './LabLanguage';
-import { SleepAppPhone, type AppLog } from './SleepAppPhone';
+import { SleepAppPhone, type AppLog, type Scope } from './SleepAppPhone';
 import { SIM_COPY } from './sleepAppCopy';
 import { useBenchLoop } from './useBenchLoop';
+// 界面稿用的 Inter：自托管，只有打开这台台架时才载入（字体名 Inter Variable）
+import '@fontsource-variable/inter/wght.css';
 import './sleep-app.css';
 
 /**
@@ -20,7 +22,7 @@ import './sleep-app.css';
  * 我在 app 这里进行操作，如果有床需要进行工作和产生变化的操作，床那边就同步启动」）。
  *
  * 三样东西：
- *   左  手机屏（SleepAppPhone）：界面精细稿里的四屏改写成组件，改的是 App 里的设定；
+ *   左  手机屏（SleepAppPhone）：界面精细稿的八屏，结构和尺寸与出稿脚本逐行对应，改的是 App 里的设定；
  *   右  床：Lab 3-1 那台立体模型原样复用（BackrestBench 的 drive 入口），多画床头灯和起夜灯；下面是六样硬件此刻的读数；
  *   下  这一晚的时间和人的三种反应。
  *
@@ -30,7 +32,8 @@ import './sleep-app.css';
  *
  * 床怎么执行全在 src/lib/sleep/night-sim.ts（纯函数，同一组输入算出同一个结果，所以时间可以往回拖）。这里只管：
  *   ① 时间怎么走；② App 的设定什么时候算同步到床上（唤醒开始之前随改随同步，开始以后这一次不再变，屏上写「下次唤醒生效」）；
- *   ③ 人离床以后把这一晚的记录交给 App（「记录」一屏在这之前是空的）。
+ *   ③ 人离床以后把这一晚的记录交给 App（在这之前「记录」一屏放的是举例的那一晚）；
+ *   ④ 改起床时间、推迟时间时选了「仅下次唤醒」的，这一次唤醒结束、从头再走一晚时改回原来的值。
  *
  * 示意：项目三是概念设计，没有原型。这台演的是规则，不是实测；体动、按键、离床的时刻是举例。
  */
@@ -94,6 +97,12 @@ function snapOf(st: NightState, t: number, span: Span, synced: boolean, test: Te
   };
 }
 
+/** 「记录」一屏开场放的：默认设定、举例的那个人走完一晚以后，床交回来的记录 */
+const EXAMPLE_LOG: AppLog = (() => {
+  const st = nightAt(DEFAULT_SETTINGS, examplePerson(DEFAULT_SETTINGS), nightSpan(DEFAULT_SETTINGS).end);
+  return { entries: st.log, riseMin: st.riseMin };
+})();
+
 const PERSON_WHY = new Set<LogEntry['why']>(['key', 'ready', 'asleep', 'leave', 'return', 'stir', 'snoozeKey']);
 const Phone = memo(SleepAppPhone);
 
@@ -118,7 +127,9 @@ export function SleepAppBench({
   const [skip, setSkip] = useState(true);
   const [view, setView] = useState<BedViewKey>('axon');
   const [tested, setTested] = useState<ReadonlySet<TestKind>>(() => new Set<TestKind>());
-  const [appLog, setAppLog] = useState<AppLog | null>(null);
+  const [appLog, setAppLog] = useState<AppLog>(EXAMPLE_LOG);
+  const [dark, setDark] = useState(false);
+  const [setupN, setSetupN] = useState(0);
   const [plan, setPlan] = useState(() => ({ bed: DEFAULT_SETTINGS, person: examplePerson(DEFAULT_SETTINGS) }));
   const [snap, setSnap] = useState<Snap>(() =>
     snapOf(nightAt(DEFAULT_SETTINGS, examplePerson(DEFAULT_SETTINGS), 0), 0, nightSpan(DEFAULT_SETTINGS), true, null));
@@ -151,6 +162,8 @@ export function SleepAppBench({
     t: 0, bed: DEFAULT_SETTINGS, mode: 'example', manual: [], example: [], exampleFor: null, moments: [], momentsFor: null,
     test: null, hold: 0, handed: null, drag: false, lamp: SHOW.evening, floor: 0, key: snap.key, planFor: null,
   };
+  /** 选了「仅下次唤醒」的那几项原来的值：这一次唤醒结束以后改回去 */
+  const once = useRef<Partial<Pick<BedSettings, 'getUp' | 'limit'>>>({});
   const drive = useRef<BedDrive>({ pose: { knee: 0, back: 0, tip: 0 }, mech: { lever: 0, pin: 0, act: '' }, side: 1, lamp: SHOW.evening, floor: 0, inBed: true });
 
   const personOf = (): PersonEvent[] => {
@@ -174,13 +187,22 @@ export function SleepAppBench({
   };
   const restart = (): void => {
     const m = sim.current!;
+    let next = live.current.settings;
+    // 这一晚的唤醒已经结束（或者人不在床上、没有唤醒）：只管这一次的那几项改回原来的值
+    const phase = nightAt(m.bed, personOf(), m.t).phase;
+    if ((phase === 'done' || phase === 'skipped') && Object.keys(once.current).length > 0) {
+      next = { ...next, ...once.current };
+      once.current = {};
+      live.current.settings = next;
+      setSettings(next);
+    }
     m.t = 0;
     m.mode = 'example';
     m.manual = [];
     m.hold = 0;
     m.handed = null;
     m.test = null;
-    m.bed = live.current.settings;
+    m.bed = next;
   };
 
   const step = (dt: number): void => {
@@ -252,7 +274,16 @@ export function SleepAppBench({
     m.t = next === null ? nightSpan(m.bed).end : next + 0.02;
     m.hold = 0;
   };
-  const onSettings = useCallback((next: BedSettings) => setSettings(next), []);
+  const onSettings = useCallback((next: BedSettings, scope?: Scope) => {
+    const prev = live.current.settings;
+    for (const k of ['getUp', 'limit'] as const) {
+      if (next[k] === prev[k]) continue;
+      if (scope === 'once') {
+        if (!(k in once.current)) once.current[k] = prev[k];
+      } else delete once.current[k];
+    }
+    setSettings(next);
+  }, []);
   const onTest = useCallback((kind: TestKind) => {
     sim.current!.test = { kind, sec: 0 };
   }, []);
@@ -290,7 +321,7 @@ export function SleepAppBench({
   return (
     <div ref={rootRef} className={`lab-wrap sa-wrap${onLight ? ' on-light' : ''}${controls ? '' : ' sa-wrap--preview'}`}>
       <div className="lab-fig sa-fig" role="group" aria-label={C.aria}>
-        <Phone lang={lang} settings={settings} onSettings={onSettings} synced={snap.synced} log={appLog} test={snap.test} tested={tested} onTest={onTest} onStopTest={onStopTest} />
+        <Phone lang={lang} dark={dark} settings={settings} onSettings={onSettings} synced={snap.synced} log={appLog} test={snap.test} tested={tested} onTest={onTest} onStopTest={onStopTest} setup={setupN} />
         <div className="sa-bed">
           <div className="sa-view">
             <BackrestBench bare drive={drive} view={view} active={active} lang={lang} />
@@ -298,7 +329,7 @@ export function SleepAppBench({
               <div style={{ color: 'var(--slate)' }}>{C.kicker}</div>
               {/* 题栏的字一律转大写；中文题目里的「App」保持原样 */}
               <div style={lang === 'zh' ? { textTransform: 'none' } : undefined}>{C.title}</div>
-              <div className="dim">{snap.test ? `${C.testing} · ${C.app.check.items[snap.test][0]}` : C.phase[snap.phase]}</div>
+              <div className="dim">{snap.test ? `${C.testing} · ${C.app.setup.check.items[snap.test][0]}` : C.phase[snap.phase]}</div>
             </div>
             <div className="lab-hud br">
               <div className="sa-clock">{snap.clock}</div>
@@ -372,6 +403,21 @@ export function SleepAppBench({
                 </button>
               )}
             </div>
+            <div className="grp">
+              <LabControlLabel help={C.ctl.appHelp} lang={lang}>
+                {C.ctl.app}
+              </LabControlLabel>
+              <button
+                type="button"
+                onClick={() => {
+                  sim.current!.test = null;
+                  setTested(new Set<TestKind>());
+                  setSetupN((n) => n + 1);
+                }}
+              >
+                {C.ctl.setup}
+              </button>
+            </div>
           </div>
           <div className="lab-ctl__row">
             <div className="grp lab-play">
@@ -400,6 +446,12 @@ export function SleepAppBench({
                 <label>
                   <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} />
                   {C.ctl.skip}
+                </label>
+              </div>
+              <div className="grp">
+                <label>
+                  <input type="checkbox" checked={dark} onChange={(e) => setDark(e.target.checked)} />
+                  {C.ctl.dark}
                 </label>
               </div>
             </LabFold>

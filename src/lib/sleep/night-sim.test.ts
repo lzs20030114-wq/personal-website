@@ -142,9 +142,9 @@ describe('night-sim · 举例的那一晚与案例页的十格逐格对上', () 
     expect(st.moveStage).not.toBeNull();
     expect(st.can.key).toBe(false);
   });
-  it('离开床：唤醒停止，起床用时 13 分钟', () => {
+  it('离开床：唤醒停止，起床用时从体动算到离床，17 分钟', () => {
     const st = at(G + WAKE.leaveAt + 1);
-    expect(st).toMatchObject({ phase: 'done', sound: 'off', haptic: 'off', inBed: false, floor: false, riseMin: WAKE.leaveAt });
+    expect(st).toMatchObject({ phase: 'done', sound: 'off', haptic: 'off', inBed: false, floor: false, riseMin: WAKE.leaveAt - WAKE.stirAt });
   });
   it('交给 App 的记录：十一条，顺序和原因照界面稿「记录」一屏', () => {
     const log = at(nightSpan(S).end).log;

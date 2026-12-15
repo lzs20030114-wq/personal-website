@@ -1,9 +1,9 @@
 /*
  * Lab 3-2 · App 模拟器（2026-12-15）。左：手机屏；右：床的立体模型 + 床上各件硬件此刻的读数 + 这一晚的时间。
  *
- * 手机屏的视觉规则照界面精细稿的深色那一套（项目三_App规划.md §10）：内容用不透明的卡片，只有标签栏和返回键是玻璃；
- * 圆角从外到内一级级变小；只用一种石板蓝。屏上的尺寸全部用 em，整块屏的字号按台架的高度给（2.45cqh），
- * 所以放大台架、首页预览里缩小，屏都跟着整体缩放。
+ * 手机屏 = 界面精细稿的八屏（项目三_App规划.md §10）。屏里每一个件的尺寸和颜色都写在 SleepAppPhone.tsx 的行内样式上，
+ * 与出稿脚本 scripts/sleep-app/ui/build.mjs 逐行对应，按画板的原尺寸 390 × 844 排，再整体缩放（transform: scale）。
+ * 这里只管三件事：外框多大、把站上的全局样式挡在屏外面、内容比一屏长时能滑。
  *
  * .lab-fig 里有两条全局规则要绕开：svg / canvas 一律 width:100%（图标的宽高写在 style 上）、cursor: grab。
  */
@@ -29,425 +29,76 @@
 }
 
 /* ───────── 手机屏 ───────── */
+/* 外框：高度跟着台架，宽度按画板 390 : 844 算。四周留 7px 给机身那一圈 */
 .sa-phone {
-  --p-bg: #07090b;
-  --p-card: #161a1f;
-  --p-ink: #f1f3f5;
-  --p-ink2: #b6bdc6;
-  --p-ink3: #98a0ab;
-  --p-tint: #8fbedd;
-  --p-fill: #3a6f99;
-  --p-soft: rgba(143, 190, 221, 0.16);
-  --p-sep: rgba(255, 255, 255, 0.1);
-  --p-line: rgba(255, 255, 255, 0.22);
-  --p-well: rgba(255, 255, 255, 0.08);
-  --p-glass: rgba(44, 50, 58, 0.62);
+  --ph: calc(100cqh - 14px);
   position: relative;
-  box-sizing: border-box;
-  width: 20em;
-  height: 100%;
-  font-size: clamp(9px, 2.45cqh, 15px);
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
-  font-weight: 400;
-  line-height: 1.35;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--p-ink);
-  background: var(--p-bg);
-  border-radius: 2.7em;
-  border: 0.32em solid #14181d;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
-  overflow: hidden;
+  align-self: center;
+  width: calc(var(--ph) * 390 / 844);
+  height: var(--ph);
+  margin: 7px;
 }
-.sa-phone button {
+/* 屏：390 × 844，行内样式给底色、字色、字体和缩放的倍数 */
+.sa-app {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: left;
+  /* 机身：屏外一圈深色的边，再一道细线，和深色的台架分开 */
+  box-shadow: 0 0 0 6px #0c0f13, 0 0 0 7px rgba(255, 255, 255, 0.18);
+}
+/* 画板是一张没有任何重置样式的页面：盒模型用浏览器的默认（按钮是 border-box，其余是 content-box）。
+   站上的全局重置把所有元素都改成了 border-box，这里改回去，画板里的尺寸才能原样照抄 */
+.sa-app *,
+.sa-app *::before,
+.sa-app *::after {
+  box-sizing: content-box;
+}
+.sa-app button {
+  box-sizing: border-box;
+  margin: 0;
   font: inherit;
   color: inherit;
-  background: none;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  cursor: pointer;
-  text-align: inherit;
   -webkit-tap-highlight-color: transparent;
 }
-.sa-phone button:focus-visible {
-  outline: 2px solid var(--p-tint);
+.sa-app button:focus-visible {
+  outline: 3px solid #2f5f86;
   outline-offset: 2px;
 }
-.sa-phone button:disabled {
-  cursor: default;
-  opacity: 0.38;
+.sa-phone[data-theme='dark'] .sa-app button:focus-visible {
+  outline-color: #8fbedd;
 }
-.sa-fig .sa-phone svg {
-  display: block;
+.sa-app button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+/* 站上的标题有自己的字距和字重（globals.css），屏里不用 */
+.sa-app :is(h1, h2, p) {
+  margin: 0;
+  font-family: inherit;
+  letter-spacing: normal;
+}
+.sa-fig .sa-app svg {
+  max-width: none;
   cursor: inherit;
   touch-action: auto;
 }
-.sa-phone small {
-  display: block;
-  font-size: 0.8em;
-  color: var(--p-ink3);
-}
-.sa-screen {
-  position: absolute;
-  inset: 0;
-  box-sizing: border-box;
-  padding: 2.2em 1em 5.6em;
-  overflow-y: auto;
+/* 一屏的内容：比屏长时上下滑，不出滚动条；里面的件不因为放不下而被压扁 */
+.sa-app__col {
   scrollbar-width: none;
-  animation: sa-in 0.22s ease-out;
+  overscroll-behavior: contain;
 }
-.sa-screen::-webkit-scrollbar {
+.sa-app__col::-webkit-scrollbar {
   display: none;
 }
-@keyframes sa-in {
-  from {
-    opacity: 0;
-    transform: translateY(0.4em);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sa-screen {
-    animation: none;
-  }
-}
-.sa-head {
-  position: relative;
-  padding: 0 0.3em;
-}
-.sa-head h3 {
-  margin: 0;
-  font-size: 1.95em;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-}
-.sa-head p {
-  margin: 0.2em 0 0;
-  font-size: 0.86em;
-  color: var(--p-ink2);
-}
-.sa-back {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.7em;
-  height: 2.7em;
-  margin: -0.6em 0 0.7em -0.2em;
-  border-radius: 50%;
-  background: var(--p-glass) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(1.7);
-  backdrop-filter: blur(22px) saturate(1.7);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-}
-.sa-card {
-  margin-top: 0.85em;
-  background: var(--p-card);
-  border-radius: 1.55em;
-  overflow: hidden;
-}
-.sa-cap {
-  font-size: 0.8em;
-  color: var(--p-ink3);
-}
-.sa-sec {
-  margin: 1.25em 0.3em -0.25em;
-  font-size: 0.86em;
-  font-weight: 600;
-  color: var(--p-ink2);
-}
-.sa-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.8em;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 3.15em;
-  padding: 0.55em 1em;
-  border-top: 1px solid var(--p-sep);
-}
-.sa-row:first-child {
-  border-top: 0;
-}
-.sa-row--stack {
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 0.1em;
-}
-.sa-row.is-live {
-  background: var(--p-soft);
-}
-.sa-row__lead {
-  display: flex;
-  align-items: center;
-  gap: 0.75em;
-  min-width: 0;
-  color: var(--p-ink);
-}
-.sa-row__lead > svg {
-  color: var(--p-tint);
-}
-.sa-val {
-  display: flex;
-  align-items: center;
-  gap: 0.25em;
-  color: var(--p-ink2);
-  text-align: right;
-}
-.sa-val--pick small {
-  margin-left: 0.2em;
-}
-.sa-tag {
-  display: inline !important;
-  margin-left: 0.6em;
-}
-.sa-choice {
-  display: inline-flex;
-  padding: 0.14em;
-  border-radius: 999px;
-  background: var(--p-well);
-}
-.sa-phone .sa-choice button {
-  min-width: 2.1em;
-  padding: 0.28em 0.6em;
-  border-radius: 999px;
-  font-size: 0.9em;
-  text-align: center;
-  color: var(--p-ink2);
-}
-.sa-phone .sa-choice button[aria-checked='true'] {
-  background: var(--p-fill);
-  color: #fff;
-  font-weight: 600;
-}
-.sa-phone .sa-switch {
-  flex: none;
-  width: 3.1em;
-  height: 1.9em;
-  padding: 0.16em;
-  border-radius: 999px;
-  background: var(--p-line);
-  transition: background 0.18s;
-}
-.sa-switch i {
-  display: block;
-  width: 1.58em;
-  height: 1.58em;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform 0.18s;
-}
-.sa-phone .sa-switch[aria-checked='true'] {
-  background: var(--p-fill);
-}
-.sa-switch[aria-checked='true'] i {
-  transform: translateX(1.2em);
-}
-.sa-phone .sa-pill {
-  flex: none;
-  min-width: 3.6em;
-  padding: 0.42em 0.95em;
-  border-radius: 999px;
-  background: var(--p-soft);
-  color: var(--p-tint);
-  font-size: 0.93em;
-  font-weight: 600;
-  text-align: center;
-}
-.sa-row.is-live .sa-pill {
-  background: var(--p-fill);
-  color: #fff;
-}
-/* 起床时间那一块 */
-.sa-hero {
-  padding: 0.9em 1em 0.85em;
-}
-.sa-hero__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0.1em 0 0.55em;
-}
-.sa-hero__time {
-  font-size: 3.5em;
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.sa-hero__time small {
-  display: inline;
-  margin-left: 0.35em;
-  font-size: 0.3em;
-  font-weight: 500;
-  letter-spacing: 0;
-}
-.sa-hero--log .sa-hero__time {
-  display: block;
-  margin-top: 0.1em;
-}
-.sa-phone .sa-round {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.5em;
-  height: 2.5em;
-  border-radius: 50%;
-  background: var(--p-well);
-  color: var(--p-ink);
-}
-.sa-bar {
-  display: flex;
-  height: 0.62em;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--p-well);
-}
-.sa-bar i {
-  display: block;
-  flex: 1 1 0;
-}
-.sa-bar__lead {
-  background: linear-gradient(90deg, rgba(143, 190, 221, 0.12), var(--p-tint));
-}
-.sa-bar__snooze {
-  background: repeating-linear-gradient(-45deg, rgba(143, 190, 221, 0.5) 0 0.18em, transparent 0.18em 0.42em);
-}
-.sa-bar__ticks {
-  position: relative;
-  height: 1.25em;
-  margin-top: 0.35em;
-  font-size: 0.8em;
-  color: var(--p-ink3);
-  font-variant-numeric: tabular-nums;
-}
-.sa-bar__ticks span {
-  position: absolute;
-  top: 0;
-  white-space: nowrap;
-}
-/* 唤醒顺序 / 记录的一行 */
-.sa-step {
-  display: flex;
-  align-items: baseline;
-  gap: 0.75em;
-  padding: 0.62em 1em;
-  border-top: 1px solid var(--p-sep);
-}
-.sa-step:first-child {
-  border-top: 0;
-}
-.sa-step__when {
-  flex: none;
-  width: 5.6em;
-  font-size: 0.86em;
-  color: var(--p-tint);
-  font-variant-numeric: tabular-nums;
-}
-.sa-step__what {
-  min-width: 0;
-}
-.sa-step__what small {
-  margin-top: 0.1em;
-}
-/* 唤醒方式的四块 */
-.sa-tiles {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6em;
-  margin-top: 0.95em;
-}
-.sa-phone .sa-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.12em;
-  padding: 0.85em 0.95em 0.8em;
-  border-radius: 1.55em;
-  background: var(--p-card);
-  color: var(--p-ink2);
-  transition: background 0.18s, color 0.18s;
-}
-.sa-tile b {
-  margin-top: 0.45em;
-  font-weight: 600;
-  color: var(--p-ink);
-}
-.sa-phone .sa-tile[aria-pressed='true'] {
-  background: var(--p-fill);
-  color: #fff;
-}
-.sa-tile[aria-pressed='true'] b,
-.sa-tile[aria-pressed='true'] small {
-  color: #fff;
-}
-.sa-tile[aria-pressed='true'] small {
-  opacity: 0.82;
-}
-.sa-note {
-  margin: 0.9em 0.3em 0;
-  font-size: 0.86em;
-  color: var(--p-ink2);
-}
-.sa-note b {
-  display: block;
-  font-weight: 600;
-  color: var(--p-ink);
-}
-.sa-foot {
-  margin: 0.95em 0.3em 0;
-  font-size: 0.8em;
-  color: var(--p-ink3);
-}
-.sa-empty {
-  margin: 4.5em 0 0;
-  text-align: center;
-  color: var(--p-ink3);
-}
-.sa-row > span > small,
-.sa-row__lead small {
-  margin-top: 0.08em;
-}
-.sa-phone .sa-row--link {
-  padding: 0.55em 1em;
-  text-align: left;
-}
-/* 标签栏：玻璃 */
-.sa-tab {
-  position: absolute;
-  left: 1.5em;
-  right: 1.5em;
-  bottom: 0.85em;
-  display: flex;
-  box-sizing: border-box;
-  height: 3.75em;
-  padding: 0.25em;
-  border-radius: 999px;
-  background: var(--p-glass);
-  -webkit-backdrop-filter: blur(22px) saturate(1.7);
-  backdrop-filter: blur(22px) saturate(1.7);
-  box-shadow: 0 0.7em 2em rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-}
-.sa-phone .sa-tab button {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.05em;
-  border-radius: 999px;
-  color: var(--p-ink2);
-  text-align: center;
-}
-.sa-tab button span {
-  font-size: 0.72em;
-  font-weight: 600;
-}
-.sa-phone .sa-tab button[aria-current='page'] {
-  background: var(--p-soft);
-  color: var(--p-tint);
+.sa-app__col > * {
+  flex-shrink: 0;
 }
 
 /* ───────── 床那一侧 ───────── */
@@ -689,10 +340,10 @@
     padding: 12px;
   }
   .sa-wrap:not(.sa-wrap--preview) .sa-phone {
-    font-size: 13px;
-    width: min(20em, 100%);
-    height: 39em;
-    margin: 0 auto 16px;
+    width: min(390px, calc(100% - 14px));
+    height: auto;
+    aspect-ratio: 390 / 844;
+    margin: 7px auto 22px;
   }
   .sa-wrap:not(.sa-wrap--preview) .sa-bed {
     display: block;

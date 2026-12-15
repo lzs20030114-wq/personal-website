@@ -3,7 +3,7 @@ import type { WakeAct, WakeData, WakeKey } from '../../src/lib/sleep/wake-plan';
 
 /**
  * Lab 3-2 的字，中英各一份。
- * 手机屏上的中文照界面精细稿 12-15 重写后的那一套（项目三_App规划.md §10「界面文案」：标题和设置项用名词、按钮用动词、
+ * 手机屏上的中文与界面精细稿逐字相同（scripts/sleep-app/ui/build.mjs，12-15 重写后的那一套（项目三_App规划.md §10「界面文案」：标题和设置项用名词、按钮用动词、
  * 不称呼「你」、数字和单位之间留空格）；英文是这次按同样的写法配的。床那一侧的词照案例页（case-sleep.ts 的 WAKE_COPY / NIGHT / PARTS）。
  */
 export type SimLang = 'zh' | 'en';
@@ -12,7 +12,6 @@ type Copy = {
   aria: string;
   kicker: string;
   title: string;
-  noLog: [string, string];
   /** 动作短语之间的分隔 */
   sep: string;
   /** 一串短语里第二个起首字母小写（英文） */
@@ -24,48 +23,74 @@ type Copy = {
   phase: Record<NightPhase, string>;
   testing: string;
   app: {
-    tabs: { wake: string; log: string; set: string };
+    nav: string;
+    tabs: { plan: string; log: string; set: string };
     back: string;
-    wake: {
+    prev: string;
+    next: string;
+    done: string;
+    cancel: string;
+    on: string;
+    off: string;
+    plan: {
       title: string;
+      setOn: string;
       synced: string;
-      next: string;
+      pending: string;
       getUp: string;
-      earlier: string;
-      later: string;
+      edit: string;
+      bar: (from: string, at: string, to: string) => string;
       lead: string;
       snooze: string;
       methods: string;
       all: string;
-      none: string;
+      some: (n: number) => string;
       order: string;
       onStir: string;
       latest: string;
       tagAt: string;
+      tagAuto: string;
       tagAgain: string;
+      none: string;
     };
-    methods: {
+    /** 改一项时升起的浮层（稿 06） */
+    sheet: { scope: string; once: string; always: string; note: string; earlier: string; later: string; sideNote: string };
+    wake: {
       title: string;
       sub: string;
       keys: Record<WakeKey, [string, string]>;
-      rows: [string, string, string, string];
-      auto: string;
       head: Record<WakeData, string>;
       forced: string;
       soundAlone: string;
       weak: string;
       vibeAlone: string;
       versusSound: string;
+      all: string;
     };
-    log: { title: string; sub: string; rise: string };
-    set: { title: string; side: string; sideSub: string; left: string; right: string; night: string; nightSub: string; check: string; foot: string };
-    check: {
+    log: { title: string; sub: string; rise: string; avg: [string, string]; fix: string; fixNote: string };
+    set: {
       title: string;
-      sub: string;
-      test: string;
-      stop: string;
-      done: string;
-      items: Record<TestKind, [string, string?]>;
+      bed: string;
+      wake: string;
+      general: string;
+      flatAt: string;
+      flatAtTime: string;
+      night: string;
+      side: string;
+      left: string;
+      right: string;
+      move: string;
+      auto: string;
+      autoSub: string;
+      record: string;
+      data: string;
+      foot: string;
+    };
+    setup: {
+      step: (n: number) => string;
+      check: { title: string; sub: string; test: string; stop: string; done: string; todo: string; bed: string; items: Record<TestKind, [string, string?]> };
+      side: { title: string; sub: string };
+      auto: { title: string; sub: string; moveSub: string; flatAtSub: string; flatAsleep: string; flatAsleepSub: string; nightSub: string; foot: string };
     };
   };
   out: {
@@ -106,6 +131,10 @@ type Copy = {
     speedHelp: [string, string];
     real: string;
     skip: string;
+    app: string;
+    appHelp: [string, string];
+    setup: string;
+    dark: string;
     view: string;
     viewHelp: [string, string];
   };
@@ -119,14 +148,17 @@ const SPEED_HELP: [string, string] = [
   '时间走多快。实时：一秒就是一秒；×10、×60：一秒走 10 秒、1 分钟。床体动作和背板升降时自动放慢到 ×6，看得清动作。「跳过空档」勾着时，床上没有东西在变的那几段（入睡到起夜、起夜到唤醒开始）直接跳过去。',
   'How fast time runs. Real time, or 10 or 60 times faster (one second covers 10 seconds or 1 minute). While the bed is moving it slows to 6 times so the movement can be followed. With Skip idle time on, the stretches in which nothing on the bed changes (asleep to the night trip, the night trip to the start of the wake-up) are jumped over.',
 ];
+const APP_HELP: [string, string] = [
+  '手机屏照界面精细稿的八屏。唤醒、记录、设置三屏从屏底的标签栏进，唤醒方式从「唤醒」一屏进，改起床时间、推迟时间、下床侧时升起一张浮层。「首次设置」把手机屏带到床装好那天的三步：设备检测（逐项测试，床立刻动）、下床侧、自动动作。',
+  'The phone shows the eight screens of the interface draft. Wake, Log and Settings open from the tab bar; Wake methods opens from the Wake screen; changing the get-up time, the snooze limit or the exit side raises a sheet. First-run setup takes the phone to the three steps of the day the bed is installed: Device check (item by item, and the bed acts at once), Exit side, Automatic actions.',
+];
 const VIEW_HELP: [string, string] = ['切换看床的视角，不改变模型。左侧 / 右侧按躺着的人说。床架在床板底下，用「仰视」看。', 'Switch the view of the bed without changing the model. Left and right are the lying person’s. The frame sits under the boards: use From below.'];
 
 export const SIM_COPY: Record<SimLang, Copy> = {
   zh: {
-    aria: '项目三 App 模拟器：左边是手机 App 的四屏，右边是床的立体模型和床上各件硬件此刻的读数；在 App 里设定，时间走到那一刻床自己执行',
+    aria: '项目三 App 模拟器：左边是手机 App（界面精细稿的八屏），右边是床的立体模型和床上各件硬件此刻的读数；在 App 里设定，时间走到那一刻床自己执行',
     kicker: '实验 3-2 / 项目三',
     title: 'App 模拟器',
-    noLog: ['暂无记录', '离床后由床体同步'],
     sep: '、',
     lower: false,
     min: '分钟',
@@ -136,25 +168,39 @@ export const SIM_COPY: Record<SimLang, Copy> = {
     phase: { evening: '睡前', asleep: '睡着', trip: '起夜', pre: '唤醒开始', stir: '检测到体动', at: '到起床时间未醒', snooze: '推迟中', again: '推迟结束', done: '唤醒结束', skipped: '人不在床上，不唤醒' },
     testing: '设备检测',
     app: {
-      tabs: { wake: '唤醒', log: '记录', set: '设置' },
-      back: '返回',
-      wake: {
-        title: '唤醒', synced: '已同步', next: '下次唤醒生效', getUp: '起床时间', earlier: '调早 5 分钟', later: '调晚 5 分钟', lead: '提前唤醒', snooze: '推迟时间',
-        methods: '唤醒方式', all: '全部', none: '无', order: '唤醒顺序', onStir: '体动时', latest: '最晚', tagAt: '未醒时', tagAgain: '推迟结束',
+      nav: '主导航',
+      tabs: { plan: '唤醒', log: '记录', set: '设置' },
+      back: '返回', prev: '上一步', next: '下一步', done: '完成', cancel: '取消', on: '开', off: '关',
+      plan: {
+        title: '唤醒', setOn: '12 月 12 日设定', synced: '已同步', pending: '下次唤醒生效', getUp: '起床时间', edit: '编辑起床时间',
+        bar: (from, at, to) => `${from} 开始唤醒，${at} 起床时间${to ? `，最晚 ${to}` : ''}`,
+        lead: '提前唤醒', snooze: '推迟时间', methods: '唤醒方式', all: '全部', some: (n) => `${n} 项`, order: '唤醒顺序',
+        onStir: '体动时', latest: '最晚', tagAt: '未醒时', tagAuto: '未醒时 · 自动启用', tagAgain: '推迟结束', none: '无',
       },
-      methods: {
+      sheet: { scope: '生效范围', once: '仅下次唤醒', always: '以后每次', note: '睡前同步到床', earlier: '调早 5 分钟', later: '调晚 5 分钟', sideNote: '床体动作向此侧翻转' },
+      wake: {
         title: '唤醒方式', sub: '下次唤醒生效',
         keys: { light: ['灯光', '渐亮'], vibe: ['振动', '间隔'], sound: ['声音', '旋律'], move: ['床体动作', '一次'] },
-        rows: ['提前唤醒', '体动时', '未醒时', '推迟结束'],
-        auto: '自动启用',
         head: { yes: '有实验数据', weak: '实验数据有限', none: '暂无实验数据' },
         forced: '声音、振动均未选，保底铃声自动启用', soundAlone: '声音单独使用有实验数据', weak: '仅 1 项小型实验', vibeAlone: '效果因人而异', versusSound: '与声音单独使用对比',
+        all: '全部组合',
       },
-      log: { title: '记录', sub: '昨晚', rise: '起床用时' },
-      set: { title: '设置', side: '下床侧', sideSub: '床体动作向此侧翻转', left: '左侧', right: '右侧', night: '起夜灯', nightSub: '离床亮起，回床熄灭', check: '设备检测', foot: '设置存储在床体，断网可用' },
-      check: {
-        title: '设备检测', sub: '逐项测试，需在床边', test: '测试', stop: '停止', done: '已测试',
-        items: { lamp: ['床头灯'], vibe: ['振动'], sound: ['声音'], move: ['背板与腿板', '抬腿、抬背、侧翻各一次，可随时停止'], floor: ['起夜灯'] },
+      log: { title: '记录', sub: '昨晚', rise: '起床用时', avg: ['近两周平均', '21 分钟'], fix: '纠错', fixNote: '下次幅度减半' },
+      set: {
+        title: '设置', bed: '睡前', wake: '唤醒', general: '通用', flatAt: '定时放平', flatAtTime: '23:30', night: '起夜灯', side: '下床侧', left: '左侧', right: '右侧',
+        move: '床体动作', auto: '自动动作', autoSub: '按已授权项目自动执行', record: '记录', data: '数据管理', foot: '设置存储在床体，断网可用',
+      },
+      setup: {
+        step: (n) => `第 ${n} 步，共 3 步`,
+        check: {
+          title: '设备检测', sub: '逐项测试，需在床边', test: '测试', stop: '停止', done: '已测试', todo: '未测试', bed: '床体侧视图，背板与腿板抬起',
+          items: { lamp: ['床头灯'], vibe: ['振动'], sound: ['声音'], move: ['背板与腿板', '抬腿、抬背、侧翻各一次，可随时停止'], floor: ['起夜灯'] },
+        },
+        side: { title: '下床侧', sub: '床体动作向此侧翻转' },
+        auto: {
+          title: '自动动作', sub: '逐项授权，可随时更改', moveSub: '唤醒时抬腿、抬背、侧翻，随后放平', flatAtSub: '23:30 背板放平、灯光调暗',
+          flatAsleep: '入睡后放平', flatAsleepSub: '半躺入睡时缓慢放平，仅一次', nightSub: '离床亮起，回床熄灭', foot: '自动动作后可按床边撤销键恢复，仅睡前有效',
+        },
       },
     },
     out: {
@@ -165,14 +211,13 @@ export const SIM_COPY: Record<SimLang, Copy> = {
     time: { aria: '这一晚的时间，可拖动', zones: ['睡前', '夜里'] },
     ctl: {
       person: '人', personHelp: PERSON_HELP, stir: '体动', key: '推迟键', leave: '离床', backToBed: '回床', restart: '重来', next: '下一件事',
-      speed: '速度', speedHelp: SPEED_HELP, real: '实时', skip: '跳过空档', view: '视角', viewHelp: VIEW_HELP,
+      speed: '速度', speedHelp: SPEED_HELP, real: '实时', skip: '跳过空档', app: 'App', appHelp: APP_HELP, setup: '首次设置', dark: '深色外观', view: '视角', viewHelp: VIEW_HELP,
     },
   },
   en: {
-    aria: 'Project III app simulator: four screens of the phone app on the left, a 3D model of the bed and a live readout of its hardware on the right; settings are made in the app and the bed carries them out when the time comes',
+    aria: 'Project III app simulator: the phone app on the left (the eight screens of the interface draft), a 3D model of the bed and a live readout of its hardware on the right; settings are made in the app and the bed carries them out when the time comes',
     kicker: 'Lab 3-2 / Project III',
     title: 'App simulator',
-    noLog: ['No log yet', 'Synced from the bed after leaving it'],
     sep: ', ',
     lower: true,
     min: 'min',
@@ -182,25 +227,39 @@ export const SIM_COPY: Record<SimLang, Copy> = {
     phase: { evening: 'Evening', asleep: 'Asleep', trip: 'Night trip', pre: 'Wake-up begins', stir: 'Body movement detected', at: 'Not awake at get-up time', snooze: 'Snoozed', again: 'Snooze ended', done: 'Wake-up ended', skipped: 'Nobody in bed, no wake-up' },
     testing: 'Device check',
     app: {
-      tabs: { wake: 'Wake', log: 'Log', set: 'Settings' },
-      back: 'Back',
-      wake: {
-        title: 'Wake', synced: 'Synced', next: 'Applies next time', getUp: 'Get-up time', earlier: '5 minutes earlier', later: '5 minutes later', lead: 'Lead time', snooze: 'Snooze limit',
-        methods: 'Wake methods', all: 'All', none: 'None', order: 'Wake-up sequence', onStir: 'Movement', latest: 'Latest', tagAt: 'if not awake', tagAgain: 'snooze ends',
+      nav: 'Main navigation',
+      tabs: { plan: 'Wake', log: 'Log', set: 'Settings' },
+      back: 'Back', prev: 'Previous step', next: 'Next', done: 'Done', cancel: 'Cancel', on: 'On', off: 'Off',
+      plan: {
+        title: 'Wake', setOn: 'Set on 12 December', synced: 'Synced', pending: 'Applies next time', getUp: 'Get-up time', edit: 'Edit the get-up time',
+        bar: (from, at, to) => `Wake-up begins at ${from}, get-up time ${at}${to ? `, latest ${to}` : ''}`,
+        lead: 'Lead time', snooze: 'Snooze limit', methods: 'Wake methods', all: 'All', some: (n) => `${n} of 4`, order: 'Wake-up sequence',
+        onStir: 'Movement', latest: 'By', tagAt: 'if not awake', tagAuto: 'if not awake · added automatically', tagAgain: 'snooze ends', none: 'None',
       },
-      methods: {
+      sheet: { scope: 'Applies to', once: 'Next wake-up only', always: 'Every time', note: 'Syncs to the bed before sleep', earlier: '5 minutes earlier', later: '5 minutes later', sideNote: 'The bed tilts to this side' },
+      wake: {
         title: 'Wake methods', sub: 'Applies next time',
         keys: { light: ['Light', 'Brightens'], vibe: ['Vibration', 'Intervals'], sound: ['Sound', 'Melody'], move: ['Bed movement', 'Once'] },
-        rows: ['Lead time', 'On movement', 'If not awake', 'Snooze ends'],
-        auto: 'added automatically',
         head: { yes: 'Trial data available', weak: 'Limited trial data', none: 'No trial data' },
         forced: 'No sound or vibration chosen, so the fallback tone is added', soundAlone: 'Sound on its own has trial data', weak: 'One small trial only', vibeAlone: 'Varies between people', versusSound: 'Compared with sound on its own',
+        all: 'All combinations',
       },
-      log: { title: 'Log', sub: 'Last night', rise: 'Time to get up' },
-      set: { title: 'Settings', side: 'Exit side', sideSub: 'The bed tilts to this side', left: 'Left', right: 'Right', night: 'Night light', nightSub: 'On when leaving the bed, off on return', check: 'Device check', foot: 'Settings are stored on the bed and work offline' },
-      check: {
-        title: 'Device check', sub: 'Test one by one, at the bedside', test: 'Test', stop: 'Stop', done: 'Tested',
-        items: { lamp: ['Headboard light'], vibe: ['Vibration'], sound: ['Sound'], move: ['Backrest and leg board', 'Legs, back and tilt once each; can be stopped at any time'], floor: ['Night light'] },
+      log: { title: 'Log', sub: 'Last night', rise: 'Time to get up', avg: ['Two-week average', '21 min'], fix: 'Correct', fixNote: 'Half the range next time' },
+      set: {
+        title: 'Settings', bed: 'Bedtime', wake: 'Wake-up', general: 'General', flatAt: 'Timed lowering', flatAtTime: '23:30', night: 'Night light', side: 'Exit side', left: 'Left', right: 'Right',
+        move: 'Bed movement', auto: 'Automatic actions', autoSub: 'Runs the authorised items', record: 'Log', data: 'Data', foot: 'Settings are stored on the bed and work offline',
+      },
+      setup: {
+        step: (n) => `Step ${n} of 3`,
+        check: {
+          title: 'Device check', sub: 'Test one by one, at the bedside', test: 'Test', stop: 'Stop', done: 'Tested', todo: 'Not tested', bed: 'Side view of the bed with the backrest and leg board raised',
+          items: { lamp: ['Headboard light'], vibe: ['Vibration'], sound: ['Sound'], move: ['Backrest and leg board', 'Legs, back and tilt once each; can be stopped at any time'], floor: ['Night light'] },
+        },
+        side: { title: 'Exit side', sub: 'The bed tilts to this side' },
+        auto: {
+          title: 'Automatic actions', sub: 'Authorised one by one, changeable at any time', moveSub: 'Lifts the legs and back and tilts on waking, then lowers', flatAtSub: '23:30: backrest lowers, light dims',
+          flatAsleep: 'Lowering after sleep onset', flatAsleepSub: 'Lowers slowly if sleep begins while reclined, once', nightSub: 'On when leaving the bed, off on return', foot: 'The bedside undo key reverses an automatic action, before sleep only',
+        },
       },
     },
     out: {
@@ -211,7 +270,7 @@ export const SIM_COPY: Record<SimLang, Copy> = {
     time: { aria: 'Time through the night, draggable', zones: ['Evening', 'Night'] },
     ctl: {
       person: 'Person', personHelp: PERSON_HELP, stir: 'Movement', key: 'Snooze key', leave: 'Leave bed', backToBed: 'Back in bed', restart: 'Restart', next: 'Next event',
-      speed: 'Speed', speedHelp: SPEED_HELP, real: 'Real time', skip: 'Skip idle time', view: 'View', viewHelp: VIEW_HELP,
+      speed: 'Speed', speedHelp: SPEED_HELP, real: 'Real time', skip: 'Skip idle time', app: 'App', appHelp: APP_HELP, setup: 'First-run setup', dark: 'Dark appearance', view: 'View', viewHelp: VIEW_HELP,
     },
   },
 };

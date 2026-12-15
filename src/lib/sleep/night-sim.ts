@@ -171,7 +171,7 @@ export interface NightState {
   stages: WakeStages;
   /** 到这一刻为止的记录 */
   log: LogEntry[];
-  /** 起床用时（分钟）：离床时刻减起床时间，早于起床时间离床记 0；还没离床是 null */
+  /** 起床用时（分钟）：从检测到体动（旋律、床体动作开始的那一刻）到离床，没有检测到体动就从起床时间算；还没离床是 null。界面稿「记录」一屏的算法 */
   riseMin: number | null;
 }
 
@@ -381,7 +381,7 @@ export function nightAt(s: BedSettings, person: readonly PersonEvent[], t: numbe
     wake: { start: w, getUp: g, stirAt, keyAt, snoozeTo, endAt },
     stages,
     log,
-    riseMin: started && endAt !== null ? Math.max(0, Math.round(endAt - g)) : null,
+    riseMin: started && endAt !== null ? Math.max(0, Math.round(endAt - (stirAt ?? g))) : null,
   };
 }
 
