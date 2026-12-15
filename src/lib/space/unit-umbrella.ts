@@ -132,11 +132,14 @@ export interface BandPlan {
   jointR: number;
 }
 
-/** 一台二十条带此刻的平面：lifts[i] = 第 i 条带让路提了多少 */
-export function unitPlan(open: number, lifts: ArrayLike<number> = []): BandPlan[] {
+/**
+ * 一台二十条带此刻的平面：lifts[i] = 第 i 条带让路提了多少；reach[i] = 这条带的伞骨此刻多长
+ * （省略 = 三档定长；伞骨可伸缩时每条带各给各的，见本文件末「伞骨可伸缩」）。
+ */
+export function unitPlan(open: number, lifts: ArrayLike<number> = [], reach?: ArrayLike<number>): BandPlan[] {
   return Array.from({ length: UMBRELLA.COUNT }, (_, i) => {
     const tier = tierOf(i);
-    const pose = ribPose(rootHeight(open, lifts[i] ?? 0), UMBRELLA.RIBS[tier]);
+    const pose = ribPose(rootHeight(open, lifts[i] ?? 0), reach?.[i] ?? UMBRELLA.RIBS[tier]);
     return { i, tier, angle: bandAngle(i), pose, tipR: UMBRELLA.STATION + pose.tip.x, jointR: UMBRELLA.STATION + pose.joint.x };
   });
 }
@@ -159,3 +162,115 @@ export function loadShare(x: number): { root: number; strut: number } {
 export function stowedLength(layers = 1, reeled = false): number {
   return (layers - 1) * layerBase(1) + ROOT_STOW + (reeled ? 120 : UMBRELLA.NECK);
 }
+
+// ── 伞骨可伸缩（2026-12-15，作者看过定长那版后「先试着做 B」；方案，没有做过样件）──────────────
+//
+// 定长那版造的时候就定死了台子伸出多远（三档 226 / 266 / 362）。这里把伞骨换成两节：
+//   内节 = 根到撑杆接点（长 M，二十根一样），外节套在内节里往外抽。
+// 撑杆仍接在内节的外端，所以张开那个三角形一个数不变，二十条带照旧一起到位；
+// 变的只有外端在撑杆接点以外悬出多少（0 … OUTER − LAP）。
+// 驱动（示意）：每条带多一根线，从下夹环上的小卷轴直上到根，沿内节到外端绕回来接在外节的里端，
+// 外节由弹簧拉回。线一收，先把根拉到止挡上按住，再往下收才把外节抽出去。
+
+export const TELE = {
+  /** 外节长（要收得进 M 长的内节） */
+  OUTER: 200,
+  /** 两节至少搭接多少 */
+  LAP: 60,
+  /** 相邻两台单元的中心距（Lab 2-15 铺满整间房：6.64 m / 8） */
+  PITCH: 830,
+} as const;
+
+/** 每多一节能多伸出多少 */
+export const TELE_STEP = TELE.OUTER - TELE.LAP;
+
+/** 伞骨能在多长之间变：sections = 2 是内节加一节外节，3 是再套一节（估算，第三节按同样的长与搭接算） */
+export function reachRange(sections = 2): [number, number] {
+  return [M, M + (sections - 1) * TELE_STEP];
+}
+export const REACH_MIN = reachRange(2)[0];
+export const REACH_MAX = reachRange(2)[1];
+
+export function clampReach(len: number, sections = 2): number {
+  const [lo, hi] = reachRange(sections);
+  return Math.min(hi, Math.max(lo, len));
+}
+
+/**
+ * 伞骨长 len、一个竖直向下的力 P 压在最外端时，外节在搭接处两头各顶多大的力（P 的倍数，两节的伞骨，估算）。
+ * front = 内节外口往上托的；back = 外节里端往下压内节的。
+ */
+export function lapForces(len: number): { front: number; back: number } {
+  const e = Math.max(0, len - M);
+  const lap = TELE.OUTER - e;
+  return { front: TELE.OUTER / lap, back: e / lap };
+}
+
+/** 伞骨长 len、P 压在最外端时，要把根按在止挡上至少要多大的力（P 的倍数）。那根线的拉力要不小于它 */
+export function holdDown(len: number): number {
+  return Math.max(0, -loadShare(len).root);
+}
+
+/** 相邻两条带伸出差 delta 时，外面那截布在旁边那根伞骨上横向错开多少（搭接要多留这么宽） */
+export function flapShift(delta: number): number {
+  return Math.abs(delta) * Math.sin((Math.PI * 2) / UMBRELLA.COUNT);
+}
+
+/** 一种轮廓：方位角 → 外缘离单元中心多远（mm）。返回二十条带各要伸出多长（没有夹到范围里） */
+export function outlineReach(rho: (theta: number) => number): number[] {
+  return Array.from({ length: UMBRELLA.COUNT }, (_, i) => rho(bandAngle(i)) - UMBRELLA.STATION);
+}
+
+/**
+ * 一种轮廓做不做得出（大小可以整体缩放，只看最远与最近的比）：
+ * ratio = 二十条带里外缘最远 / 最近；limit = 伞骨给得出的最大比；
+ * ok 时 scale = 轮廓至少要缩放到多少倍（最近那条带正好是最短的伞骨）。
+ */
+export function outlineFit(rho: (theta: number) => number, sections = 2): { ratio: number; limit: number; ok: boolean; scale: number } {
+  const r = Array.from({ length: UMBRELLA.COUNT }, (_, i) => rho(bandAngle(i)));
+  const lo = Math.min(...r);
+  const hi = Math.max(...r);
+  const [a, b] = reachRange(sections);
+  const limit = (UMBRELLA.STATION + b) / (UMBRELLA.STATION + a);
+  return { ratio: hi / lo, limit, ok: hi / lo <= limit + 1e-9, scale: (UMBRELLA.STATION + a) / lo };
+}
+
+/** 第 i 条带伸到 toward 方向那台相邻单元的中线（离中心 PITCH / 2 的那条线）要多长；背着那边的带返回 Infinity */
+export function midlineReach(i: number, toward = 0, pitch: number = TELE.PITCH): number {
+  const c = Math.cos(bandAngle(i) - toward);
+  return c > 1e-9 ? pitch / 2 / c - UMBRELLA.STATION : Infinity;
+}
+
+/**
+ * 几种现成的轮廓（演示页与出图共用）：toward = 朝哪个方向，sections = 伞骨几节。
+ * 返回二十条带各伸出多长，已经夹在伞骨够得着的范围里。
+ */
+export const OUTLINES = {
+  /** Lab 2-15 那只 690 方台：就是定长那版的三档 */
+  square: () => Array.from({ length: UMBRELLA.COUNT }, (_, i) => UMBRELLA.RIBS[tierOf(i)] as number),
+  /** 圆：二十条带都缩到最短 */
+  round: () => new Array<number>(UMBRELLA.COUNT).fill(REACH_MIN),
+  /** 长方：短边仍是 690，长边朝 toward 伸到伞骨够得着的最长 */
+  rect: (toward = 0, sections = 2) => {
+    const b = 345;
+    // 长边一半 a：离长轴 27° 的那两条带最先顶到上限
+    const a = (UMBRELLA.STATION + reachRange(sections)[1]) * Math.cos((1.5 * Math.PI * 2) / UMBRELLA.COUNT);
+    return outlineReach((th) => {
+      const c = Math.abs(Math.cos(th - toward));
+      const s = Math.abs(Math.sin(th - toward));
+      return Math.min(c > 1e-9 ? a / c : Infinity, s > 1e-9 ? b / s : Infinity);
+    }).map((v) => clampReach(v, sections));
+  },
+  /** 方台朝 toward 那一侧的四条带伸到最长 */
+  tongue: (toward = 0, sections = 2) =>
+    Array.from({ length: UMBRELLA.COUNT }, (_, i) =>
+      Math.cos(bandAngle(i) - toward) > Math.cos((1.6 * Math.PI * 2) / UMBRELLA.COUNT) ? reachRange(sections)[1] : UMBRELLA.RIBS[tierOf(i)],
+    ),
+  /** 方台朝 toward 那一侧伸到相邻单元的中线（够不着的夹在最长） */
+  join: (toward = 0, sections = 2) =>
+    Array.from({ length: UMBRELLA.COUNT }, (_, i) => {
+      const base = UMBRELLA.RIBS[tierOf(i)];
+      return Math.cos(bandAngle(i) - toward) > Math.cos((2.6 * Math.PI * 2) / UMBRELLA.COUNT) ? clampReach(Math.max(base, midlineReach(i, toward)), sections) : base;
+    }),
+} as const;
+export type OutlineKey = keyof typeof OUTLINES;

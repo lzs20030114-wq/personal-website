@@ -1,0 +1,247 @@
+{
+  "note": "伞骨可伸缩（方案，没有做过样件）。长度 mm，力是压力的倍数（静力平衡，估算）。",
+  "tele": {
+    "inner": 226,
+    "outer": 200,
+    "lap": 60,
+    "step": 140,
+    "strut": 235.2
+  },
+  "ranges": [
+    {
+      "sections": 2,
+      "reach": [
+        226,
+        366
+      ],
+      "tipRadius": [
+        347.9,
+        487.9
+      ],
+      "ratio": 1.4,
+      "overhang": 140,
+      "holdDown": 0.62,
+      "strut": 5.86,
+      "lap": {
+        "front": 3.33,
+        "back": 2.33
+      }
+    },
+    {
+      "sections": 3,
+      "reach": [
+        226,
+        506
+      ],
+      "tipRadius": [
+        347.9,
+        627.9
+      ],
+      "ratio": 1.8,
+      "overhang": 280,
+      "holdDown": 1.24,
+      "strut": 8.1,
+      "lap": null
+    }
+  ],
+  "engine": {
+    "mmPerPx": 4.08,
+    "k": [
+      14,
+      62
+    ],
+    "reach": [
+      108.6,
+      492.6
+    ],
+    "ratio": 2.67,
+    "two": [
+      29,
+      46
+    ],
+    "three": [
+      29,
+      62
+    ]
+  },
+  "outlines": [
+    {
+      "key": "circle",
+      "zh": "圆",
+      "ratio": 1,
+      "two": true,
+      "three": true,
+      "scale2": 0.77
+    },
+    {
+      "key": "square",
+      "zh": "方",
+      "ratio": 1.4,
+      "two": true,
+      "three": true,
+      "scale2": 0.86
+    },
+    {
+      "key": "rect",
+      "zh": "长方 2:1",
+      "ratio": 2.18,
+      "two": false,
+      "three": false,
+      "scale2": null
+    },
+    {
+      "key": "triangle",
+      "zh": "三角",
+      "ratio": 1.83,
+      "two": false,
+      "three": false,
+      "scale2": null
+    },
+    {
+      "key": "hexagon",
+      "zh": "六边",
+      "ratio": 1.12,
+      "two": true,
+      "three": true,
+      "scale2": 0.76
+    },
+    {
+      "key": "star",
+      "zh": "五角星",
+      "ratio": 2.31,
+      "two": false,
+      "three": false,
+      "scale2": null
+    },
+    {
+      "key": "clover",
+      "zh": "四瓣",
+      "ratio": 2.23,
+      "two": false,
+      "three": false,
+      "scale2": null
+    },
+    {
+      "key": "eccentric",
+      "zh": "偏心圆",
+      "ratio": 2.21,
+      "two": false,
+      "three": false,
+      "scale2": null
+    },
+    {
+      "key": "tongue",
+      "zh": "一侧伸出一条舌",
+      "ratio": 1.79,
+      "two": false,
+      "three": true,
+      "scale2": null
+    },
+    {
+      "key": "bowtie",
+      "zh": "两侧伸出",
+      "ratio": 1.9,
+      "two": false,
+      "three": false,
+      "scale2": null
+    },
+    {
+      "key": "cross",
+      "zh": "十字",
+      "ratio": 1.95,
+      "two": false,
+      "three": false,
+      "scale2": null
+    },
+    {
+      "key": "spiralPlan",
+      "zh": "平面螺线",
+      "ratio": 2.29,
+      "two": false,
+      "three": false,
+      "scale2": null
+    },
+    {
+      "key": "gear",
+      "zh": "齿",
+      "ratio": 1.65,
+      "two": false,
+      "three": true,
+      "scale2": null
+    }
+  ],
+  "midline": {
+    "pitch": 830,
+    "bands": [
+      {
+        "band": 0,
+        "deg": 9,
+        "tier": 0,
+        "need": 298.3,
+        "ok2": true,
+        "ok3": true
+      },
+      {
+        "band": 1,
+        "deg": 27,
+        "tier": 1,
+        "need": 343.9,
+        "ok2": true,
+        "ok3": true
+      },
+      {
+        "band": 2,
+        "deg": 45,
+        "tier": 2,
+        "need": 465,
+        "ok2": false,
+        "ok3": true
+      }
+    ],
+    "meetBands": 4,
+    "meetWidth": 422.9
+  },
+  "flap": [
+    {
+      "delta": 40,
+      "shift": 12.4
+    },
+    {
+      "delta": 96,
+      "shift": 29.7
+    },
+    {
+      "delta": 136,
+      "shift": 42
+    },
+    {
+      "delta": 140,
+      "shift": 43.3
+    }
+  ],
+  "parts": {
+    "keys": {
+      "perBand": 10,
+      "perUnit": 200,
+      "room": 12800
+    },
+    "fixed": {
+      "perBand": 1,
+      "perUnit": 20,
+      "room": 1280,
+      "perUnitDual": 40
+    },
+    "tele": {
+      "perBand": 2,
+      "perUnit": 40,
+      "room": 2560,
+      "perUnitDual": 80
+    }
+  },
+  "spring": {
+    "catN": 49,
+    "k": 0.22,
+    "atMax": 30.4,
+    "strutAtMax": 287.1
+  }
+}

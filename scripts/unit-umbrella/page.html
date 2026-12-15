@@ -6,7 +6,8 @@
 <title>一台单元的成形 · 伞式做法（原理演示）</title>
 <style>
 /* 伞式做法的原理演示（2026-12-15，课后清单 2-A2）。纸色底、墨线，绿 = 带子上贴板条的那一段，橙 = 撑杆。
-   左边一张图：剖面在上、平面在下，上下对位；右边是滑条、几个切换和读数。由 build.mjs 打成一个文件。 */
+   左边一张图：剖面在上、平面在下，上下对位；右边是滑条、几个切换和读数。由 build.mjs 打成一个文件。
+   同日加「伞骨可伸缩」一档：成台以后每条带伸出多远可以改（拖平面上的带，或选一种轮廓）。 */
 :root {
   --paper: #fbfaf7; --panel: #f3f0e8; --ink: #222; --mute: #8a847a; --hair: #cfc8ba;
   --green: #2f7d5b; --key: #e06b3d;
@@ -40,6 +41,9 @@ td.n, th.n { text-align: right; font-family: var(--mono); font-variant-numeric: 
 th { color: var(--mute); font-size: 11.5px; border-bottom: 1px solid var(--hair); }
 tr.gap td { padding-top: 8px; }
 .hint { color: var(--mute); font-size: 12px; margin: 6px 0 0; }
+.sub2 { display: block; font-size: 12px; color: var(--mute); margin: 11px 0 7px; }
+.slide.two { grid-template-columns: 1fr auto; }
+[hidden] { display: none !important; }
 .leg { display: grid; grid-template-columns: 34px 1fr; gap: 5px 8px; align-items: center; font-size: 12px; color: var(--mute); }
 .leg svg { display: block; }
 .note { border-top: 1px solid var(--hair); padding-top: 11px; color: var(--mute); font-size: 12px; }
@@ -62,6 +66,36 @@ tr.gap td { padding-top: 8px; }
         <button id="play" type="button">▶ 成形</button>
         <input id="open" type="range" min="0" max="1000" value="0" aria-label="芯缩短">
         <span class="big"><span id="mm">0</span> mm</span>
+      </div>
+    </div>
+
+    <div class="grp">
+      <span class="lab">伞骨</span>
+      <div class="row" id="rib">
+        <button type="button" data-rib="fixed">定长，三档</button>
+        <button type="button" data-rib="tele">可伸缩</button>
+      </div>
+      <div data-tele>
+        <span class="sub2">几节</span>
+        <div class="row" id="sections">
+          <button type="button" data-n="2">两节，226–366</button>
+          <button type="button" data-n="3">三节，226–506</button>
+        </div>
+        <span class="sub2">成台以后的轮廓</span>
+        <div class="row" id="outline">
+          <button type="button" data-o="square">方 690</button>
+          <button type="button" data-o="round">圆</button>
+          <button type="button" data-o="rect">长方</button>
+          <button type="button" data-o="tongue">一侧伸出</button>
+          <button type="button" data-o="join">接到旁边那台</button>
+        </div>
+        <label for="reach" class="sub2">剖面这条带伸出多远</label>
+        <div class="slide two">
+          <input id="reach" type="range" min="226" max="366" value="226" aria-label="剖面这条带伸出多远">
+          <span class="big"><span id="reach-mm">226</span> mm</span>
+        </div>
+        <p class="hint">成台以后，在平面上按住一条带往外往里拖，也能改它伸出多远。</p>
+        <p class="hint" id="wait">外节要等根落到止挡上才抽得出去，先点「成形」。</p>
       </div>
     </div>
 
@@ -103,23 +137,31 @@ tr.gap td { padding-top: 8px; }
         <tr><td>伞骨离水平</td><td class="n"><span id="r-droop">0</span>°</td></tr>
         <tr><td>台面外端离带子 面 · 边 · 角</td><td class="n" id="r-tips"></td></tr>
         <tr><td>让路的带</td><td class="n" id="r-away"></td></tr>
+        <tr data-tele class="gap"><td>伸出 最短 · 最长</td><td class="n" id="r-range"></td></tr>
+        <tr data-tele><td>压在剖面这条带的最外端：根受的力</td><td class="n" id="r-hold"></td></tr>
+        <tr data-tele><td>撑杆受压</td><td class="n" id="r-strut"></td></tr>
+        <tr data-tele><td>两节搭接处，外口 · 里端</td><td class="n" id="r-lap"></td></tr>
       </table>
     </div>
 
     <div class="grp">
       <table>
-        <tr><th>成形以后的台面</th><th class="n">引擎里</th><th class="n">伞式</th></tr>
+        <tr><th>成形以后的台面</th><th class="n">引擎里</th><th class="n" id="cmp-head">伞式</th></tr>
         <tbody id="cmp"></tbody>
       </table>
-      <p class="hint">引擎的数是现跑 Lab 2-15 那只方台的带子量的。</p>
+      <p class="hint">引擎的数是现跑 Lab 2-15 那只方台的带子量的。十三种轮廓出自单元形态研究，大小可以整体缩放，只看最远与最近的比。力是压力的倍数。</p>
     </div>
 
     <div class="grp">
       <div class="leg">
         <svg width="34" height="10"><line x1="3" y1="5" x2="31" y2="5" stroke="#2f7d5b" stroke-width="5" stroke-linecap="round"/></svg><span>伞骨：带子上贴板条的那一段</span>
+        <svg data-tele width="34" height="10"><line x1="3" y1="5" x2="18" y2="5" stroke="#2f7d5b" stroke-width="6"/><line x1="18" y1="5" x2="31" y2="5" stroke="#2f7d5b" stroke-width="2.6" stroke-linecap="round"/></svg><span data-tele>可伸缩：内节粗，外节细，套在内节里往外抽</span>
         <svg width="34" height="10"><line x1="3" y1="5" x2="28" y2="5" stroke="#e06b3d" stroke-width="2.6"/><circle cx="28" cy="5" r="3.2" fill="#fbfaf7" stroke="#e06b3d" stroke-width="1.2"/></svg><span>撑杆，二十根一样长，都接在离根 226 的那一圈</span>
         <svg width="34" height="10"><rect x="13" y="1" width="8" height="8" fill="#222"/></svg><span>根，沿筒上的竖槽滑，成台时落在止挡上</span>
         <svg width="34" height="14"><circle cx="17" cy="7" r="5" fill="#fbfaf7" stroke="#222" stroke-width="1.2"/></svg><span>收布卷轴，每条带一个，在上夹环里</span>
+        <svg data-tele width="34" height="14"><line x1="17" y1="0" x2="17" y2="7" stroke="#222" stroke-width="0.9"/><circle cx="17" cy="9" r="4" fill="#fbfaf7" stroke="#222" stroke-width="1.2"/></svg><span data-tele>拉外节的线和它的小卷轴，在下夹环上，每条带一个</span>
+        <svg data-tele width="34" height="10"><line x1="3" y1="5" x2="31" y2="5" stroke="#8a847a" stroke-width="1" stroke-dasharray="12 5"/></svg><span data-tele>相邻单元的中线，格距 <span id="pitch">830</span></span>
+        <svg data-tele width="34" height="10"><line x1="3" y1="5" x2="31" y2="5" stroke="#cfc8ba" stroke-width="1.4" stroke-dasharray="1.5 5"/></svg><span data-tele>伞骨够得着的最远一圈</span>
         <svg width="34" height="10"><line x1="3" y1="5" x2="31" y2="5" stroke="#8a847a" stroke-width="1" stroke-dasharray="2 3"/></svg><span>引擎里成形后的剖面</span>
         <svg width="34" height="14"><rect x="9" y="1" width="16" height="12" fill="none" stroke="#cfc8ba" stroke-width="1" stroke-dasharray="5 4"/></svg><span>引擎里的方台，边长 690</span>
       </div>
