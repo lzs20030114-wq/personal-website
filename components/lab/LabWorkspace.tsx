@@ -357,6 +357,11 @@ function LabPanelOpen({ no, title, description, lede, specs, accent, kind, verb,
         setFigureHeight(Math.max(380, Math.floor(window.innerHeight - heading.getBoundingClientRect().height - toolsHeight - (expanded ? 32 : no === '2-12' ? 128 : 48))));
         return;
       }
+      // 3-2 左边是一部按比例缩放的手机，矮了字读不清也点不准：先保证手机屏，控制条往下挪
+      if (no === '3-2' && !expanded) {
+        setFigureHeight(clamp(Math.floor(window.innerHeight - heading.getBoundingClientRect().height - 96), 460, 780));
+        return;
+      }
       const supplementHeight = node.querySelector('[data-lab-supplement]')?.getBoundingClientRect().height ?? 0;
       const controlsHeight = node.getBoundingClientRect().height - figure.getBoundingClientRect().height - supplementHeight;
       // Reserve visible controls first. Complex multi-view benches can still scroll inside the expanded panel.

@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { DEFAULT_APP, LAST_NIGHT, NO_LOG, bedFor, isRest, logOf, spend, type AppSettings, type NightLog } from '../../src/lib/sleep/app-plan';
 import {
   DEFAULT_SETTINGS, SHOW, TEST_SECONDS, clockOf, examplePerson, isQuiet, nightAt, nightMoments, nightSpan, testAt,
   type BedSettings, type LogEntry, type NightPhase, type NightState, type PersonEvent, type PersonKind, type TestKind,
@@ -10,7 +11,8 @@ import { BED_VIEWS, BackrestBench, type BedDrive, type BedViewKey } from './Back
 import { LabFold, LabPause, LabViewDock } from './LabCtl';
 import { LabControlLabel } from './LabControlLabel';
 import { useBenchLang } from './LabLanguage';
-import { SleepAppPhone, type AppLog, type Scope } from './SleepAppPhone';
+import { SleepAppPhone, type PhoneNow } from './SleepAppPhone';
+import { phoneBusy } from './phone/motion';
 import { SIM_COPY } from './sleepAppCopy';
 import { useBenchLoop } from './useBenchLoop';
 // 界面稿用的 Inter：自托管，只有打开这台台架时才载入（字体名 Inter Variable）
@@ -22,7 +24,7 @@ import './sleep-app.css';
  * 我在 app 这里进行操作，如果有床需要进行工作和产生变化的操作，床那边就同步启动」）。
  *
  * 三样东西：
- *   左  手机屏（SleepAppPhone）：界面精细稿的八屏，结构和尺寸与出稿脚本逐行对应，改的是 App 里的设定；
+ *   左  手机屏（SleepAppPhone）：界面精细稿，结构和尺寸与出稿脚本逐行对应，改的是 App 里的设定；
  *   右  床：Lab 3-1 那台立体模型原样复用（BackrestBench 的 drive 入口），多画床头灯和起夜灯；下面是六样硬件此刻的读数；
  *   下  这一晚的时间和人的三种反应。
  *
@@ -30,10 +32,12 @@ import './sleep-app.css';
  * 所以 App 里改完，要让时间走到那一刻才看得到床做了什么。时间默认自己走（一秒走一分钟，没有东西在变的几段跳过去），
  * 人照举例的时刻反应；也可以自己按「体动」「推迟键」「离床」。
  *
- * 床怎么执行全在 src/lib/sleep/night-sim.ts（纯函数，同一组输入算出同一个结果，所以时间可以往回拖）。这里只管：
- *   ① 时间怎么走；② App 的设定什么时候算同步到床上（唤醒开始之前随改随同步，开始以后这一次不再变，屏上写「下次唤醒生效」）；
- *   ③ 人离床以后把这一晚的记录交给 App（在这之前「记录」一屏放的是举例的那一晚）；
- *   ④ 改起床时间、推迟时间时选了「仅下次唤醒」的，这一次唤醒结束、从头再走一晚时改回原来的值。
+ * 床怎么执行全在 src/lib/sleep/night-sim.ts（纯函数，同一组输入算出同一个结果，所以时间可以往回拖），
+ * App 里的设定怎么变成某一晚用的那一份在 src/lib/sleep/app-plan.ts。这里只管：
+ *   ① 时间怎么走，一晚走完到下一天（第 0 晚是 12 月 14 日周一）；
+ *   ② 唤醒开始之前 App 里改的随时同步到床上，开始以后这一次不再变；只管一次的几项（仅下次唤醒、取消下次唤醒）这时用掉，
+ *      时间拖回到开始之前再还回来；
+ *   ③ 人离床以后把这一晚的记录交给 App（在这之前「昨晚」放的是界面稿举例的那一晚）。
  *
  * 示意：项目三是概念设计，没有原型。这台演的是规则，不是实测；体动、按键、离床的时刻是举例。
  */
@@ -78,10 +82,17 @@ type Snap = {
   shifting: boolean;
   pose: [number, number, number];
   can: NightState['can'];
-  synced: boolean;
+  /** 手机屏上的日子 */
+  day: number;
+  wakeDay: number;
+  running: boolean;
   test: TestKind | null;
 };
-function snapOf(st: NightState, t: number, span: Span, synced: boolean, test: TestKind | null): Snap {
+function snapOf(st: NightState, t: number, span: Span, night: number, test: TestKind | null): Snap {
+  // 过了零点是第二天；唤醒已经开始、人还没离床时屏上说的仍是这一次，过去以后说下一次
+  const day = t < 60 ? night : night + 1;
+  const running = st.phase !== 'done' && st.phase !== 'skipped' && st.phase !== 'off' && t >= span.wake;
+  const wakeDay = t < span.wake || running ? night + 1 : night + 2;
   const pose: [number, number, number] = [Math.round(st.pose.knee), Math.round(st.pose.back), Math.round(st.pose.tip)];
   const lux = st.lamp.lux === null ? null : Math.round(st.lamp.lux);
   const pos = toPos(t, span);
@@ -89,19 +100,16 @@ function snapOf(st: NightState, t: number, span: Span, synced: boolean, test: Te
   const can = st.can;
   const key = [
     clock, Math.round(pos * 500), st.phase, st.lamp.mode, lux ?? '', st.haptic, st.pulse ? 1 : 0, st.sound, st.floor ? 1 : 0, st.sensor,
-    st.moveStage ?? '', st.shifting ? 1 : 0, pose.join(','), can.stir ? 1 : 0, can.key ? 1 : 0, can.leave ? 1 : 0, can.back ? 1 : 0, synced ? 1 : 0, test ?? '',
+    st.moveStage ?? '', st.shifting ? 1 : 0, pose.join(','), can.stir ? 1 : 0, can.key ? 1 : 0, can.leave ? 1 : 0, can.back ? 1 : 0, day, wakeDay, running ? 1 : 0, test ?? '',
   ].join('|');
   return {
     key, clock, pos, phase: st.phase, lamp: { mode: st.lamp.mode, lux }, haptic: st.haptic, pulse: st.pulse, sound: st.sound, floor: st.floor,
-    sensor: st.sensor, moveStage: st.moveStage, shifting: st.shifting, pose, can, synced, test,
+    sensor: st.sensor, moveStage: st.moveStage, shifting: st.shifting, pose, can, day, wakeDay, running, test,
   };
 }
 
-/** 「记录」一屏开场放的：默认设定、举例的那个人走完一晚以后，床交回来的记录 */
-const EXAMPLE_LOG: AppLog = (() => {
-  const st = nightAt(DEFAULT_SETTINGS, examplePerson(DEFAULT_SETTINGS), nightSpan(DEFAULT_SETTINGS).end);
-  return { entries: st.log, riseMin: st.riseMin };
-})();
+/** 「次日」两个按钮跳到哪一晚：周一的晚上（次日周二）、周五的晚上（次日周六） */
+const NIGHTS = { work: 0, rest: 4 } as const;
 
 const PERSON_WHY = new Set<LogEntry['why']>(['key', 'ready', 'asleep', 'leave', 'return', 'stir', 'snoozeKey']);
 const Phone = memo(SleepAppPhone);
@@ -121,26 +129,31 @@ export function SleepAppBench({
   const C = SIM_COPY[lang];
   const rootRef = useRef<HTMLDivElement | null>(null);
 
-  const [settings, setSettings] = useState<BedSettings>(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP);
   const [paused, setPaused] = useState(false);
   const [speed, setSpeed] = useState<number>(60);
   const [skip, setSkip] = useState(true);
   const [view, setView] = useState<BedViewKey>('axon');
   const [tested, setTested] = useState<ReadonlySet<TestKind>>(() => new Set<TestKind>());
-  const [appLog, setAppLog] = useState<AppLog>(EXAMPLE_LOG);
+  const [appLog, setAppLog] = useState<NightLog>(LAST_NIGHT);
   const [dark, setDark] = useState(false);
   const [setupN, setSetupN] = useState(0);
   const [plan, setPlan] = useState(() => ({ bed: DEFAULT_SETTINGS, person: examplePerson(DEFAULT_SETTINGS) }));
   const [snap, setSnap] = useState<Snap>(() =>
-    snapOf(nightAt(DEFAULT_SETTINGS, examplePerson(DEFAULT_SETTINGS), 0), 0, nightSpan(DEFAULT_SETTINGS), true, null));
+    snapOf(nightAt(DEFAULT_SETTINGS, examplePerson(DEFAULT_SETTINGS), 0), 0, nightSpan(DEFAULT_SETTINGS), 0, null));
 
   // 交给循环的当前设定（循环只建一次，按 ref 现读）
   const live = useRef({ settings, paused, speed, skip });
   live.current = { settings, paused, speed, skip };
   const sim = useRef<{
     t: number;
-    /** 床上存的那一份设定 */
+    /** 第几晚 */
+    night: number;
+    /** 床上存的那一份设定，和它是照 App 的哪一份、哪一晚合成的 */
     bed: BedSettings;
+    bedOf: [AppSettings, number];
+    /** 只管一次的几项用掉之前、之后的 App 设定：时间拖回去时还原 */
+    spent: { before: AppSettings; after: AppSettings } | null;
     /** 人照举例反应，还是由台架上的按钮给 */
     mode: 'example' | 'manual';
     manual: PersonEvent[];
@@ -151,7 +164,7 @@ export function SleepAppBench({
     test: { kind: TestKind; sec: number } | null;
     hold: number;
     /** 已经把哪一次离床的记录交给 App 了 */
-    handed: number | null;
+    handed: string;
     drag: boolean;
     lamp: number;
     floor: number;
@@ -159,11 +172,9 @@ export function SleepAppBench({
     planFor: [BedSettings, PersonEvent[]] | null;
   } | null>(null);
   sim.current ??= {
-    t: 0, bed: DEFAULT_SETTINGS, mode: 'example', manual: [], example: [], exampleFor: null, moments: [], momentsFor: null,
-    test: null, hold: 0, handed: null, drag: false, lamp: SHOW.evening, floor: 0, key: snap.key, planFor: null,
+    t: 0, night: 0, bed: DEFAULT_SETTINGS, bedOf: [DEFAULT_APP, 0], spent: null, mode: 'example', manual: [], example: [], exampleFor: null, moments: [], momentsFor: null,
+    test: null, hold: 0, handed: '', drag: false, lamp: SHOW.evening, floor: 0, key: snap.key, planFor: null,
   };
-  /** 选了「仅下次唤醒」的那几项原来的值：这一次唤醒结束以后改回去 */
-  const once = useRef<Partial<Pick<BedSettings, 'getUp' | 'limit'>>>({});
   const drive = useRef<BedDrive>({ pose: { knee: 0, back: 0, tip: 0 }, mech: { lever: 0, pin: 0, act: '' }, side: 1, lamp: SHOW.evening, floor: 0, inBed: true });
 
   const personOf = (): PersonEvent[] => {
@@ -185,31 +196,38 @@ export function SleepAppBench({
     }
     return m.moments.find((x) => x > t) ?? null;
   };
-  const restart = (): void => {
+  /** 从 23:00 起走第 night 晚。只管一次的几项用掉了就不再回来 */
+  const restart = (night = sim.current!.night): void => {
     const m = sim.current!;
-    let next = live.current.settings;
-    // 这一晚的唤醒已经结束（或者人不在床上、没有唤醒）：只管这一次的那几项改回原来的值
-    const phase = nightAt(m.bed, personOf(), m.t).phase;
-    if ((phase === 'done' || phase === 'skipped') && Object.keys(once.current).length > 0) {
-      next = { ...next, ...once.current };
-      once.current = {};
-      live.current.settings = next;
-      setSettings(next);
-    }
+    m.night = night;
+    m.spent = null;
     m.t = 0;
     m.mode = 'example';
     m.manual = [];
     m.hold = 0;
-    m.handed = null;
+    m.handed = '';
     m.test = null;
-    m.bed = next;
+    m.bed = bedFor(live.current.settings, night);
+    m.bedOf = [live.current.settings, night];
+  };
+  const writeApp = (next: AppSettings): void => {
+    live.current.settings = next;
+    setSettings(next);
   };
 
   const step = (dt: number): void => {
     const m = sim.current!;
     const L = live.current;
-    // 床还没开始唤醒：App 里改的随时同步到床上；开始以后这一次不再变
-    if (m.t < nightSpan(m.bed).wake && m.bed !== L.settings) m.bed = L.settings;
+    // 床还没开始唤醒：App 里改的随时同步到床上；开始以后这一次不再变，只管一次的几项用掉
+    const before = m.t < nightSpan(m.bed).wake;
+    if (before && m.spent) {
+      if (L.settings === m.spent.after) writeApp(m.spent.before);
+      m.spent = null;
+    }
+    if (before && (m.bedOf[0] !== live.current.settings || m.bedOf[1] !== m.night)) {
+      m.bed = bedFor(live.current.settings, m.night);
+      m.bedOf = [live.current.settings, m.night];
+    }
     if (m.test) {
       // 背板与腿板那一项和早上的床体动作一样放快着演，其余几项按原样的秒数
       m.test.sec += dt * (m.test.kind === 'move' ? Math.min(L.speed, MOVE_SPEED) : 1);
@@ -222,7 +240,7 @@ export function SleepAppBench({
       const span = nightSpan(m.bed);
       if (m.t >= span.end) {
         m.hold += dt;
-        if (m.hold >= END_HOLD_S) restart();
+        if (m.hold >= END_HOLD_S) restart(m.night + 1);
       } else {
         const now = nightAt(m.bed, personOf(), m.t);
         const moving = now.moveStage !== null || now.shifting;
@@ -242,17 +260,23 @@ export function SleepAppBench({
     const k = 1 - Math.exp(-dt / 0.3);
     m.lamp += (st.lamp.level - m.lamp) * k;
     m.floor += ((st.floor ? 1 : 0) - m.floor) * k;
-    drive.current = { pose: st.pose, mech: st.mech, side: m.test ? L.settings.side : m.bed.side, lamp: m.lamp, floor: m.floor, inBed: st.inBed };
-    // 离床以后，床把这一晚的记录交给 App
-    if (base.phase === 'done' && base.wake.endAt !== m.handed) {
-      m.handed = base.wake.endAt;
-      setAppLog({ entries: base.log, riseMin: base.riseMin });
+    drive.current = { pose: st.pose, mech: st.mech, side: m.test ? L.settings.side : m.bed.side, lamp: m.lamp, floor: m.floor, inBed: st.inBed, calm: phoneBusy() };
+    if (m.t >= span.wake && !m.spent) {
+      const now = live.current.settings;
+      m.spent = { before: now, after: spend(now) };
+      if (m.spent.after !== now) writeApp(m.spent.after);
+    }
+    // 离床以后，床把这一晚的记录交给 App（唤醒取消了的那一晚也交，没有起床用时）
+    const hand = `${m.night}|${base.wake.endAt}`;
+    if (base.wake.endAt !== null && hand !== m.handed) {
+      m.handed = hand;
+      setAppLog(logOf(base, person, m.t));
     }
     if (!m.planFor || m.planFor[0] !== m.bed || m.planFor[1] !== person) {
       m.planFor = [m.bed, person];
       setPlan({ bed: m.bed, person });
     }
-    const s = snapOf(st, m.t, span, m.bed === L.settings, m.test?.kind ?? null);
+    const s = snapOf(m.test ? { ...st, phase: base.phase } : st, m.t, span, m.night, m.test?.kind ?? null);
     if (s.key !== m.key) {
       m.key = s.key;
       setSnap(s);
@@ -274,16 +298,7 @@ export function SleepAppBench({
     m.t = next === null ? nightSpan(m.bed).end : next + 0.02;
     m.hold = 0;
   };
-  const onSettings = useCallback((next: BedSettings, scope?: Scope) => {
-    const prev = live.current.settings;
-    for (const k of ['getUp', 'limit'] as const) {
-      if (next[k] === prev[k]) continue;
-      if (scope === 'once') {
-        if (!(k in once.current)) once.current[k] = prev[k];
-      } else delete once.current[k];
-    }
-    setSettings(next);
-  }, []);
+  const onWipe = useCallback(() => setAppLog(NO_LOG), []);
   const onTest = useCallback((kind: TestKind) => {
     sim.current!.test = { kind, sec: 0 };
   }, []);
@@ -292,6 +307,10 @@ export function SleepAppBench({
   }, []);
 
   const span = nightSpan(plan.bed);
+  const { day, wakeDay, running } = snap;
+  const { getUp, lead, limit } = plan.bed;
+  const now = useMemo<PhoneNow>(() => ({ day, wakeDay, running: running ? { getUp, lead, limit } : null }), [day, wakeDay, running, getUp, lead, limit]);
+  const restNext = isRest(sim.current.night + 1);
   const ticks = useMemo(() => {
     const seen = new Set<number>();
     const out: { pos: number; who: 'person' | 'bed' }[] = [];
@@ -321,7 +340,7 @@ export function SleepAppBench({
   return (
     <div ref={rootRef} className={`lab-wrap sa-wrap${onLight ? ' on-light' : ''}${controls ? '' : ' sa-wrap--preview'}`}>
       <div className="lab-fig sa-fig" role="group" aria-label={C.aria}>
-        <Phone lang={lang} dark={dark} settings={settings} onSettings={onSettings} synced={snap.synced} log={appLog} test={snap.test} tested={tested} onTest={onTest} onStopTest={onStopTest} setup={setupN} />
+        <Phone lang={lang} dark={dark} app={settings} onApp={setSettings} now={now} log={appLog} onWipe={onWipe} test={snap.test} tested={tested} onTest={onTest} onStopTest={onStopTest} setup={setupN} />
         <div className="sa-bed">
           <div className="sa-view">
             <BackrestBench bare drive={drive} view={view} active={active} lang={lang} />
@@ -417,6 +436,18 @@ export function SleepAppBench({
               >
                 {C.ctl.setup}
               </button>
+            </div>
+            <div className="grp">
+              <LabControlLabel help={C.ctl.dayHelp} lang={lang}>
+                {C.ctl.day}
+              </LabControlLabel>
+              <span className="seg">
+                {(['work', 'rest'] as const).map((d) => (
+                  <button key={d} type="button" className={(d === 'rest') === restNext ? 'active' : undefined} onClick={() => restart(NIGHTS[d])}>
+                    {C.ctl[d]}
+                  </button>
+                ))}
+              </span>
             </div>
           </div>
           <div className="lab-ctl__row">

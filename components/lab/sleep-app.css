@@ -1,9 +1,10 @@
 /*
  * Lab 3-2 · App 模拟器（2026-12-15）。左：手机屏；右：床的立体模型 + 床上各件硬件此刻的读数 + 这一晚的时间。
  *
- * 手机屏 = 界面精细稿的八屏（项目三_App规划.md §10）。屏里每一个件的尺寸和颜色都写在 SleepAppPhone.tsx 的行内样式上，
+ * 手机屏 = 界面精细稿（项目三_App规划.md §10、§12）。屏里每一个件的尺寸和颜色都写在 phone/screens.tsx 与 SleepAppPhone.tsx 的行内样式上，
  * 与出稿脚本 scripts/sleep-app/ui/build.mjs 逐行对应，按画板的原尺寸 390 × 844 排，再整体缩放（transform: scale）。
- * 这里只管三件事：外框多大、把站上的全局样式挡在屏外面、内容比一屏长时能滑。
+ * 这里只管：外框多大、把站上的全局样式挡在屏外面、内容比一屏长时能滑，以及按下、拨动、换字这些小动作的过渡。
+ * 屏与屏之间、浮层的进出不在这里，是 phone/motion.ts 按弹簧播的。
  *
  * .lab-fig 里有两条全局规则要绕开：svg / canvas 一律 width:100%（图标的宽高写在 style 上）、cursor: grab。
  */
@@ -60,6 +61,10 @@
 .sa-app *::after {
   box-sizing: content-box;
 }
+.sa-app {
+  user-select: none;
+  -webkit-user-select: none;
+}
 .sa-app button {
   box-sizing: border-box;
   margin: 0;
@@ -74,9 +79,13 @@
 .sa-phone[data-theme='dark'] .sa-app button:focus-visible {
   outline-color: #8fbedd;
 }
-.sa-app button:disabled {
-  cursor: default;
-  opacity: 0.4;
+/* 唤醒已取消、已经开始时 04 的大数字不能点，字照旧：站上「禁用的按钮变淡」在屏里不用 */
+.sa-fig .sa-app button:disabled {
+  cursor: default !important;
+  opacity: 1;
+}
+.sa-app :is(.sa-scr, .sa-sheet):focus {
+  outline: none;
 }
 /* 站上的标题有自己的字距和字重（globals.css），屏里不用 */
 .sa-app :is(h1, h2, p) {
@@ -93,12 +102,204 @@
 .sa-app__col {
   scrollbar-width: none;
   overscroll-behavior: contain;
+  /* 触屏上下滑交给浏览器，左右留给「往右拖退一屏」 */
+  touch-action: pan-y;
 }
 .sa-app__col::-webkit-scrollbar {
   display: none;
 }
-.sa-app__col > * {
+.sa-app__in > * {
   flex-shrink: 0;
+}
+
+/* ── 一摞屏、整屏盖上来的首次设置 ── */
+.sa-cover,
+.sa-scr {
+  position: absolute;
+  inset: 0;
+}
+.sa-scr {
+  border-radius: 44px;
+}
+.sa-scr > .sa-app__col {
+  border-radius: inherit;
+}
+/* 盖在上面那一屏的左缘有一道影，盖在下面的压暗一点；都只在走动时看得见 */
+.sa-scr__edge,
+.sa-scr__dim {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
+.sa-scr__edge {
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 34px rgba(15, 19, 23, 0.2);
+}
+.sa-scr__dim {
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(15, 19, 23, 0.16);
+}
+.sa-phone[data-theme='dark'] .sa-scr__dim {
+  background: rgba(0, 0, 0, 0.45);
+}
+.sa-sheet,
+.sa-wheel {
+  touch-action: none;
+}
+
+/* ── 小动作 ── 按下立刻变，松手慢慢退；拖动时不算按下 */
+.sa-app {
+  --sa-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sa-hit: rgba(15, 19, 23, 0.07);
+}
+.sa-phone[data-theme='dark'] .sa-app {
+  --sa-hit: rgba(255, 255, 255, 0.09);
+}
+.sa-press {
+  transition: transform 0.32s var(--sa-out);
+}
+.sa-press.sa-tone {
+  transition: transform 0.32s var(--sa-out), background-color 0.24s ease, color 0.24s ease, border-color 0.24s ease;
+}
+.sa-tone {
+  transition: background-color 0.24s ease, color 0.24s ease;
+}
+.sa-app:not(.is-dragging) .sa-press:active {
+  transform: scale(0.965);
+  transition-duration: 0.09s, 0.24s, 0.24s, 0.24s;
+}
+.sa-app:not(.is-dragging) .sa-press.is-round:active {
+  transform: scale(0.9);
+}
+.sa-zone {
+  position: relative;
+  transition: transform 0.36s var(--sa-out);
+}
+.sa-app:not(.is-dragging) .sa-zone:active {
+  transform: scale(0.98);
+  transition-duration: 0.1s;
+}
+.sa-row {
+  position: relative;
+}
+.sa-row > * {
+  position: relative;
+}
+.sa-row::before,
+.sa-zone::after {
+  content: '';
+  position: absolute;
+  inset: 0 -16px;
+  background: var(--sa-hit);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.34s ease;
+}
+.sa-zone::after {
+  inset: 0;
+  border-radius: inherit;
+}
+.sa-app:not(.is-dragging) .sa-row:active::before,
+.sa-app:not(.is-dragging) .sa-zone:active::after {
+  opacity: 1;
+  transition-duration: 0.04s;
+}
+.sa-hero__go {
+  transition: transform 0.32s var(--sa-out), opacity 0.22s ease;
+}
+.sa-app:not(.is-dragging) .sa-hero:active .sa-hero__go {
+  transform: scale(0.86);
+  transition-duration: 0.09s;
+}
+/* 开关：钮滑过去，按住时变宽一点 */
+.sa-switch__track {
+  transition: background-color 0.26s ease;
+}
+.sa-switch__knob {
+  transition: transform 0.36s var(--sa-out), width 0.2s var(--sa-out), margin 0.2s var(--sa-out);
+}
+.sa-app:not(.is-dragging) .sa-switch:active .sa-switch__knob {
+  width: 39px !important;
+}
+.sa-app:not(.is-dragging) .sa-switch[aria-checked='true']:active .sa-switch__knob {
+  margin-left: -5px;
+}
+.sa-seg__pill {
+  transition: transform 0.36s var(--sa-out);
+}
+.sa-seg > span {
+  transition: color 0.2s ease;
+}
+/* 时间条的长短跟着设定变 */
+.sa-bar {
+  transition: width 0.36s var(--sa-out), left 0.36s var(--sa-out);
+}
+/* 换字：旧的往上淡出，新的从下面上来 */
+.sa-swap {
+  display: block;
+  position: relative;
+}
+.sa-swap > * {
+  display: block;
+}
+.sa-swap__old {
+  position: absolute;
+  inset: 0;
+  white-space: nowrap;
+  animation: sa-swap-out 0.12s ease-in forwards;
+}
+.sa-swap__new {
+  animation: sa-swap-in 0.3s 0.07s var(--sa-out) backwards;
+}
+@keyframes sa-swap-out {
+  to {
+    opacity: 0;
+    transform: translateY(-28%);
+  }
+}
+@keyframes sa-swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(34%);
+  }
+}
+/* 勾画一遍 */
+.sa-drawn path {
+  animation: sa-drawn 0.42s var(--sa-out) backwards;
+}
+@keyframes sa-drawn {
+  from {
+    stroke-dasharray: 22;
+    stroke-dashoffset: 22;
+  }
+  to {
+    stroke-dasharray: 22;
+    stroke-dashoffset: 0;
+  }
+}
+.sa-pop {
+  animation: sa-pop 0.26s var(--sa-out) backwards;
+}
+@keyframes sa-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+/* 换深浅色的那一下 */
+.sa-app.is-retheme,
+.sa-app.is-retheme * {
+  transition: background-color 0.34s ease, color 0.34s ease, border-color 0.34s ease, stroke 0.34s ease !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-app *,
+  .sa-app *::before,
+  .sa-app *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 
 /* ───────── 床那一侧 ───────── */

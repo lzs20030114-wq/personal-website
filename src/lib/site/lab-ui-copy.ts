@@ -46,7 +46,7 @@ export const LAB_UI_COPY: readonly (readonly [string, string])[] = [
   ["WebGL · 床的几何", "WebGL · bed geometry"],
   ["App 模拟器", "App simulator"],
   ["一边是手机 App，一边是床：在 App 里改一项设定，让这一晚的时间走下去，床到点自己执行。", "The phone app on one side and the bed on the other: change a setting in the app, let the night run, and the bed carries it out when the time comes."],
-  ["8 屏 · 15 种组合 · WebGL", "8 screens · 15 combinations · WebGL"],
+  ["11 屏 · 15 种组合 · WebGL", "11 screens · 15 combinations · WebGL"],
   ["WebGL · App 与床", "WebGL · app and bed"],
   ["操作手机屏", "tap the phone"],
   ["项目二", "Project II"],

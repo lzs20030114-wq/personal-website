@@ -60,7 +60,7 @@ const SLAT_COUNTS = [6, 8, 10] as const;
 
 /**
  * 外面给的床的状态（Lab 3-2 的 App 模拟器用，2026-12-15）。给了 drive，台架不再自己循环播放，每一帧照它画，
- * 切法固定在选定的那一版；另画床头板、床头灯和起夜灯（Lab 3-1 自己不画这三样），整个画面的明暗跟着床头灯走。
+ * 切法固定在选定的那一版；床、灯、视角都没有变的帧不重画（2026-12-16：原来每一帧都从头重算，主线程一直是满的）。另画床头板、床头灯和起夜灯（Lab 3-1 自己不画这三样），整个画面的明暗跟着床头灯走。
  * 床头板与灯的位置取案例页床的侧面那份尺寸（case-sleep.ts 的 BED，按离床垫顶面多高换算），是示意。
  */
 export type BedDrive = {
@@ -74,6 +74,8 @@ export type BedDrive = {
   floor: number;
   /** 人在不在床上 */
   inBed: boolean;
+  /** 旁边正有东西在过渡：每秒只画三十次 */
+  calm?: boolean;
 };
 export type BedViewKey = ViewKey;
 /**
@@ -440,6 +442,17 @@ export function BackrestBench({
     let scaleNow = sc('axon');
     let lastPose = '';
     let lastRead = '';
+    // 外面驱动时：和上一次画的没有区别就不重画（画布保留上一帧）。床不动的时候这里不再占主线程，手机屏才顺
+    let lastDrive = '';
+    let sinceDraw = 1;
+    const driveKey = (d: BedDrive): string => {
+      const p = cam.pivotPoint;
+      const q = [
+        d.pose.knee * 50, d.pose.back * 50, d.pose.tip * 50, d.mech.lever * 500, d.mech.pin * 500, d.lamp * 250, d.floor * 250,
+        cam.viewScale * 5e4, cam.zoom * 5e3, cam.pan.x * 10, cam.pan.y * 10, p.x, p.y, p.z, ...cam.matrix.map((m) => m * 5e3),
+      ].map(Math.round);
+      return `${d.mech.act}|${d.side}|${d.inBed ? 1 : 0}|${q.join()}`;
+    };
 
     const draw = (P: Pose): void => {
       const drv = driveBox.current?.current ?? null;
@@ -667,6 +680,13 @@ export function BackrestBench({
       let P: Pose;
       const drv = driveBox.current?.current;
       if (drv) {
+        // 高刷屏上也最多每秒画六十次
+        sinceDraw += dt;
+        if (sinceDraw < (drv.calm ? 0.031 : 0.012)) return;
+        const key = driveKey(drv);
+        if (key === lastDrive) return;
+        lastDrive = key;
+        sinceDraw = 0;
         mech = drv.mech;
         draw(drv.pose);
         return;

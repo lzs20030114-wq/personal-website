@@ -4,8 +4,9 @@
 // 用法：先起站点（npm run dev，或 npm run build 之后 npm run start），再
 //   node scripts/sleep-app/ui/compare.mjs <输出目录> [站点地址，默认 http://localhost:3000]
 // 输出：<输出目录>/<画板名>.cmp.png，左 = 画板，中 = 站上，右 = 不一样的像素（红）。
-// 六块画板的状态站上能原样摆出来（04 唤醒 · 06 生效范围 · 05 唤醒方式 · 08 设置 · 02 下床侧 · 03 自动动作，外加 04、05 的深色），
-// 这八张要求逐像素相同，不同的超过万分之五就以非零状态退出；07 记录和 01 设备检测的内容是此刻的数据，只出对照图。
+// 二十二块画板里二十块的状态站上能原样摆出来，要求逐像素相同，不同的超过万分之五就以非零状态退出；
+// 两块 01 设备检测画的是测到一半的样子（前三项测过），站上从第一项测起，只出对照图。
+// 每一步都等过渡走完再截。
 // 屏的四个圆角不比：画板截出来是方的，圆角是画布加的。
 // 字体：画板从网上载入 Inter 和思源黑体，这里两边都换成本机同一份 Inter、中文都落到系统字体，比的是排版。
 // 需要本机装有 Chrome 或 Edge（环境变量 CHROME 可以另指）。
@@ -21,8 +22,8 @@ const OUT = resolve(process.argv[2]);
 const SITE = (process.argv[3] ?? 'http://localhost:3000').replace(/\/$/, '');
 const W = 390;
 const H = 844;
-const EXACT = ['Main', 'Change', 'Wake', 'Settings', 'Setup2', 'Setup3', 'MainDark', 'WakeDark'];
-const LOOK = ['Log', 'Setup1'];
+const EXACT = ['Home', 'Log', 'Main', 'GetUp', 'GetUpWork', 'GetUpRest', 'Lead', 'Change', 'Wake', 'MainOff', 'HomeOff', 'Settings', 'Side', 'Auto', 'Data', 'DataDelete', 'Setup2', 'Setup3', 'MainDark', 'WakeDark'];
+const LOOK = ['Check', 'Setup1'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ① 出画板，再把孔填上、去掉画布的运行时
@@ -44,7 +45,7 @@ const flat = (name) => {
 const CHROME = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && existsSync(p));
 if (!CHROME) throw new Error('没有找到 Chrome 或 Edge，用环境变量 CHROME 指一个');
 const PORT = 9337;
-const proc = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(OUT, 'chrome-profile')}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--force-device-scale-factor=1', '--enable-unsafe-swiftshader', 'about:blank'], { stdio: 'ignore' });
+const proc = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(OUT, 'chrome-profile')}`, '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--force-device-scale-factor=1', '--disable-lcd-text', '--enable-unsafe-swiftshader', 'about:blank'], { stdio: 'ignore' });
 let target;
 for (let i = 0; i < 60 && !target; i++) {
   await sleep(250);
@@ -114,10 +115,14 @@ try {
   await goto(`${SITE}/lab#lab3-2`, 9000);
   const P = `const p = document.querySelector('[data-lab-panel="3-2"]'); const app = p.querySelector('.sa-app');
     const frames = (n) => new Promise((r) => { let i = 0; const f = () => (++i >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
-    const byText = (t) => [...app.querySelectorAll('button')].find((x) => x.textContent.trim() === t);
-    const byLabel = (t) => app.querySelector('button[aria-label="' + t + '"]');
-    const has = (t) => [...app.querySelectorAll('button')].find((x) => x.textContent.includes(t));
-    const tab = (t) => [...app.querySelectorAll('nav button')].find((x) => x.textContent.trim() === t);
+    const live = () => [...app.querySelectorAll('button')].filter((x) => !x.closest('[inert]'));
+    const byText = (t) => live().find((x) => x.textContent.trim() === t);
+    const byLabel = (t) => live().find((x) => x.getAttribute('aria-label') === t);
+    const has = (t) => live().find((x) => x.textContent.includes(t));
+    // 点一下，等这一下引起的过渡都走完
+    const rest = async () => { for (let i = 0; i < 12; i++) { await frames(3); const a = app.getAnimations({ subtree: true }).filter((x) => x.playState === 'running'); if (!a.length) break; await Promise.allSettled(a.map((x) => x.finished)); } await new Promise((r) => setTimeout(r, 360)); await frames(2); };
+    const tap = async (el) => { el.click(); await rest(); };
+    const back = () => tap(byLabel('返回'));
     const ctl = (t) => [...p.querySelectorAll('.lab-ctl button')].find((x) => x.textContent.trim().endsWith(t));`;
   const k = await run(`${P}
     let host = p.querySelector('.sa-fig'); for (let e = host; e; e = e.parentElement) if ((e.getAttribute('style') ?? '').includes('--lab-figure-height')) host = e;
@@ -126,20 +131,34 @@ try {
     p.querySelector('.lab-ctl').style.marginTop = '900px'; await frames(8); ctl('暂停')?.click(); await frames(3); return app.style.transform;`);
   if (k !== 'scale(1)') throw new Error(`手机屏没有摆到原尺寸：${k}`);
   const steps = {
-    Main: '',
-    Change: `[...app.querySelectorAll('[role=radiogroup] button')].find((x) => x.textContent.trim() === '20').click();`,
-    Wake: `byLabel('取消').click(); await frames(3); has('唤醒方式').click();`,
-    Log: `byLabel('返回').click(); await frames(3); tab('记录').click();`,
-    Settings: `tab('设置').click();`,
-    Setup1: `ctl('首次设置').click();`,
-    Setup2: `byText('下一步').click();`,
-    Setup3: `byText('下一步').click();`,
-    MainDark: `byText('完成').click(); await frames(3); [...p.querySelectorAll('.lab-ctl button, .lab-ctl summary')].find((x) => x.textContent.trim().startsWith('更多'))?.click(); await frames(3); [...p.querySelectorAll('.lab-ctl label')].find((x) => x.textContent.includes('深色外观')).querySelector('input').click();`,
-    WakeDark: `has('唤醒方式').click();`,
+    Home: '',
+    Log: `await tap(has('起床用时'));`,
+    Main: `await back(); await tap(has('开始 · 最晚'));`,
+    GetUp: `await tap(live().find((x) => (x.getAttribute('aria-label') ?? '').startsWith('下次唤醒的起床时间')));`,
+    GetUpWork: `await tap(byLabel('关闭')); await tap(has('工作日起床时间'));`,
+    GetUpRest: `await tap(byLabel('关闭')); await tap(has('休息日起床时间'));`,
+    Lead: `await tap(byLabel('关闭')); await tap(has('提前唤醒'));`,
+    Change: `await tap(byLabel('关闭')); await tap(byText('20'));`,
+    Wake: `await tap(byLabel('关闭')); await tap(has('唤醒方式'));`,
+    Settings: `await back(); await back(); await tap(has('已连接'));`,
+    Side: `await tap(has('下床侧'));`,
+    Auto: `await tap(byLabel('关闭')); await tap(has('自动动作'));`,
+    Check: `await back(); await tap(has('设备检测'));`,
+    Data: `await back(); await tap(has('数据管理'));`,
+    DataDelete: `await tap(has('删除全部记录'));`,
+    MainDark: `await tap(byText('取消')); await back(); await back(); await tap(has('开始 · 最晚')); [...p.querySelectorAll('.lab-ctl button, .lab-ctl summary')].find((x) => x.textContent.trim().startsWith('更多'))?.click(); await frames(3); [...p.querySelectorAll('.lab-ctl label')].find((x) => x.textContent.includes('深色外观')).querySelector('input').click(); await rest();`,
+    WakeDark: `await tap(has('唤醒方式'));`,
+    Setup1: `await back(); [...p.querySelectorAll('.lab-ctl label')].find((x) => x.textContent.includes('深色外观')).querySelector('input').click(); await rest(); ctl('首次设置').click(); await rest();`,
+    Setup2: `await tap(byText('下一步'));`,
+    Setup3: `await tap(byText('下一步'));`,
+    // 取消以后设定日期变成今天（画板上仍是 12 月 12 日），这一行不比
+    MainOff: `await tap(byText('完成')); await tap(has('开始 · 最晚')); await tap(byText('取消下次唤醒'));`,
+    HomeOff: `await back();`,
   };
+  const SKIP = { MainOff: [140, 180] };
   console.log(`画板 vs 站上（${SITE}）`);
   for (const [name, code] of Object.entries(steps)) {
-    const r = await run(`${P} ${code} await frames(4); await document.fonts.ready; p.querySelector('.sa-phone').scrollIntoView({ block: 'center' }); await frames(3);
+    const r = await run(`${P} await rest(); ${code} await frames(4); await document.fonts.ready; p.querySelector('.sa-phone').scrollIntoView({ block: 'center' }); await frames(3);
       const q = p.querySelector('.sa-phone').getBoundingClientRect(); return { x: Math.round(q.left + scrollX), y: Math.round(q.top + scrollY) };`);
     const sim = await shot(join(OUT, `${name}.site.png`), { x: r.x, y: r.y, width: W, height: H });
     const A = readFileSync(board[name]).toString('base64');
@@ -155,7 +174,7 @@ try {
       let n = 0; const rows = new Set();
       for (let i = 0; i < W * H; i++) { const j = i * 4, x = i % W, y = (i / W) | 0;
         const diff = Math.max(Math.abs(da.data[j] - dc.data[j]), Math.abs(da.data[j + 1] - dc.data[j + 1]), Math.abs(da.data[j + 2] - dc.data[j + 2]));
-        const hit = diff > 24 && inside(x, y); if (hit) { n++; rows.add(y); }
+        const hit = diff > 24 && inside(x, y) && !(y >= ${SKIP[name]?.[0] ?? -1} && y <= ${SKIP[name]?.[1] ?? -2}); if (hit) { n++; rows.add(y); }
         o.data[j] = hit ? 255 : da.data[j] * 0.25 + 190; o.data[j + 1] = hit ? 0 : da.data[j + 1] * 0.25 + 190; o.data[j + 2] = hit ? 40 : da.data[j + 2] * 0.25 + 190; o.data[j + 3] = 255; }
       g.putImageData(o, (W + 20) * 2, 0);
       const ys = [...rows].sort((p, q) => p - q), bands = []; for (const y of ys) { const l = bands[bands.length - 1]; if (l && y - l[1] <= 3) l[1] = y; else bands.push([y, y]); }
@@ -164,7 +183,7 @@ try {
     const exact = EXACT.includes(name);
     const fail = exact && d.share > 0.0005;
     if (fail) bad++;
-    console.log(`  ${name.padEnd(9)} ${exact ? (fail ? '不一样' : '相同  ') : '只看图'}  不同的像素 ${String(d.n).padStart(6)}（${(d.share * 100).toFixed(2)}%）${d.bands ? `  行 ${d.bands.slice(0, 120)}` : ''}`);
+    console.log(`  ${name.padEnd(9)} ${exact ? (fail ? '不一样' : '相同  ') : '只看图'}  不同的像素 ${String(d.n).padStart(6)}（${(d.share * 100).toFixed(2)}%）${d.bands ? `  行 ${d.bands.slice(0, 160)}` : ''}`);
   }
   console.log(bad ? `${bad} 张对不上，看 ${OUT} 里的 .cmp.png` : `要求逐像素相同的 ${EXACT.length} 张都对上了。对照图在 ${OUT}`);
 } finally {

@@ -20,6 +20,9 @@ import { onList, stagesOf, type WakeAct, type WakeKey, type WakeStages } from '.
  *   ① 检测到体动之前按推迟键不起作用（这时还没有可以推迟的声音）；
  *   ② 起夜灯只管唤醒开始之前的离床，早上离床是唤醒结束；
  *   ③ 唤醒结束后人又回到床上，床不再做什么（功能清单 F8，v1.2 没有定）。
+ *   ④ 提前唤醒设成 45 分钟时，灯光渐亮的四个点按比例拉长（抄录的只有 30 分钟这一条）。
+ *
+ * 这里只算一晚。App 里的工作日、休息日、只改一次、取消下次唤醒怎么合成这一晚用的设定，在 ./app-plan.ts。
  */
 
 export type { WakeKey } from './wake-plan';
@@ -39,10 +42,14 @@ const hm = (s: string): number => {
 };
 const frame = (key: string): number => absOf(hm(NIGHT.find((f) => f.key === key)!.time.zh));
 
-/** App 里设的、睡前同步到床上的那几项 */
+/** 这一晚床上用的那几项 */
 export interface BedSettings {
   /** 起床时间：一天里的分钟数 */
   getUp: number;
+  /** 提前唤醒：起床时间前多少分钟开始 */
+  lead: number;
+  /** 这一次唤醒已取消：到点床不做唤醒的任何一样，起夜灯和睡前的动作照常 */
+  off: boolean;
   /** 推迟时间（分钟） */
   limit: number;
   /** 唤醒方式：四样各自用不用 */
@@ -52,12 +59,16 @@ export interface BedSettings {
   /** 起夜灯 */
   nightLight: boolean;
 }
-/** 提前唤醒的分钟数。灯光渐亮的四个点只抄录了 30 分钟这一条，所以不开放别的档 */
+/** 提前唤醒的默认分钟数 */
 export const LEAD = WAKE.lead;
+/** 提前唤醒的档（界面稿 10；45 是唤醒窗口验证写的上限） */
+export const LEAD_CHOICES = [30, 45] as const;
 /** 推迟时间的档（功能清单 F4） */
 export const SNOOZE_CHOICES = [0, 10, 20, 30] as const;
 export const DEFAULT_SETTINGS: BedSettings = {
   getUp: WAKE.getUp,
+  lead: LEAD,
+  off: false,
   limit: WAKE.limit,
   on: { light: true, vibe: true, sound: true, move: true },
   side: 1,
@@ -94,7 +105,7 @@ export interface PersonEvent {
 /** 起床时间、唤醒开始和时间轴终点（时间轴上的分钟数） */
 export function nightSpan(s: BedSettings): { wake: number; getUp: number; end: number } {
   const g = absOf(s.getUp);
-  return { wake: g - LEAD, getUp: g, end: g + Math.max(s.limit, 5) + 8 };
+  return { wake: g - s.lead, getUp: g, end: g + Math.max(s.limit, 5) + 8 };
 }
 
 /**
@@ -142,9 +153,11 @@ export interface LogEntry {
   at: number;
   what: LogWhat[];
   why: LogWhy;
+  /** why 是 lead 时：提前了多少分钟 */
+  lead?: number;
 }
 
-export type NightPhase = 'evening' | 'asleep' | 'trip' | 'pre' | 'stir' | 'at' | 'snooze' | 'again' | 'done' | 'skipped';
+export type NightPhase = 'evening' | 'asleep' | 'trip' | 'pre' | 'stir' | 'at' | 'snooze' | 'again' | 'done' | 'skipped' | 'off';
 export interface NightState {
   phase: NightPhase;
   pose: MovePose;
@@ -188,7 +201,7 @@ const mix = (a: MovePose, b: MovePose, u: number): MovePose => ({
  */
 export function nightAt(s: BedSettings, person: readonly PersonEvent[], t: number): NightState {
   const g = absOf(s.getUp);
-  const w = g - LEAD;
+  const w = g - s.lead;
   const stages = stagesOf(onList(s.on));
   const ev = person.filter((e) => e.at <= t).sort((a, b) => a.at - b.at);
   const log: LogEntry[] = [];
@@ -224,7 +237,8 @@ export function nightAt(s: BedSettings, person: readonly PersonEvent[], t: numbe
     }
   }
   const skipped = t >= w && outAtWake;
-  const started = t >= w && !skipped;
+  const off = s.off && t >= w && !skipped;
+  const started = t >= w && !skipped && !off;
   const alive = (x: number): boolean => endAt === null || x < endAt;
   const ended = endAt !== null;
 
@@ -263,7 +277,7 @@ export function nightAt(s: BedSettings, person: readonly PersonEvent[], t: numbe
   let atAt: number | null = null;
   let againAt: number | null = null;
   if (started) {
-    if (stages.pre.length) log.push({ at: w, what: [...stages.pre], why: 'lead' });
+    if (stages.pre.length) log.push({ at: w, what: [...stages.pre], why: 'lead', lead: s.lead });
     const stir = ev.find((e) => e.kind === 'stir' && e.at >= w && e.at < g && alive(e.at));
     if (stir) {
       stirAt = stir.at;
@@ -311,7 +325,7 @@ export function nightAt(s: BedSettings, person: readonly PersonEvent[], t: numbe
   // ── 床头灯
   let lamp: NightState['lamp'];
   if (started && stages.pre.includes('ramp')) {
-    const lux = rampLux((endAt ?? t) - w);
+    const lux = rampLux((((endAt ?? t) - w) * LEAD) / s.lead);
     lamp = { level: luxLevel(lux), lux, mode: 'dawn' };
   } else if (lampMode === 'evening') lamp = { level: SHOW.evening, lux: null, mode: 'evening' };
   else if (lampMode === 'dim') {
@@ -340,6 +354,8 @@ export function nightAt(s: BedSettings, person: readonly PersonEvent[], t: numbe
   const stirNow = ev.some((e) => e.kind === 'stir' && e.at >= w && e.at < g && t - e.at < SHOW.stirShowMin);
   const phase: NightPhase = skipped
     ? 'skipped'
+    : off
+    ? 'off'
     : !started
       ? out
         ? 'trip'
@@ -387,7 +403,7 @@ export function nightAt(s: BedSettings, person: readonly PersonEvent[], t: numbe
 
 /** 这一刻床上没有东西在变（播放时可以跳过去） */
 export const isQuiet = (st: NightState): boolean =>
-  (st.phase === 'evening' || st.phase === 'asleep' || st.phase === 'done' || st.phase === 'skipped') &&
+  (st.phase === 'evening' || st.phase === 'asleep' || st.phase === 'done' || st.phase === 'skipped' || st.phase === 'off') &&
   !st.shifting &&
   st.moveStage === null &&
   st.lamp.mode !== 'dim';

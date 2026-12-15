@@ -1,11 +1,13 @@
 // 项目三 App 界面精细稿：按 项目三_App规划.md 第 4 节的八屏，出 Claude Design 画布用的文件。
 //
 // 用法：node scripts/sleep-app/ui/build.mjs <输出目录>
-//   写出 <输出目录>/project/canvas.json 与十一个 .dc.html：
-//     八屏浅色（Main 明早的计划 · Change 改一项时问一次 · Wake 唤醒用哪几样 · Log 昨晚的记录 ·
-//     Setup1–3 首次设置 · Settings 设置）、两屏深色（MainDark · WakeDark）、一张视觉规则（Rules）。
+//   写出 <输出目录>/project/canvas.json 与各块画板的 .dc.html：
+//     Map 信息层级 · Home 00 主页 · Main 04 唤醒 · Change 06 生效范围 · Wake 05 唤醒方式 · Log 07 记录 ·
+//     Setup1–3 01–03 首次设置 · Settings 08 设置 · Check 01 设备检测（从设置进）· MainDark 与 WakeDark 04、05 深色 · Rules 视觉规则 ·
+//     HomeOff、MainOff 00、04 取消下次唤醒以后 · GetUp、GetUpWork、GetUpRest 09 起床时间 · Lead 10 提前唤醒 · Side、Auto 从设置进 · Data、DataDelete 11 数据管理。
+//   三层怎么分、哪一屏从哪里进，见 项目三_App规划.md 第 12 节。屏底没有标签栏：04、07、08 从主页进，左上角返回。
 //   时刻取站上 src/lib/site/case-sleep.ts 的 WAKE，与线框（draft.mjs）和案例页是同一个早上。
-//   「唤醒用哪几样」那一屏能点：四样的开关一变，下面床会做什么跟着变，规则是 src/lib/sleep/wake-plan.ts 的 planOf 放进去的（经打包器去掉类型标注，写法不变）。
+//   05 唤醒方式能点：四样的开关一变，下面床会做什么跟着变，规则是 src/lib/sleep/wake-plan.ts 的 planOf 放进去的（经打包器去掉类型标注，写法不变）。
 //   画法（颜色、圆角、材质、字号）是这一份新定的。屏上的字 12-15 按界面文案的写法重写过，和线框不同：
 //   标题和设置项用名词，按钮用动词，不称呼「你」，不写过程。旧字和新字的对照见 项目三_App规划.md 第 10 节。
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -25,11 +27,13 @@ await server.close();
 const { WAKE, clock, snoozeEnd } = CS;
 const END = snoozeEnd(WAKE.keyAt, WAKE.limit);
 const T0 = clock(-WAKE.lead), T1 = clock(0), T2 = clock(WAKE.limit);
+// 举例的这一天是 12 月 14 日周一：昨晚那一次和下次唤醒（周二）都按工作日的时间。休息日的 9:00 是为画板举的例，没有来源
+const REST = 90, NEXT_DAY = '周二', AFTER_DAY = '周三';
 
 // ───────────────────────── 画法 ─────────────────────────
-// 两层：内容层是实色的卡片，导航和按钮那一层是半透明的玻璃。颜色只有一个石板蓝（项目三的颜色），只给主按钮和「开」的状态。
+// 两层：内容层是实色的卡片，浮在上面的返回键和浮层是半透明的玻璃。颜色是一个石板蓝（项目三的颜色），只给主按钮和「开」的状态；红只给不能恢复的「删除」两个字。
 // 圆角一层套一层：内圆角 = 外圆角 − 间距（屏 44 → 浮层 36 → 卡片 26 → 卡片里的块 18）；按钮和开关一律胶囊形。
-// 字号照 iOS 的文字样式：34 大标题 · 22 · 17 正文 · 15 · 13 · 11。次要的字对底色都在 4.5:1 以上。
+// 字号照 iOS 的文字样式：34 大标题 · 22 · 17 正文 · 15 · 13。次要的字对底色都在 4.5:1 以上。
 const svg = (d, { size = 24, w = 1.8, color = 'currentColor', label } = {}) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'} style="flex: none; display: block"><path d="${d}"></path></svg>`;
 
@@ -73,7 +77,7 @@ ${script ?? scriptStatic(w, h)}
 // ───────────────────────── 共用的件 ─────────────────────────
 const safeTop = `<div style="height: 58px; flex: none"></div>`;
 const column = (inner) => `<div style="height: 100%; display: flex; flex-direction: column">${inner}</div>`;
-const bigTitle = (t, h, sub, right = '') => `<div style="padding: 0 20px 16px; display: flex; flex-direction: column; gap: 4px">
+const bigTitle = (t, h, sub, right = '') => `<div style="position: relative; padding: 0 20px 16px; display: flex; flex-direction: column; gap: 4px">
 <h1 style="margin: 0; font-size: 34px; line-height: 41px; font-weight: 700">${h}</h1>
 ${sub ? `<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><p style="margin: 0; font-size: 15px; line-height: 20px; color: ${t.ink2}">${sub}</p>${right}</div>` : ''}
 </div>`;
@@ -90,11 +94,11 @@ const value = (t, v, chev = false) =>
   `<div style="display: flex; align-items: center; gap: 4px; color: ${t.ink2}; flex: none"><span style="font-size: 17px; line-height: 22px; font-variant-numeric: tabular-nums">${v}</span>${chev ? svg(IC.right, { size: 18, w: 2, color: t.ink3 }) : ''}</div>`;
 const toggle = (t, on, label) =>
   `<button type="button" role="switch" aria-checked="${on}" aria-label="${label}" style="flex: none; height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; cursor: pointer"><span style="width: 58px; height: 30px; border-radius: 999px; background: ${on ? t.tintFill : t.track}; display: flex; align-items: center; justify-content: ${on ? 'flex-end' : 'flex-start'}; padding: 2px; box-sizing: border-box"><span style="width: 34px; height: 26px; border-radius: 999px; background: #FFFFFF; box-shadow: 0 2px 5px rgba(0,0,0,0.22)"></span></span></button>`;
-const segmented = (t, opts, sel, label) =>
+const segmented = (t, opts, sel, label, { fill = false, unit = '' } = {}) =>
   `<div role="radiogroup" aria-label="${label}" style="flex: none; display: flex; border-radius: 999px; background: ${t.fill}">${opts
     .map(
       (o) =>
-        `<button type="button" role="radio" aria-checked="${o === sel}" style="width: 46px; height: 44px; padding: 3px; border: 0; background: transparent; cursor: pointer"><span style="height: 100%; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: ${o === sel ? 600 : 500}; font-variant-numeric: tabular-nums; background: ${o === sel ? t.seg : 'transparent'}; box-shadow: ${o === sel ? t.segShadow : 'none'}; color: ${o === sel ? t.ink : t.ink2}">${o}</span></button>`,
+        `<button type="button" role="radio" aria-checked="${o === sel}" style="${fill ? 'flex: 1' : 'width: 46px'}; height: 44px; padding: 3px; border: 0; background: transparent; cursor: pointer"><span style="height: 100%; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: ${o === sel ? 600 : 500}; font-variant-numeric: tabular-nums; background: ${o === sel ? t.seg : 'transparent'}; box-shadow: ${o === sel ? t.segShadow : 'none'}; color: ${o === sel ? t.ink : t.ink2}">${o}${unit}</span></button>`,
     )
     .join('')}</div>`;
 const primary = (t, label, href) =>
@@ -103,25 +107,10 @@ const bottomAction = (t, label, href) =>
   `<div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 20px 34px; background: linear-gradient(to bottom, rgba(${t.fade},0), rgba(${t.fade},1) 40%)">${primary(t, label, href)}</div>`;
 const circleLink = (t, icon, label, href) =>
   `<a href="${href}" aria-label="${label}" style="width: 44px; height: 44px; border-radius: 50%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; color: ${t.ink}; ${glass(t)}">${svg(icon, { size: 22, w: 2 })}</a>`;
+/** 左上角的返回：单独一行，大标题在它下面。除主页和首次设置外都用这一个 */
+const backNav = (t, href) => `<div style="height: 44px; padding: 0 16px 8px; display: flex; align-items: center">${circleLink(t, IC.left, '返回', href)}</div>`;
 const sectionHead = (t, s) => `<h2 style="margin: 0; padding: 0 32px 8px; font-size: 13px; line-height: 18px; font-weight: 500; color: ${t.ink2}">${s}</h2>`;
 const gap = (n) => `<div style="height: ${n}px; flex: none"></div>`;
-const tabbar = (t, active, links) => {
-  const tabs = [
-    ['plan', '唤醒', IC.sunrise],
-    ['log', '记录', IC.list],
-    ['set', '设置', IC.sliders],
-  ];
-  return `<div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 120px; pointer-events: none; background: linear-gradient(to bottom, rgba(${t.fade},0), rgba(${t.fade},0.94) 78%)"></div>
-<nav aria-label="主导航" style="position: absolute; left: 52px; right: 52px; bottom: 22px; height: 64px; box-sizing: border-box; padding: 4px; border-radius: 999px; display: flex; ${glass(t)}">${tabs
-    .map(
-      ([k, l, ic]) =>
-        `<a href="${links[k]}"${k === active ? ' aria-current="page"' : ''} style="flex: 1; border-radius: 999px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: ${k === active ? t.tintSoft : 'transparent'}; color: ${k === active ? t.tint : t.ink2}">${svg(ic, { size: 24, w: 1.9 })}<span style="font-size: 11px; line-height: 13px; font-weight: ${k === active ? 600 : 500}">${l}</span></a>`,
-    )
-    .join('')}</nav>`;
-};
-const LINKS = { plan: 'Main.dc.html', log: 'Log.dc.html', set: 'Settings.dc.html' };
-const LINKS_DARK = { plan: 'MainDark.dc.html', log: '#', set: '#' };
-
 /** 「唤醒顺序」里的一行：左边时刻，中间节点，右边这一刻做的事，tag 是什么条件下才做。color 可以是一个随开关变的孔。 */
 const stepRow = (t, when, what, { first = false, last = false, solid = false, color, tag } = {}) => `<div style="display: flex; gap: 12px; min-height: 44px">
 <div style="width: 64px; flex: none; padding-top: 12px; font-size: 13px; line-height: 20px; color: ${t.ink2}; font-variant-numeric: tabular-nums; text-align: right">${when}</div>
@@ -133,15 +122,25 @@ const stepRow = (t, when, what, { first = false, last = false, solid = false, co
 <div style="flex: 1; min-width: 0; padding: 12px 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; font-size: 15px; line-height: 20px; color: ${color ?? t.ink}"><span>${what}</span>${tag ? `<span style="font-size: 13px; line-height: 20px; color: ${t.ink2}">${tag}</span>` : ''}</div>
 </div>`;
 
-// ───────────────────────── 4 唤醒（线框叫「明早的计划」；6 在它上面加一张浮层） ─────────────────────────
-const planBody = (t, { limit = WAKE.limit, wakeHref, links, withTabs = true }) => {
+// ───────────────────────── 4 唤醒（线框叫「明早的计划」；06、09、10 在它上面加一张浮层） ─────────────────────────
+// 上面一张卡只管下一次：改这一次的时间、取消这一次。下面一张卡：工作日、休息日的起床时间，和两种日子共用的三项。
+// off = 下次唤醒已取消：只换上面那张卡里的字，卡的高度和按钮的位置不变。
+const planBody = (t, { limit = WAKE.limit, off = false, wakeHref, backHref, getUpHref = '#', workHref = '#', restHref = '#', leadHref = '#', offHref = '#' }) => {
   const share = Math.round((WAKE.lead / (WAKE.lead + limit || 1)) * 100);
   const status = `<span style="display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 18px; color: ${t.ink2}; flex: none">${svg(IC.check, { size: 15, w: 2.2, color: t.tint })}已同步</span>`;
-  const hero = `<div style="margin: 0 16px; background: ${t.card}; border-radius: 26px; padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 14px">
-<div style="display: flex; align-items: flex-end; justify-content: space-between">
-<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; line-height: 18px; color: ${t.ink2}">起床时间</span><span style="font-size: 64px; line-height: 64px; font-weight: 600; letter-spacing: -2px; font-variant-numeric: tabular-nums">${T1}</span></div>
-<button type="button" aria-label="编辑起床时间" style="width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: ${t.fill}; display: flex; align-items: center; justify-content: center; cursor: pointer; color: ${t.ink2}">${svg(IC.right, { size: 20, w: 2 })}</button>
-</div>
+  const heroCard = (inner) => `<div style="margin: 0 16px; background: ${t.card}; border-radius: 26px; padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 14px">
+${inner}
+</div>`;
+  const heroTop = (label, big) => `<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; line-height: 18px; color: ${t.ink2}; font-variant-numeric: tabular-nums">${label}</span>${big}</div>`;
+  const heroKey = (label, bg, color) => `<a href="${offHref}" style="height: 44px; border-radius: 999px; background: ${bg}; color: ${color}; font-size: 15px; line-height: 20px; font-weight: 600; display: flex; align-items: center; justify-content: center">${label}</a>`;
+  const hero = off
+    ? heroCard(`${heroTop(`下次唤醒 · ${NEXT_DAY} ${T1}`, '<span style="font-size: 44px; line-height: 64px; font-weight: 600">已取消</span>')}
+<div style="height: 34px; font-size: 15px; line-height: 20px; color: ${t.ink2}; font-variant-numeric: tabular-nums">${AFTER_DAY} ${T1} 照常</div>
+${heroKey('恢复下次唤醒', t.tintFill, t.onTint)}`)
+    : heroCard(`<a href="${getUpHref}" aria-label="下次唤醒的起床时间，${NEXT_DAY} ${T1}" style="display: flex; align-items: flex-end; justify-content: space-between">
+${heroTop(`下次唤醒 · ${NEXT_DAY}`, `<span style="font-size: 64px; line-height: 64px; font-weight: 600; letter-spacing: -2px; font-variant-numeric: tabular-nums">${T1}</span>`)}
+<span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 50%; background: ${t.fill}; display: flex; align-items: center; justify-content: center; color: ${t.ink2}">${svg(IC.right, { size: 20, w: 2 })}</span>
+</a>
 <div style="display: flex; flex-direction: column; gap: 6px">
 <div role="img" aria-label="${T0} 开始唤醒，${T1} 起床时间，最晚 ${clock(limit)}" style="height: 12px; border-radius: 999px; background: ${t.fill}; overflow: hidden; display: flex; gap: 2px">
 <span style="width: ${share}%; background: linear-gradient(to right, ${t.tintFaint}, ${t.tint})"></span>
@@ -149,55 +148,84 @@ const planBody = (t, { limit = WAKE.limit, wakeHref, links, withTabs = true }) =
 </div>
 <div style="position: relative; height: 16px; font-size: 12px; line-height: 16px; color: ${t.ink2}; font-variant-numeric: tabular-nums"><span style="position: absolute; left: 0">${T0}</span><span style="position: absolute; left: ${share}%; transform: translateX(-50%); color: ${t.ink}; font-weight: 600">${T1}</span><span style="position: absolute; right: 0">${limit ? clock(limit) : ''}</span></div>
 </div>
-</div>`;
+${heroKey('取消下次唤醒', t.fill, t.ink)}`);
   const settings = card(
     t,
     rows(t, [
-      row(t, '提前唤醒', { right: value(t, `${WAKE.lead} 分钟`, true) }),
+      `<a href="${workHref}" style="display: block">${row(t, '工作日起床时间', { right: value(t, T1, true) })}</a>`,
+      `<a href="${restHref}" style="display: block">${row(t, '休息日起床时间', { right: value(t, clock(REST), true) })}</a>`,
+      `<a href="${leadHref}" style="display: block">${row(t, '提前唤醒', { right: value(t, `${WAKE.lead} 分钟`, true) })}</a>`,
       row(t, '推迟时间', { sub: '分钟', h: 64, right: segmented(t, [0, 10, 20, 30], limit, '推迟时间，分钟') }),
       `<a href="${wakeHref}" style="min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 12px"><span style="font-size: 17px; line-height: 22px">唤醒方式</span>${value(t, '全部', true)}</a>`,
     ]),
   );
-  const steps = card(
-    t,
-    [
-      stepRow(t, T0, '灯光渐亮、弱振动', { first: true }),
-      stepRow(t, '体动时', '旋律、床体动作'),
-      stepRow(t, T1, '保底铃声、强振动', { solid: true, tag: '未醒时' }),
-      stepRow(t, `最晚 ${clock(limit)}`, '保底铃声、强振动、床体动作', { last: true, tag: '推迟结束' }),
-    ].join('\n'),
-    'padding: 6px 16px',
-  );
-  return `${column(`${safeTop}
+  return column(`${safeTop}
+${backNav(t, backHref)}
 ${bigTitle(t, '唤醒', '12 月 12 日设定', status)}
 ${hero}
 ${gap(12)}
-${settings}
-${gap(20)}
-${sectionHead(t, '唤醒顺序')}
-${steps}`)}
-${withTabs ? tabbar(t, 'plan', links) : ''}`;
+${settings}`);
 };
 
-const sheet = (t) => {
-  const option = (label, on) =>
-    `<button type="button" role="radio" aria-checked="${on}" style="min-height: 56px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left"><span style="font-size: 17px; line-height: 22px; font-weight: ${on ? 600 : 400}">${label}</span><span style="width: 24px; height: 24px; border-radius: 50%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: ${on ? t.tintFill : 'transparent'}; border: ${on ? '0' : `2px solid ${t.track}`}; color: ${t.onTint}">${on ? svg(IC.check, { size: 16, w: 2.6 }) : ''}</span></button>`;
-  return `<div aria-hidden="true" style="position: absolute; inset: 0; background: ${t.dim}"></div>
-<div role="dialog" aria-label="推迟时间 20 分钟" style="position: absolute; left: 8px; right: 8px; bottom: 8px; border-radius: 36px; padding: 8px 16px 16px; display: flex; flex-direction: column; background: ${t.sheet}; -webkit-backdrop-filter: blur(30px) saturate(1.7); backdrop-filter: blur(30px) saturate(1.7); border: 1px solid ${t.glassLine}; box-shadow: 0 -6px 40px rgba(15,19,23,0.22), ${t.glassTop}">
+/** 浮层的外壳，各张共用：把手、标题行、主体、屏底的键。sub 是标题下的一行；close 为假时没有右上角的关闭；foot 不给就是「完成」。
+ *  底内边距 25 = 34 的安全区 − 浮层离屏边 8 − 边线 1，屏底的键一律在 756–810。 */
+const sheet = (t, { title, sub, body, back, close = true, role = 'dialog', foot }) => `<div aria-hidden="true" style="position: absolute; inset: 0; background: ${t.dim}"></div>
+<div role="${role}" aria-label="${title}" style="position: absolute; left: 8px; right: 8px; bottom: 8px; border-radius: 36px; padding: 8px 16px 25px; display: flex; flex-direction: column; background: ${t.sheet}; -webkit-backdrop-filter: blur(30px) saturate(1.7); backdrop-filter: blur(30px) saturate(1.7); border: 1px solid ${t.glassLine}; box-shadow: 0 -6px 40px rgba(15,19,23,0.22), ${t.glassTop}">
 <div aria-hidden="true" style="align-self: center; width: 36px; height: 5px; border-radius: 999px; background: ${t.track}"></div>
-<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 4px 12px">
-<h2 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700">推迟时间 20 分钟</h2>
-<a href="Main.dc.html" aria-label="取消" style="width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center"><span style="width: 30px; height: 30px; border-radius: 50%; background: ${t.fill}; display: flex; align-items: center; justify-content: center; color: ${t.ink2}">${svg(IC.close, { size: 16, w: 2.2 })}</span></a>
+<div style="min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 4px 12px">
+<div style="display: flex; flex-direction: column; gap: 2px"><h2 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700">${title}</h2>${sub ? `<p style="margin: 0; font-size: 15px; line-height: 20px; color: ${t.ink2}">${sub}</p>` : ''}</div>
+${close ? `<a href="${back}" aria-label="关闭" style="width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center"><span style="width: 30px; height: 30px; border-radius: 50%; background: ${t.fill}; display: flex; align-items: center; justify-content: center; color: ${t.ink2}">${svg(IC.close, { size: 16, w: 2.2 })}</span></a>` : ''}
 </div>
-<div role="radiogroup" aria-label="生效范围" style="background: ${t.card}; border-radius: 20px; padding: 0 16px; display: flex; flex-direction: column">
-${option('仅下次唤醒', false)}
-${sepLine(t)}
-${option('以后每次', true)}
-</div>
-<p style="margin: 0; padding: 10px 16px 16px; font-size: 13px; line-height: 18px; color: ${t.ink2}">睡前同步到床</p>
-${primary(t, '完成', 'Main.dc.html')}
+${body}
+${foot ?? primary(t, '完成', back)}
 </div>`;
+const option = (t, label, on) =>
+  `<button type="button" role="radio" aria-checked="${on}" style="min-height: 56px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left"><span style="font-size: 17px; line-height: 22px; font-weight: ${on ? 600 : 400}">${label}</span><span style="width: 24px; height: 24px; border-radius: 50%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; background: ${on ? t.tintFill : 'transparent'}; border: ${on ? '0' : `2px solid ${t.track}`}; color: ${t.onTint}">${on ? svg(IC.check, { size: 16, w: 2.6 }) : ''}</span></button>`;
+/** 生效范围：06、10 共用，默认「以后每次」。起床时间（09）不问：从哪里进就改哪一个 */
+const scopeGroup = (t) => `<div role="radiogroup" aria-label="生效范围" style="background: ${t.card}; border-radius: 20px; padding: 0 16px; display: flex; flex-direction: column">
+${option(t, '仅下次唤醒', false)}
+${sepLine(t)}
+${option(t, '以后每次', true)}
+</div>`;
+/** 06：改推迟时间时问 */
+const limitSheet = (t) => sheet(t, {
+  title: '推迟时间 20 分钟',
+  back: 'Main.dc.html',
+  body: `${scopeGroup(t)}
+${gap(16)}`,
+});
+/** 09 的滚轮：一列时刻，每行 44，5 分钟一行，中间一行是选中的 */
+const wheel = (t, list, sel, label) => `<div role="listbox" aria-label="${label}" style="background: ${t.card}; border-radius: 20px; padding: 18px 12px; display: flex; flex-direction: column; font-variant-numeric: tabular-nums">${list
+  .map((v) => `<button type="button" role="option" aria-selected="${v === sel}" style="height: 44px; padding: 0; border: 0; border-radius: 999px; background: ${v === sel ? t.fill : 'transparent'}; cursor: pointer; ${v === sel ? `font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.5px; color: ${t.ink}` : `font-size: 22px; line-height: 28px; font-weight: 400; color: ${t.ink3}`}">${v}</button>`)
+  .join('')}</div>`;
+/** 09 起床时间：next 只改下一次（点 04 的大数字），work、rest 改以后每个工作日、休息日（点 04 的那一行） */
+const GET_UP = { next: ['起床时间', '仅下次唤醒', 0], work: ['工作日起床时间', '周一至周五', 0], rest: ['休息日起床时间', '周六、周日', REST] };
+const getUpSheet = (t, kind) => {
+  const [title, sub, at] = GET_UP[kind];
+  return sheet(t, { title, sub, back: 'Main.dc.html', body: `${wheel(t, [clock(at - 5), clock(at), clock(at + 5)], clock(at), title)}
+${gap(16)}` });
 };
+const leadSheet = (t) => sheet(t, { title: '提前唤醒', back: 'Main.dc.html', body: `${segmented(t, [30, 45], WAKE.lead, '提前唤醒', { fill: true, unit: ' 分钟' })}
+${gap(12)}
+${scopeGroup(t)}
+${gap(16)}` });
+/** 下床侧的一块：02 和从设置进的浮层共用。枕头画在下面，图的左右就是平躺的人自己的左右（night-sim.ts：+1 = 躺着的人的右手边） */
+const sideTile = (t, side, on, { h = 204, r = 26 } = {}) => {
+  const [label, arrow] = side === 'left' ? ['左侧', 'M30 54H6M14 46l-8 8l8 8'] : ['右侧', 'M94 54h24M110 46l8 8l-8 8'];
+  return `<button type="button" aria-pressed="${on}" style="height: ${h}px; padding: 16px 0 14px; border-radius: ${r}px; box-sizing: border-box; border: 2px solid ${on ? t.tint : 'transparent'}; background: ${on ? t.tintSoft : t.card}; display: flex; flex-direction: column; align-items: center; justify-content: space-between; cursor: pointer; color: ${on ? t.tint : t.ink2}">
+<svg width="124" height="124" viewBox="0 0 124 124" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: block"><rect x="30" y="8" width="64" height="108" rx="12" fill="${t.card}"></rect><rect x="40" y="88" width="44" height="18" rx="7"></rect><path d="M30 78h64M30 70h64"></path><path d="${arrow}"></path></svg>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 17px; line-height: 22px; font-weight: ${on ? 600 : 400}; color: ${on ? t.tint : t.ink}">${on ? svg(IC.check, { size: 18, w: 2.4 }) : ''}${label}</span>
+</button>`;
+};
+const sideSheet = (t) => sheet(t, { title: '下床侧', sub: '床体动作向此侧翻转', back: 'Settings.dc.html', body: `<div role="group" aria-label="下床侧" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+${sideTile(t, 'left', false, { h: 180, r: 20 })}
+${sideTile(t, 'right', true, { h: 180, r: 20 })}
+</div>
+${gap(16)}` });
+/** 删除的确认：「删除」在上，「取消」占别的浮层里「完成」的位置。红只给这两个字 */
+const plainPill = (t, label, href, bg, color) => `<a href="${href}" style="height: 54px; border-radius: 999px; background: ${bg}; color: ${color}; font-size: 17px; line-height: 22px; font-weight: 600; display: flex; align-items: center; justify-content: center">${label}</a>`;
+const deleteSheet = (t) => sheet(t, { title: '删除全部记录', sub: '删除后无法恢复', back: 'Data.dc.html', close: false, role: 'alertdialog', body: `${plainPill(t, '删除', 'Data.dc.html', t.card, t.danger)}
+${gap(12)}`, foot: plainPill(t, '取消', 'Data.dc.html', t.fill, t.ink) });
 
 // ───────────────────────── 5 唤醒方式（能点） ─────────────────────────
 const wakeBody = (t, backHref) => {
@@ -206,8 +234,8 @@ const wakeBody = (t, backHref) => {
 <span style="display: flex; flex-direction: column; gap: 1px"><span style="font-size: 17px; line-height: 22px; font-weight: 600">${name}</span><span style="font-size: 13px; line-height: 18px; color: {{ ${key}Sub }}">${sub}</span></span>
 </button>`;
   return column(`${safeTop}
-<div style="height: 44px; padding: 0 16px 8px; display: flex; align-items: center">${circleLink(t, IC.left, '返回', backHref)}</div>
-${bigTitle(t, '唤醒方式', '下次唤醒生效')}
+${backNav(t, backHref)}
+${bigTitle(t, '唤醒方式', '下次唤醒起生效')}
 <div style="margin: 0 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
 ${tile('light', '灯光', '渐亮', IC.light)}
 ${tile('vibe', '振动', '间隔', IC.vibe)}
@@ -290,11 +318,11 @@ const logBody = (t) => {
     ['22:40', '背板抬起', '按键'],
     ['23:28', '灯光调暗、背板放平', '按键（准备入睡）'],
     ['23:51', '灯光关闭', '入睡'],
-    ['03:12', '起夜灯亮起', '离床'],
+    ['3:12', '起夜灯亮起', '离床'],
     [T0, '灯光渐亮、弱振动', `提前唤醒 ${WAKE.lead} 分钟`],
     [clock(WAKE.stirAt), '旋律、床体动作', '体动', true],
     [clock(WAKE.keyAt), '声音、振动停止', '推迟键'],
-    [clock(END), '声音、强振动、床体动作', '推迟结束'],
+    [clock(END), '保底铃声、强振动、床体动作', '推迟结束'],
     [clock(WAKE.leaveAt), '唤醒结束', '离床'],
   ];
   const item = ([time, act, why, open], i) => {
@@ -316,15 +344,15 @@ ${line}
 </div>
 </div>`;
   };
-  return `${column(`${safeTop}
+  return column(`${safeTop}
+${backNav(t, 'Home.dc.html')}
 ${bigTitle(t, '记录', '昨晚')}
 <div style="margin: 0 16px; background: ${t.card}; border-radius: 26px; padding: 14px 20px 16px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px">
 <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; line-height: 18px; color: ${t.ink2}">起床用时</span><span style="display: flex; align-items: baseline; gap: 6px"><span style="font-size: 44px; line-height: 46px; font-weight: 600; letter-spacing: -1px; font-variant-numeric: tabular-nums">${used}</span><span style="font-size: 17px; line-height: 22px; font-weight: 600">分钟</span></span></div>
 <span style="font-size: 13px; line-height: 18px; color: ${t.ink2}; text-align: right; padding-bottom: 4px">近两周平均<br>21 分钟</span>
 </div>
 ${gap(12)}
-${card(t, list.map(item).join('\n'), 'padding: 8px 16px')}`)}
-${tabbar(t, 'log', LINKS)}`;
+${card(t, list.map(item).join('\n'), 'padding: 8px 16px')}`);
 };
 
 // ───────────────────────── 1–3 首次设置 ─────────────────────────
@@ -333,7 +361,8 @@ const stepsDots = (t, n) =>
 const setupNav = (t, n, backHref) =>
   `<div style="height: 44px; padding: 0 16px 8px; display: flex; align-items: center; justify-content: space-between">${backHref ? circleLink(t, IC.left, '上一步', backHref) : '<span style="width: 44px"></span>'}${stepsDots(t, n)}<span style="width: 44px"></span></div>`;
 
-const setup1 = (t) => {
+/** 给了 backHref 就是从 08 设置进的那一版：左上角返回，没有步骤点和「下一步」，其余相同 */
+const setup1 = (t, backHref) => {
   const done = `<span style="display: flex; align-items: center; gap: 4px; font-size: 15px; line-height: 20px; color: ${t.ink2}; flex: none">${svg(IC.check, { size: 16, w: 2.2, color: t.tint })}已测试</span>`;
   const tryIt = `<button type="button" style="flex: none; height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; cursor: pointer"><span style="height: 34px; padding: 0 16px; border-radius: 999px; background: ${t.tintFill}; color: ${t.onTint}; font-size: 15px; line-height: 20px; font-weight: 600; display: flex; align-items: center">测试</span></button>`;
   const todo = `<span style="font-size: 15px; line-height: 20px; color: ${t.ink3}; flex: none">未测试</span>`;
@@ -350,7 +379,7 @@ const setup1 = (t) => {
 </svg>
 </div>`;
   return `${column(`${safeTop}
-${setupNav(t, 1)}
+${backHref ? backNav(t, backHref) : setupNav(t, 1)}
 ${bigTitle(t, '设备检测', '逐项测试，需在床边')}
 ${bed}
 ${gap(12)}
@@ -364,31 +393,24 @@ ${card(
     row(t, '起夜灯', { right: todo }),
   ]),
 )}
-<p style="margin: 0; padding: 10px 32px 0; font-size: 13px; line-height: 18px; color: ${t.ink2}">设置存储在床体，断网可用</p>`)}
-${bottomAction(t, '下一步', 'Setup2.dc.html')}`;
+<p style="margin: 0; padding: 10px 32px 0; font-size: 13px; line-height: 18px; color: ${t.ink2}">设置存储在床体，断网可用</p>`)}${backHref ? '' : `\n${bottomAction(t, '下一步', 'Setup2.dc.html')}`}`;
 };
 
 const setup2 = (t) => {
-  const side = (label, on, arrow) => `<button type="button" aria-pressed="${on}" style="height: 204px; padding: 16px 0 14px; border-radius: 26px; box-sizing: border-box; border: 2px solid ${on ? t.tint : 'transparent'}; background: ${on ? t.tintSoft : t.card}; display: flex; flex-direction: column; align-items: center; justify-content: space-between; cursor: pointer; color: ${on ? t.tint : t.ink2}">
-<svg width="124" height="124" viewBox="0 0 124 124" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: block"><rect x="30" y="8" width="64" height="108" rx="12" fill="${t.card}"></rect><rect x="40" y="18" width="44" height="18" rx="7"></rect><path d="${arrow}"></path></svg>
-<span style="display: flex; align-items: center; gap: 6px; font-size: 17px; line-height: 22px; font-weight: ${on ? 600 : 400}; color: ${on ? t.tint : t.ink}">${on ? svg(IC.check, { size: 18, w: 2.4 }) : ''}${label}</span>
-</button>`;
   return `${column(`${safeTop}
 ${setupNav(t, 2, 'Setup1.dc.html')}
 ${bigTitle(t, '下床侧', '床体动作向此侧翻转')}
 <div role="group" aria-label="下床侧" style="margin: 0 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
-${side('左侧', false, 'M30 70H6M14 62l-8 8l8 8')}
-${side('右侧', true, 'M94 70h24M110 62l8 8l-8 8')}
+${sideTile(t, 'left', false)}
+${sideTile(t, 'right', true)}
 </div>
 ${gap(12)}
-${card(t, rows(t, [row(t, '起床时间', { right: value(t, T1, true) }), row(t, '提前唤醒', { right: value(t, `${WAKE.lead} 分钟`, true) })]))}`)}
+${card(t, rows(t, [row(t, '工作日起床时间', { right: value(t, T1, true) }), row(t, '休息日起床时间', { right: value(t, clock(REST), true) }), row(t, '提前唤醒', { right: value(t, `${WAKE.lead} 分钟`, true) })]))}`)}
 ${bottomAction(t, '下一步', 'Setup3.dc.html')}`;
 };
 
-const setup3 = (t) => `${column(`${safeTop}
-${setupNav(t, 3, 'Setup2.dc.html')}
-${bigTitle(t, '自动动作', '逐项授权，可随时更改')}
-${card(
+/** 四项逐项授权：03 和「从设置进」共用。与 08 的同名开关、05 的「床体动作」是同一个开关 */
+const autoCard = (t) => card(
   t,
   rows(t, [
     row(t, '床体动作', { sub: '唤醒时抬腿、抬背、侧翻，随后放平', right: toggle(t, true, '床体动作') }),
@@ -396,30 +418,156 @@ ${card(
     row(t, '入睡后放平', { sub: '半躺入睡时缓慢放平，仅一次', right: toggle(t, true, '入睡后放平') }),
     row(t, '起夜灯', { sub: '离床亮起，回床熄灭', right: toggle(t, true, '起夜灯') }),
   ]),
-)}
+);
+const autoBody = (t) => column(`${safeTop}
+${backNav(t, 'Settings.dc.html')}
+${bigTitle(t, '自动动作', '逐项授权，可随时更改')}
+${card(t, row(t, '自动动作', { sub: '唤醒与以下各项自动执行', right: toggle(t, true, '自动动作') }))}
+${gap(12)}
+${autoCard(t)}
+<p style="margin: 0; padding: 10px 32px 0; font-size: 13px; line-height: 18px; color: ${t.ink2}">自动动作后可按床边撤销键恢复，仅睡前有效</p>`);
+
+const setup3 = (t) => `${column(`${safeTop}
+${setupNav(t, 3, 'Setup2.dc.html')}
+${bigTitle(t, '自动动作', '逐项授权，可随时更改')}
+${autoCard(t)}
 <p style="margin: 0; padding: 10px 32px 0; font-size: 13px; line-height: 18px; color: ${t.ink2}">自动动作后可按床边撤销键恢复，仅睡前有效</p>`)}
-${bottomAction(t, '完成', 'Main.dc.html')}`;
+${bottomAction(t, '完成', 'Home.dc.html')}`;
 
 // ───────────────────────── 8 设置 ─────────────────────────
-const settingsBody = (t) => `${column(`${safeTop}
+const settingsBody = (t) => column(`${safeTop}
+${backNav(t, 'Home.dc.html')}
 ${bigTitle(t, '设置')}
 ${sectionHead(t, '睡前')}
 ${card(t, rows(t, [row(t, '定时放平', { sub: '23:30', right: toggle(t, true, '定时放平') }), row(t, '起夜灯', { right: toggle(t, true, '起夜灯') })]))}
 ${gap(20)}
 ${sectionHead(t, '唤醒')}
-${card(t, rows(t, [row(t, '下床侧', { right: value(t, '右侧', true) }), row(t, '床体动作', { right: toggle(t, true, '床体动作') })]))}
+${card(t, rows(t, [`<a href="Side.dc.html" style="display: block">${row(t, '下床侧', { right: value(t, '右侧', true) })}</a>`, row(t, '床体动作', { right: toggle(t, true, '床体动作') })]))}
 ${gap(20)}
 ${sectionHead(t, '通用')}
 ${card(
   t,
   rows(t, [
-    row(t, '自动动作', { sub: '按已授权项目自动执行', right: toggle(t, true, '自动动作') }),
+    `<a href="Auto.dc.html" style="display: block">${row(t, '自动动作', { right: value(t, '全部', true) })}</a>`,
+    `<a href="Check.dc.html" style="display: block">${row(t, '设备检测', { right: svg(IC.right, { size: 18, w: 2, color: t.ink3 }) })}</a>`,
     row(t, '记录', { right: toggle(t, true, '记录') }),
-    row(t, '数据管理', { right: svg(IC.right, { size: 18, w: 2, color: t.ink3 }) }),
+    `<a href="Data.dc.html" style="display: block">${row(t, '数据管理', { right: svg(IC.right, { size: 18, w: 2, color: t.ink3 }) })}</a>`,
   ]),
 )}
-<p style="margin: 0; padding: 14px 32px 0; font-size: 13px; line-height: 18px; color: ${t.ink2}; text-align: center">设置存储在床体，断网可用</p>`)}
-${tabbar(t, 'set', LINKS)}`;
+<p style="margin: 0; padding: 14px 32px 0; font-size: 13px; line-height: 18px; color: ${t.ink2}; text-align: center">设置存储在床体，断网可用</p>`);
+
+// ───────────────────────── 11 数据管理 ─────────────────────────
+const dataBody = (t) => {
+  const chev = svg(IC.right, { size: 18, w: 2, color: t.ink3 });
+  return column(`${safeTop}
+${backNav(t, 'Settings.dc.html')}
+${bigTitle(t, '数据管理')}
+${card(t, rows(t, [`<a href="#" style="display: block">${row(t, '导出全部记录', { right: chev })}</a>`, `<a href="DataDelete.dc.html" style="display: block">${row(t, '删除全部记录', { right: chev })}</a>`]))}
+<p style="margin: 0; padding: 10px 32px 0; font-size: 13px; line-height: 18px; color: ${t.ink2}">原始信号存储在床体</p>`);
+};
+
+// ───────────────────────── 0 主页（12-15 第二轮：先定信息层级，再画主页） ─────────────────────────
+// 主页只放进主要功能的入口，每个区整块可点：区一 唤醒（明早几点、几点开始、最晚几点、用哪几样）· 区二 记录（昨晚的三个数和一条时间）· 区三 床（进设置）。
+// 屏上的时刻取 07 记录那一屏举例的同一晚。off = 下次唤醒已取消：主页只显示，取消和恢复都在 04。
+const homeBody = (t, off = false) => {
+  const status = `<span style="display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 18px; color: ${t.ink2}; flex: none">${svg(IC.check, { size: 15, w: 2.2, color: t.tint })}已同步</span>`;
+  const chip = (icon) => `<span style="width: 36px; height: 36px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: ${t.tintSoft}; color: ${t.tint}">${svg(icon, { size: 22 })}</span>`;
+  const head = (icon, name, when) => `<div style="min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px"><span style="display: flex; align-items: center; gap: 10px">${chip(icon)}<span style="font-size: 17px; line-height: 22px; font-weight: 600">${name}</span></span>${value(t, when, true)}</div>`;
+  const zone = (href, inner) => `<a href="${href}" style="margin: 0 16px; background: ${t.card}; border-radius: 26px; padding: 10px 16px 20px 20px; display: flex; flex-direction: column; gap: 10px">
+${inner}
+</a>`;
+  const methods = [['light', '灯光'], ['vibe', '振动'], ['sound', '声音'], ['move', '床体动作']]
+    .map(([k, l]) => `<span role="img" aria-label="${l}，开" style="width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: ${t.fill}; color: ${t.ink2}">${svg(IC[k], { size: 17, w: 1.7 })}</span>`)
+    .join('');
+  const wake = off
+    ? zone('MainOff.dc.html', `${head(IC.sunrise, '唤醒', '明早')}
+<div style="font-size: 44px; line-height: 72px; font-weight: 600">已取消</div>
+<div style="min-height: 28px; display: flex; align-items: center; font-size: 15px; line-height: 20px; color: ${t.ink2}; font-variant-numeric: tabular-nums">${AFTER_DAY} ${T1} 照常</div>`)
+    : zone('Main.dc.html', `${head(IC.sunrise, '唤醒', '明早')}
+<div style="font-size: 72px; line-height: 72px; font-weight: 600; letter-spacing: -2.5px; font-variant-numeric: tabular-nums">${T1}</div>
+<div style="padding-right: 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px"><span style="font-size: 15px; line-height: 20px; color: ${t.ink2}; font-variant-numeric: tabular-nums">${T0} 开始 · 最晚 ${T2}</span><span style="display: flex; gap: 6px">${methods}</span></div>`);
+  // 昨晚：入睡 23:51 → 起夜 03:12 → 体动 → 离床，都是 07 记录那一屏里列着的时刻
+  const min = (s) => { const [h, m] = s.split(':').map(Number); return (((h * 60 + m - 12 * 60) % 1440) + 1440) % 1440; };
+  const ASLEEP = '23:51', TRIP = '3:12', STIR = clock(WAKE.stirAt), LEAVE = clock(WAKE.leaveAt);
+  const span = min(LEAVE) - min(ASLEEP);
+  const pct = (s) => (((min(s) - min(ASLEEP)) / span) * 100).toFixed(1);
+  const stat = (label, v, unit) => `<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; line-height: 18px; color: ${t.ink2}">${label}</span><span style="display: flex; align-items: baseline; gap: 3px"><span style="font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.5px; font-variant-numeric: tabular-nums">${v}</span>${unit ? `<span style="font-size: 13px; line-height: 18px; font-weight: 600">${unit}</span>` : ''}</span></div>`;
+  const log = zone(off ? '#' : 'Log.dc.html', `${head(IC.moon, '记录', '昨晚')}
+<div style="display: flex; gap: 12px">${stat('入睡', ASLEEP)}${stat('起夜', 1, '次')}${stat('起床用时', WAKE.leaveAt - WAKE.stirAt, '分钟')}</div>
+<div style="padding: 4px 4px 0 0; display: flex; flex-direction: column; gap: 6px">
+<div role="img" aria-label="${ASLEEP} 入睡，${TRIP} 起夜，${STIR} 体动，${LEAVE} 离床" style="position: relative; height: 12px; border-radius: 999px; overflow: hidden; display: flex; gap: 2px">
+<span style="flex: 1; background: ${t.tint}"></span>
+<span style="width: ${(100 - pct(STIR)).toFixed(1)}%; background: ${t.tintFaint}"></span>
+<span style="position: absolute; top: 0; bottom: 0; left: ${pct(TRIP)}%; width: 3px; background: ${t.card}"></span>
+</div>
+<div style="position: relative; height: 16px; font-size: 12px; line-height: 16px; color: ${t.ink2}; font-variant-numeric: tabular-nums"><span style="position: absolute; left: 0">${ASLEEP}</span><span style="position: absolute; left: ${pct(TRIP)}%; transform: translateX(-50%)">${TRIP}</span><span style="position: absolute; right: 0">${LEAVE}</span></div>
+</div>`);
+  const bed = `<a href="${off ? '#' : 'Settings.dc.html'}" style="margin: 0 16px; min-height: 68px; background: ${t.card}; border-radius: 26px; padding: 0 16px 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px">${chip(IC.bed)}<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 17px; line-height: 22px; font-weight: 600">床</span><span style="font-size: 13px; line-height: 18px; color: ${t.ink2}">已连接</span></div></div>
+${value(t, '设置', true)}
+</a>`;
+  return column(`${safeTop}
+${bigTitle(t, '主页', '12 月 14 日 周一', status)}
+${wake}
+${gap(12)}
+${log}
+${gap(12)}
+${bed}`);
+};
+
+// ───────────────────────── 信息层级 ─────────────────────────
+// 三层：主页上一眼看到的三个区 → 点进去的第二层 → 再点进去的第三层。右上角的小标是画板编号。
+const MAP_W = 1280;
+const MAP_H = 1012;
+const mapBody = () => {
+  const t = LIGHT;
+  const tag = (s, kind) => `<span style="flex: none; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11px; line-height: 20px; font-weight: 600; white-space: nowrap; ${kind === 'new' ? `background: ${t.tintFill}; color: ${t.onTint}` : `background: ${t.tintSoft}; color: ${t.tint}`}">${s}</span>`;
+  const C1 = { x: 28, w: 300 }, C2 = { x: 404, w: 360 }, C3 = { x: 840, w: 412 };
+  const N = (col, y, h, title, tagText, tagKind, lines, strong = false) => ({ ...col, y, h, title, tagText, tagKind, lines, strong });
+  const L1 = {
+    wake: N(C1, 233, 116, '唤醒', '区一', 'new', ['明早的起床时间', '几点开始、最晚几点、用哪几样'], true),
+    log: N(C1, 462, 110, '记录', '区二', 'new', ['昨晚：入睡、起夜、起床用时'], true),
+    bed: N(C1, 695, 96, '床', '区三', 'new', ['连接状态，进设置'], true),
+  };
+  const L2 = {
+    wake: N(C2, 232, 118, '唤醒', '04', 'has', ['下次唤醒：起床时间、取消', '工作日起床时间 · 休息日起床时间', '提前唤醒 · 推迟时间 · 唤醒方式']),
+    log: N(C2, 469, 96, '记录', '07', 'has', ['起床用时，和近两周的平均比', '昨晚床的每次动作和原因']),
+    set: N(C2, 684, 118, '设置', '08', 'has', ['睡前：定时放平、起夜灯', '唤醒：下床侧、床体动作', '通用：自动动作、设备检测、记录、数据管理']),
+  };
+  const L3 = [
+    [L2.wake, N(C3, 144, 66, '唤醒方式', '05', 'has', ['灯光、振动、声音、床体动作四个开关 · 唤醒顺序'])],
+    [L2.wake, N(C3, 220, 66, '生效范围', '06 浮层', 'has', ['改推迟时间时问：仅下次唤醒 / 以后每次'])],
+    [L2.wake, N(C3, 296, 66, '起床时间', '09 浮层', 'has', ['下次唤醒、工作日、休息日各一张，5 分钟一档'])],
+    [L2.wake, N(C3, 372, 66, '提前唤醒', '10 浮层', 'has', ['30 / 45 分钟，问生效范围'])],
+    [L2.log, N(C3, 484, 66, '一条记录', '07 里展开', 'has', ['这次动作的原因 · 纠错'])],
+    [L2.set, N(C3, 596, 66, '下床侧', '02 浮层', 'has', ['左侧 / 右侧'])],
+    [L2.set, N(C3, 672, 66, '自动动作', '03 从设置进', 'has', ['总开关 · 床体动作、定时放平、入睡后放平、起夜灯，逐项授权'])],
+    [L2.set, N(C3, 748, 66, '设备检测', '01 从设置进', 'has', ['床头灯、振动、声音、背板与腿板、起夜灯，逐项测试'])],
+    [L2.set, N(C3, 824, 66, '数据管理', '11', 'has', ['导出、删除，删除前确认一次'])],
+  ];
+  const node = (n) => `<div style="position: absolute; left: ${n.x}px; top: ${n.y}px; width: ${n.w}px; height: ${n.h}px; box-sizing: border-box; background: ${t.card}; border-radius: 18px; padding: 0 16px; display: flex; flex-direction: column; justify-content: center; gap: 3px; ${n.strong ? `box-shadow: inset 0 0 0 2px ${t.tint}` : ''}">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="font-size: 15px; line-height: 20px; font-weight: 600">${n.title}</span>${tag(n.tagText, n.tagKind)}</div>
+${n.lines.map((l) => `<span style="font-size: 13px; line-height: 18px; color: ${t.ink2}">${l}</span>`).join('')}
+</div>`;
+  const wire = (a, b) => { const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2, mx = Math.round((x1 + x2) / 2); return `M${x1} ${y1}H${mx}V${y2}H${x2}`; };
+  const wires = [[L1.wake, L2.wake], [L1.log, L2.log], [L1.bed, L2.set], ...L3].map(([a, b]) => wire(a, b)).join('');
+  const colHead = (c, a, b) => `<div style="position: absolute; left: ${c.x}px; top: 104px; width: ${c.w}px; display: flex; align-items: baseline; gap: 8px"><span style="font-size: 15px; line-height: 20px; font-weight: 600">${a}</span><span style="font-size: 13px; line-height: 18px; color: ${t.ink2}">${b}</span></div>`;
+  return `<div style="position: relative; height: 100%">
+<div style="position: absolute; left: 32px; top: 28px; right: 32px; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 4px"><h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 700">信息层级</h1><p style="margin: 0; font-size: 15px; line-height: 20px; color: ${t.ink2}">主页上一眼看到的三个区 → 点进去 → 再点进去</p></div>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; color: ${t.ink2}">${tag('区一', 'new')}主页上的区${tag('04', 'has')}画板编号</div>
+</div>
+${colHead(C1, '第一层', '主页 00 · 顶上一行：日期、已同步')}
+${colHead(C2, '第二层', '点进去')}
+${colHead(C3, '第三层', '再点进去')}
+<svg width="${MAP_W}" height="${MAP_H}" viewBox="0 0 ${MAP_W} ${MAP_H}" fill="none" aria-hidden="true" style="position: absolute; left: 0; top: 0; display: block"><path d="${wires}" stroke="${t.line}" stroke-width="1.5"></path></svg>
+${[...Object.values(L1), ...Object.values(L2), ...L3.map((x) => x[1])].map(node).join('\n')}
+<div style="position: absolute; left: 28px; right: 28px; top: 918px; height: 66px; box-sizing: border-box; border-radius: 18px; padding: 0 16px; background: ${t.fill}; display: flex; flex-direction: column; justify-content: center; gap: 3px">
+<span style="font-size: 13px; line-height: 18px"><b style="font-weight: 600">层级之外</b>　首次设置，床装好那天一次：01 设备检测 → 02 下床侧 → 03 自动动作 → 主页</span>
+<span style="font-size: 13px; line-height: 18px; color: ${t.ink2}">04、07、08 从主页点进去，左上角返回主页。屏底没有标签栏</span>
+</div>
+</div>`;
+};
 
 // ───────────────────────── 视觉规则 ─────────────────────────
 const rulesBody = () => {
@@ -442,10 +590,10 @@ ${inner}
   const layers = `<div style="position: relative; height: 150px; border-radius: 22px; overflow: hidden; background: ${t.bg}; display: flex; flex-direction: column; gap: 8px; padding: 12px; box-sizing: border-box">
 <div style="height: 40px; border-radius: 14px; background: ${t.card}; display: flex; align-items: center; padding: 0 14px; font-size: 13px; color: ${t.ink2}">内容层：实色的卡片</div>
 <div style="height: 40px; border-radius: 14px; background: ${t.card}; display: flex; align-items: center; gap: 8px; padding: 0 14px"><span style="width: 96px; height: 8px; border-radius: 999px; background: ${t.tint}"></span><span style="width: 60px; height: 8px; border-radius: 999px; background: ${t.line}"></span></div>
-<div style="height: 40px; border-radius: 14px; background: ${t.card}; display: flex; align-items: center; gap: 8px; padding: 0 14px"><span style="width: 140px; height: 8px; border-radius: 999px; background: ${t.ink}"></span><span style="width: 44px; height: 8px; border-radius: 999px; background: ${t.tint}"></span></div>
-<div style="position: absolute; left: 40px; right: 40px; bottom: 14px; height: 48px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; ${glass(t)}">控件层：半透明的玻璃</div>
+<div style="height: 40px; border-radius: 14px; background: ${t.card}; display: flex; align-items: center; gap: 14px; padding: 0 14px; font-size: 13px; font-weight: 600"><span style="width: 62px; height: 8px; border-radius: 999px; background: ${t.ink}"></span>控件层：半透明的玻璃</div>
+<div style="position: absolute; left: 34px; top: 80px; width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center; ${glass(t)}">${svg(IC.left, { size: 22, w: 2 })}</div>
 </div>`;
-  const icons = ['light', 'vibe', 'sound', 'move', 'floor', 'sunrise', 'list', 'sliders', 'check', 'right']
+  const icons = ['light', 'vibe', 'sound', 'move', 'floor', 'sunrise', 'moon', 'bed', 'check', 'right']
     .map((k) => `<span style="width: 44px; height: 44px; border-radius: 14px; background: ${t.bg}; display: flex; align-items: center; justify-content: center">${svg(IC[k])}</span>`)
     .join('');
   const tileDemo = (on, label) =>
@@ -453,18 +601,18 @@ ${inner}
   return `<div style="height: 100%; box-sizing: border-box; padding: 28px; display: flex; flex-direction: column; gap: 16px">
 <div style="display: flex; flex-direction: column; gap: 4px; padding: 0 4px">
 <h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 700">视觉规则</h1>
-<p style="margin: 0; font-size: 15px; line-height: 20px; color: ${t.ink2}">两层 · 一个颜色 · 圆角一层套一层 · 字号照系统的文字样式 · 文案用名词</p>
+<p style="margin: 0; font-size: 15px; line-height: 20px; color: ${t.ink2}">两层 · 一个主色 · 圆角一层套一层 · 字号照系统的文字样式 · 文案用名词</p>
 </div>
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
-${block('两层', `${layers}${note('卡片不用玻璃。玻璃只给浮在内容上面的导航、按钮和浮层，玻璃上不再叠玻璃。')}`)}
-${block('圆角', `<div style="display: flex; gap: 16px; align-items: center">${nest}<div style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums"><span>屏 44</span><span>浮层 36</span><span>卡片 26</span><span>卡片里的块 18</span></div></div>${note('内圆角 = 外圆角 − 间距。按钮、开关、分段、标签栏一律胶囊形。')}`)}
+${block('两层', `${layers}${note('卡片不用玻璃。玻璃只给左上角的返回键和浮层，玻璃上不再叠玻璃。')}`)}
+${block('圆角', `<div style="display: flex; gap: 16px; align-items: center">${nest}<div style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums"><span>屏 44</span><span>浮层 36</span><span>卡片 26</span><span>浮层里的卡片 20</span><span>卡片里的块 18</span></div></div>${note('内圆角 = 外圆角 − 间距。按钮、开关、分段一律胶囊形。')}`)}
 ${block(
   '颜色',
-  `<div style="display: flex; gap: 10px">${sw(t.bg, '底', '#EEF0F3', true)}${sw(t.card, '卡片', '#FFFFFF', true)}${sw(t.ink, '字', '#0F1317')}${sw(t.ink2, '次要的字', '#4B525C')}${sw(t.tint, '石板蓝', '#2F5F86')}</div>
-<div style="display: flex; gap: 10px">${sw(DARK.bg, '深色底', '#07090B')}${sw(DARK.card, '深色卡片', '#161A1F')}${sw(DARK.ink, '深色字', '#F1F3F5', true)}${sw(DARK.tintFill, '蓝色面', '#3A6F99')}${sw(DARK.tint, '蓝色字', '#8FBEDD')}</div>
-${note('石板蓝只给主按钮和「开」的状态。次要的字对底色都在 4.5:1 以上。')}`,
+  `<div style="display: flex; gap: 8px">${sw(t.bg, '底', '#EEF0F3', true)}${sw(t.card, '卡片', '#FFFFFF', true)}${sw(t.ink, '字', '#0F1317')}${sw(t.ink2, '次要的字', '#4B525C')}${sw(t.tint, '石板蓝', '#2F5F86')}${sw(t.danger, '删除', '#B3261E')}</div>
+<div style="display: flex; gap: 8px">${sw(DARK.bg, '深色底', '#07090B')}${sw(DARK.card, '深色卡片', '#161A1F')}${sw(DARK.ink, '深色字', '#F1F3F5', true)}${sw(DARK.tintFill, '蓝色面', '#3A6F99')}${sw(DARK.tint, '蓝色字', '#8FBEDD')}<span style="flex: 1"></span></div>
+${note('石板蓝只给主按钮和「开」的状态，红只给不能恢复的删除。次要的字对底色都在 4.5:1 以上。')}`,
 )}
-${block('字号', `<div style="display: flex; flex-direction: column; gap: 6px">${type(34, 41, 700, '唤醒方式')}${type(22, 28, 700, '推迟时间 20 分钟')}${type(17, 22, 400, '提前唤醒')}${type(15, 20, 400, '灯光渐亮、弱振动')}${type(13, 18, 400, '12 月 12 日设定')}${type(11, 13, 500, '唤醒 · 记录 · 设置')}</div>${note('数字用等宽数字。一屏里最多三级字号。')}`)}
+${block('字号', `<div style="display: flex; flex-direction: column; gap: 6px">${type(34, 41, 700, '唤醒方式')}${type(22, 28, 700, '推迟时间 20 分钟')}${type(17, 22, 400, '提前唤醒')}${type(15, 20, 400, '灯光渐亮、弱振动')}${type(13, 18, 400, '12 月 12 日设定')}</div>${note('数字用等宽数字。一屏里最多三级字号。')}`)}
 ${block(
   '控件',
   `<div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap">${toggle(t, true, '开')}${toggle(t, false, '关')}${segmented(t, [0, 10, 20, 30], 10, '分段')}</div>
@@ -472,30 +620,48 @@ ${block(
 ${note('能点的地方高度不小于 44。一屏只有一个主按钮。')}`,
 )}
 ${block('图标', `<div style="display: flex; gap: 8px; flex-wrap: wrap">${icons}</div>${note('24 格，线宽 1.8，圆头。只画线，不填色。')}`)}
-${block('文案', `<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px"><ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 20px">${['标题和设置项用名词，说这一项是什么', '按钮用动词，两三个字', '开关的名字是功能名，说明只写开着时的效果', '不称呼「你」，不写过程和场景', '一样东西只有一个叫法', '并列用顿号，单独一行不加句号'].map((x) => `<li style="display: flex; gap: 10px"><span aria-hidden="true" style="flex: none; width: 5px; height: 5px; margin-top: 8px; border-radius: 50%; background: ${t.tint}"></span><span>${x}</span></li>`).join('')}</ul><div style="display: flex; flex-direction: column">${[['唤醒用哪几样', '唤醒方式'], ['你从哪一侧下床', '下床侧'], ['这些动作床会自己做', '自动动作'], ['还没醒：保底铃声，强振动', '保底铃声、强振动 · 未醒时'], ['这个不对', '纠错'], ['下一次睡前存到床上', '睡前同步到床']].map(([a, b], i) => `<div style="display: flex; align-items: baseline; gap: 10px; padding: 7px 0; ${i ? `border-top: 1px solid ${t.sep}` : ''}"><span style="flex: 1; min-width: 0; font-size: 13px; line-height: 18px; color: ${t.ink3}; text-decoration: line-through">${a}</span><span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600">${b}</span></div>`).join('')}</div></div>`, 'grid-column: 1 / -1')}
+${block('文案', `<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px"><ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 20px">${['标题和设置项用名词，说这一项是什么', '按钮用动词，尽量短', '开关的名字是功能名，说明只写开着时的效果', '不称呼「你」，不写过程和场景', '一样东西只有一个叫法', '并列用顿号，单独一行不加句号'].map((x) => `<li style="display: flex; gap: 10px"><span aria-hidden="true" style="flex: none; width: 5px; height: 5px; margin-top: 8px; border-radius: 50%; background: ${t.tint}"></span><span>${x}</span></li>`).join('')}</ul><div style="display: flex; flex-direction: column">${[['唤醒用哪几样', '唤醒方式'], ['你从哪一侧下床', '下床侧'], ['这些动作床会自己做', '自动动作'], ['还没醒：保底铃声，强振动', '保底铃声、强振动 · 未醒时'], ['这个不对', '纠错'], ['明早不叫', '取消下次唤醒']].map(([a, b], i) => `<div style="display: flex; align-items: baseline; gap: 10px; padding: 7px 0; ${i ? `border-top: 1px solid ${t.sep}` : ''}"><span style="flex: 1; min-width: 0; font-size: 13px; line-height: 18px; color: ${t.ink3}; text-decoration: line-through">${a}</span><span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600">${b}</span></div>`).join('')}</div></div>`, 'grid-column: 1 / -1')}
 </div>
 </div>`;
 };
 
 // ───────────────────────── 写文件 ─────────────────────────
 const RULES_H = 1290;
+const TO = { wakeHref: 'Wake.dc.html', backHref: 'Home.dc.html', getUpHref: 'GetUp.dc.html', workHref: 'GetUpWork.dc.html', restHref: 'GetUpRest.dc.html', leadHref: 'Lead.dc.html', offHref: 'MainOff.dc.html' };
 const boards = [
-  ['Main.dc.html', '04 唤醒', page({ title: '唤醒', t: LIGHT, body: planBody(LIGHT, { wakeHref: 'Wake.dc.html', links: LINKS }) }), { link: true }],
-  ['Change.dc.html', '06 生效范围', page({ title: '更改的生效范围', t: LIGHT, body: `${planBody(LIGHT, { limit: 20, wakeHref: 'Wake.dc.html', links: LINKS, withTabs: false })}\n${sheet(LIGHT)}` }), { link: true }],
+  ['Map.dc.html', '信息层级', page({ title: '信息层级', t: LIGHT, body: mapBody(), w: MAP_W, h: MAP_H }), { w: MAP_W, h: MAP_H, radius: 28 }],
+  ['Home.dc.html', '00 主页', page({ title: '主页', t: LIGHT, body: homeBody(LIGHT) }), { link: true }],
+  ['Main.dc.html', '04 唤醒', page({ title: '唤醒', t: LIGHT, body: planBody(LIGHT, TO) }), { link: true }],
+  ['Change.dc.html', '06 生效范围', page({ title: '更改的生效范围', t: LIGHT, body: `${planBody(LIGHT, { limit: 20, wakeHref: 'Wake.dc.html', backHref: 'Home.dc.html' })}\n${limitSheet(LIGHT)}` }), { link: true }],
   ['Wake.dc.html', '05 唤醒方式', page({ title: '唤醒方式', t: LIGHT, body: wakeBody(LIGHT, 'Main.dc.html'), script: wakeScript(LIGHT) }), { link: true }],
   ['Log.dc.html', '07 记录', page({ title: '记录', t: LIGHT, body: logBody(LIGHT) }), { link: true }],
   ['Setup1.dc.html', '01 设备检测', page({ title: '首次设置，设备检测', t: LIGHT, body: setup1(LIGHT) }), { link: true }],
   ['Setup2.dc.html', '02 下床侧', page({ title: '首次设置，下床侧', t: LIGHT, body: setup2(LIGHT) }), { link: true }],
   ['Setup3.dc.html', '03 自动动作', page({ title: '首次设置，自动动作', t: LIGHT, body: setup3(LIGHT) }), { link: true }],
   ['Settings.dc.html', '08 设置', page({ title: '设置', t: LIGHT, body: settingsBody(LIGHT) }), { link: true }],
-  ['MainDark.dc.html', '04 唤醒 · 深色', page({ title: '唤醒，深色', t: DARK, body: planBody(DARK, { wakeHref: 'WakeDark.dc.html', links: LINKS_DARK }) }), { link: true }],
+  ['Check.dc.html', '01 设备检测 · 从设置进', page({ title: '设备检测', t: LIGHT, body: setup1(LIGHT, 'Settings.dc.html') }), { link: true }],
+  ['MainDark.dc.html', '04 唤醒 · 深色', page({ title: '唤醒，深色', t: DARK, body: planBody(DARK, { wakeHref: 'WakeDark.dc.html', backHref: '#' }) }), { link: true }],
   ['WakeDark.dc.html', '05 唤醒方式 · 深色', page({ title: '唤醒方式，深色', t: DARK, body: wakeBody(DARK, 'MainDark.dc.html'), script: wakeScript(DARK) }), { link: true }],
+  ['HomeOff.dc.html', '00 主页 · 已取消', page({ title: '主页，下次唤醒已取消', t: LIGHT, body: homeBody(LIGHT, true) }), { link: true }],
+  ['MainOff.dc.html', '04 唤醒 · 已取消', page({ title: '唤醒，下次唤醒已取消', t: LIGHT, body: planBody(LIGHT, { off: true, wakeHref: '#', backHref: 'HomeOff.dc.html', offHref: 'Main.dc.html' }) }), { link: true }],
+  ['GetUp.dc.html', '09 起床时间 · 仅下次唤醒', page({ title: '起床时间，仅下次唤醒', t: LIGHT, body: `${planBody(LIGHT, TO)}\n${getUpSheet(LIGHT, 'next')}` }), { link: true }],
+  ['GetUpWork.dc.html', '09 起床时间 · 工作日', page({ title: '工作日起床时间', t: LIGHT, body: `${planBody(LIGHT, TO)}\n${getUpSheet(LIGHT, 'work')}` }), { link: true }],
+  ['GetUpRest.dc.html', '09 起床时间 · 休息日', page({ title: '休息日起床时间', t: LIGHT, body: `${planBody(LIGHT, TO)}\n${getUpSheet(LIGHT, 'rest')}` }), { link: true }],
+  ['Lead.dc.html', '10 提前唤醒', page({ title: '提前唤醒', t: LIGHT, body: `${planBody(LIGHT, TO)}\n${leadSheet(LIGHT)}` }), { link: true }],
+  ['Side.dc.html', '02 下床侧 · 从设置进', page({ title: '下床侧', t: LIGHT, body: `${settingsBody(LIGHT)}\n${sideSheet(LIGHT)}` }), { link: true }],
+  ['Auto.dc.html', '03 自动动作 · 从设置进', page({ title: '自动动作', t: LIGHT, body: autoBody(LIGHT) }), { link: true }],
+  ['Data.dc.html', '11 数据管理', page({ title: '数据管理', t: LIGHT, body: dataBody(LIGHT) }), { link: true }],
+  ['DataDelete.dc.html', '11 数据管理 · 删除', page({ title: '删除全部记录', t: LIGHT, body: `${dataBody(LIGHT)}\n${deleteSheet(LIGHT)}` }), { link: true }],
   ['Rules.dc.html', '视觉规则', page({ title: '视觉规则', t: LIGHT, body: rulesBody(), w: 860, h: RULES_H }), { w: 860, h: RULES_H, radius: 28 }],
 ];
 const place = [
+  [0, -1416], [1350, -1416],
   [0, 0], [470, 0], [940, 0], [1410, 0],
-  [0, 964], [470, 964], [940, 964], [1410, 964],
-  [0, 1928], [470, 1928], [940, 1928],
+  [0, 964], [470, 964], [940, 964], [1410, 964], [1880, 964],
+  [0, 1928], [470, 1928],
+  [1820, -1416], [1880, 0],
+  [0, 3658], [470, 3658], [940, 3658], [1410, 3658], [1880, 3658], [2350, 3658], [2820, 3658], [3290, 3658],
+  [940, 1928],
 ];
 const canvas = {
   v: 3,
@@ -507,7 +673,11 @@ const canvas = {
     boards.map(([file, title, , o], i) => [file, { x: place[i][0], y: place[i][1], w: o.w ?? 390, h: o.h ?? 844, title, radius: o.radius ?? 44, ...(o.link ? { is_interactive: true } : {}) }]),
   ),
   order: boards.map(([file]) => file),
-  notes: { head: { x: 0, y: -320, text: '项目三 App · 界面精细稿 第一版', kind: 'title1', maxW: 1800 } },
+  notes: {
+    head2: { x: 0, y: -1736, text: '第二轮 · 先定信息层级，再画主页（12-15）', kind: 'title1', maxW: 1800 },
+    head: { x: 0, y: -320, text: '项目三 App · 界面精细稿', kind: 'title1', maxW: 1800 },
+    head3: { x: 0, y: 3338, text: '第三层 · 从 04、08 再点进去', kind: 'title1', maxW: 1800 },
+  },
   designSystems: [],
 };
 mkdirSync(join(OUT, 'project'), { recursive: true });
