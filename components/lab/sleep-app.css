@@ -1,0 +1,715 @@
+/*
+ * Lab 3-2 · App 模拟器（2026-12-15）。左：手机屏；右：床的立体模型 + 床上各件硬件此刻的读数 + 这一晚的时间。
+ *
+ * 手机屏的视觉规则照界面精细稿的深色那一套（项目三_App规划.md §10）：内容用不透明的卡片，只有标签栏和返回键是玻璃；
+ * 圆角从外到内一级级变小；只用一种石板蓝。屏上的尺寸全部用 em，整块屏的字号按台架的高度给（2.45cqh），
+ * 所以放大台架、首页预览里缩小，屏都跟着整体缩放。
+ *
+ * .lab-fig 里有两条全局规则要绕开：svg / canvas 一律 width:100%（图标的宽高写在 style 上）、cursor: grab。
+ */
+/* 容器要起名字：里面的 .sa-fig、.sa-view 自己也是容器，不起名字的话窄屏那组规则会按最近的那个容器量 */
+.sa-wrap {
+  container: sa-wrap / inline-size;
+}
+.sa-fig {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  box-sizing: border-box;
+  /* 矮窗口里台架给的高度只有三百多，手机屏会小到读不了：至少留 460 */
+  height: max(var(--lab-figure-height, 560px), 460px);
+  padding: 12px 14px 10px 16px;
+  container-type: size;
+}
+.sa-wrap--preview .sa-fig {
+  height: auto;
+  aspect-ratio: 700 / 520;
+  padding: 10px;
+  gap: 10px;
+}
+
+/* ───────── 手机屏 ───────── */
+.sa-phone {
+  --p-bg: #07090b;
+  --p-card: #161a1f;
+  --p-ink: #f1f3f5;
+  --p-ink2: #b6bdc6;
+  --p-ink3: #98a0ab;
+  --p-tint: #8fbedd;
+  --p-fill: #3a6f99;
+  --p-soft: rgba(143, 190, 221, 0.16);
+  --p-sep: rgba(255, 255, 255, 0.1);
+  --p-line: rgba(255, 255, 255, 0.22);
+  --p-well: rgba(255, 255, 255, 0.08);
+  --p-glass: rgba(44, 50, 58, 0.62);
+  position: relative;
+  box-sizing: border-box;
+  width: 20em;
+  height: 100%;
+  font-size: clamp(9px, 2.45cqh, 15px);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--p-ink);
+  background: var(--p-bg);
+  border-radius: 2.7em;
+  border: 0.32em solid #14181d;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+.sa-phone button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  text-align: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.sa-phone button:focus-visible {
+  outline: 2px solid var(--p-tint);
+  outline-offset: 2px;
+}
+.sa-phone button:disabled {
+  cursor: default;
+  opacity: 0.38;
+}
+.sa-fig .sa-phone svg {
+  display: block;
+  cursor: inherit;
+  touch-action: auto;
+}
+.sa-phone small {
+  display: block;
+  font-size: 0.8em;
+  color: var(--p-ink3);
+}
+.sa-screen {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 2.2em 1em 5.6em;
+  overflow-y: auto;
+  scrollbar-width: none;
+  animation: sa-in 0.22s ease-out;
+}
+.sa-screen::-webkit-scrollbar {
+  display: none;
+}
+@keyframes sa-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.4em);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-screen {
+    animation: none;
+  }
+}
+.sa-head {
+  position: relative;
+  padding: 0 0.3em;
+}
+.sa-head h3 {
+  margin: 0;
+  font-size: 1.95em;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.sa-head p {
+  margin: 0.2em 0 0;
+  font-size: 0.86em;
+  color: var(--p-ink2);
+}
+.sa-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.7em;
+  height: 2.7em;
+  margin: -0.6em 0 0.7em -0.2em;
+  border-radius: 50%;
+  background: var(--p-glass) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.sa-card {
+  margin-top: 0.85em;
+  background: var(--p-card);
+  border-radius: 1.55em;
+  overflow: hidden;
+}
+.sa-cap {
+  font-size: 0.8em;
+  color: var(--p-ink3);
+}
+.sa-sec {
+  margin: 1.25em 0.3em -0.25em;
+  font-size: 0.86em;
+  font-weight: 600;
+  color: var(--p-ink2);
+}
+.sa-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8em;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3.15em;
+  padding: 0.55em 1em;
+  border-top: 1px solid var(--p-sep);
+}
+.sa-row:first-child {
+  border-top: 0;
+}
+.sa-row--stack {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.1em;
+}
+.sa-row.is-live {
+  background: var(--p-soft);
+}
+.sa-row__lead {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  min-width: 0;
+  color: var(--p-ink);
+}
+.sa-row__lead > svg {
+  color: var(--p-tint);
+}
+.sa-val {
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  color: var(--p-ink2);
+  text-align: right;
+}
+.sa-val--pick small {
+  margin-left: 0.2em;
+}
+.sa-tag {
+  display: inline !important;
+  margin-left: 0.6em;
+}
+.sa-choice {
+  display: inline-flex;
+  padding: 0.14em;
+  border-radius: 999px;
+  background: var(--p-well);
+}
+.sa-phone .sa-choice button {
+  min-width: 2.1em;
+  padding: 0.28em 0.6em;
+  border-radius: 999px;
+  font-size: 0.9em;
+  text-align: center;
+  color: var(--p-ink2);
+}
+.sa-phone .sa-choice button[aria-checked='true'] {
+  background: var(--p-fill);
+  color: #fff;
+  font-weight: 600;
+}
+.sa-phone .sa-switch {
+  flex: none;
+  width: 3.1em;
+  height: 1.9em;
+  padding: 0.16em;
+  border-radius: 999px;
+  background: var(--p-line);
+  transition: background 0.18s;
+}
+.sa-switch i {
+  display: block;
+  width: 1.58em;
+  height: 1.58em;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.18s;
+}
+.sa-phone .sa-switch[aria-checked='true'] {
+  background: var(--p-fill);
+}
+.sa-switch[aria-checked='true'] i {
+  transform: translateX(1.2em);
+}
+.sa-phone .sa-pill {
+  flex: none;
+  min-width: 3.6em;
+  padding: 0.42em 0.95em;
+  border-radius: 999px;
+  background: var(--p-soft);
+  color: var(--p-tint);
+  font-size: 0.93em;
+  font-weight: 600;
+  text-align: center;
+}
+.sa-row.is-live .sa-pill {
+  background: var(--p-fill);
+  color: #fff;
+}
+/* 起床时间那一块 */
+.sa-hero {
+  padding: 0.9em 1em 0.85em;
+}
+.sa-hero__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.1em 0 0.55em;
+}
+.sa-hero__time {
+  font-size: 3.5em;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.sa-hero__time small {
+  display: inline;
+  margin-left: 0.35em;
+  font-size: 0.3em;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.sa-hero--log .sa-hero__time {
+  display: block;
+  margin-top: 0.1em;
+}
+.sa-phone .sa-round {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5em;
+  height: 2.5em;
+  border-radius: 50%;
+  background: var(--p-well);
+  color: var(--p-ink);
+}
+.sa-bar {
+  display: flex;
+  height: 0.62em;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--p-well);
+}
+.sa-bar i {
+  display: block;
+  flex: 1 1 0;
+}
+.sa-bar__lead {
+  background: linear-gradient(90deg, rgba(143, 190, 221, 0.12), var(--p-tint));
+}
+.sa-bar__snooze {
+  background: repeating-linear-gradient(-45deg, rgba(143, 190, 221, 0.5) 0 0.18em, transparent 0.18em 0.42em);
+}
+.sa-bar__ticks {
+  position: relative;
+  height: 1.25em;
+  margin-top: 0.35em;
+  font-size: 0.8em;
+  color: var(--p-ink3);
+  font-variant-numeric: tabular-nums;
+}
+.sa-bar__ticks span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+/* 唤醒顺序 / 记录的一行 */
+.sa-step {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75em;
+  padding: 0.62em 1em;
+  border-top: 1px solid var(--p-sep);
+}
+.sa-step:first-child {
+  border-top: 0;
+}
+.sa-step__when {
+  flex: none;
+  width: 5.6em;
+  font-size: 0.86em;
+  color: var(--p-tint);
+  font-variant-numeric: tabular-nums;
+}
+.sa-step__what {
+  min-width: 0;
+}
+.sa-step__what small {
+  margin-top: 0.1em;
+}
+/* 唤醒方式的四块 */
+.sa-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6em;
+  margin-top: 0.95em;
+}
+.sa-phone .sa-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.12em;
+  padding: 0.85em 0.95em 0.8em;
+  border-radius: 1.55em;
+  background: var(--p-card);
+  color: var(--p-ink2);
+  transition: background 0.18s, color 0.18s;
+}
+.sa-tile b {
+  margin-top: 0.45em;
+  font-weight: 600;
+  color: var(--p-ink);
+}
+.sa-phone .sa-tile[aria-pressed='true'] {
+  background: var(--p-fill);
+  color: #fff;
+}
+.sa-tile[aria-pressed='true'] b,
+.sa-tile[aria-pressed='true'] small {
+  color: #fff;
+}
+.sa-tile[aria-pressed='true'] small {
+  opacity: 0.82;
+}
+.sa-note {
+  margin: 0.9em 0.3em 0;
+  font-size: 0.86em;
+  color: var(--p-ink2);
+}
+.sa-note b {
+  display: block;
+  font-weight: 600;
+  color: var(--p-ink);
+}
+.sa-foot {
+  margin: 0.95em 0.3em 0;
+  font-size: 0.8em;
+  color: var(--p-ink3);
+}
+.sa-empty {
+  margin: 4.5em 0 0;
+  text-align: center;
+  color: var(--p-ink3);
+}
+.sa-row > span > small,
+.sa-row__lead small {
+  margin-top: 0.08em;
+}
+.sa-phone .sa-row--link {
+  padding: 0.55em 1em;
+  text-align: left;
+}
+/* 标签栏：玻璃 */
+.sa-tab {
+  position: absolute;
+  left: 1.5em;
+  right: 1.5em;
+  bottom: 0.85em;
+  display: flex;
+  box-sizing: border-box;
+  height: 3.75em;
+  padding: 0.25em;
+  border-radius: 999px;
+  background: var(--p-glass);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
+  box-shadow: 0 0.7em 2em rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.sa-phone .sa-tab button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.05em;
+  border-radius: 999px;
+  color: var(--p-ink2);
+  text-align: center;
+}
+.sa-tab button span {
+  font-size: 0.72em;
+  font-weight: 600;
+}
+.sa-phone .sa-tab button[aria-current='page'] {
+  background: var(--p-soft);
+  color: var(--p-tint);
+}
+
+/* ───────── 床那一侧 ───────── */
+.sa-bed {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+.sa-view {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  container-type: size;
+}
+.sa-fig .sa-view > canvas {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(100cqw, calc(100cqh * 700 / 520));
+  transform: translate(-50%, -50%);
+}
+.sa-view .lab-hud.tl {
+  top: 2px;
+  left: 2px;
+}
+.sa-view .lab-hud.br {
+  right: 2px;
+  bottom: 0;
+  max-width: 70%;
+}
+.sa-view .lab-hud.bl {
+  left: 2px;
+  bottom: 0;
+}
+.sa-clock {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+/* 床上六样此刻的读数 */
+.sa-out {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 14px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.5;
+}
+.sa-out__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0 4px;
+  border-top: 1px solid var(--lab-line, color-mix(in srgb, var(--ink) 16%, transparent));
+  min-width: 0;
+}
+.sa-out__row > span:first-child {
+  opacity: 0.55;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sa-out__row > b {
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.sa-out__row.is-on > b {
+  color: var(--slate);
+}
+.sa-out__row.is-on > b::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--slate);
+  vertical-align: 1px;
+}
+.sa-out__row.is-beat > b::before {
+  animation: sa-beat 0.5s steps(2, jump-none) infinite;
+}
+@keyframes sa-beat {
+  to {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-out__row.is-beat > b::before {
+    animation: none;
+  }
+}
+/* 这一晚的时间：三段（睡前 / 夜里 / 早上）不等比，早上放得最开 */
+.sa-time {
+  position: relative;
+  height: 44px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sa-time__track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 8px;
+  height: 14px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  overflow: hidden;
+}
+.sa-time__zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.sa-time__zone:first-child {
+  border-left: 0;
+}
+.sa-time__done {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--slate) 32%, transparent);
+}
+.sa-time__tick {
+  position: absolute;
+  top: 3px;
+  width: 2px;
+  height: 8px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--ink) 70%, transparent);
+}
+.sa-time__tick[data-who='bed'] {
+  background: var(--slate);
+}
+.sa-time__names {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 27px;
+  height: 14px;
+  opacity: 0.55;
+}
+.sa-time__names span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+.sa-time__names span.is-clock {
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+}
+.sa-fig .sa-time input[type='range'] {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  width: 100%;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.sa-time input[type='range']::-webkit-slider-runnable-track {
+  height: 30px;
+  background: transparent;
+}
+.sa-time input[type='range']::-moz-range-track {
+  height: 30px;
+  background: transparent;
+}
+.sa-time input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 3px;
+  height: 26px;
+  margin-top: 2px;
+  border: 0;
+  border-radius: 1.5px;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--slate) 55%, transparent);
+}
+.sa-time input[type='range']::-moz-range-thumb {
+  width: 3px;
+  height: 26px;
+  border: 0;
+  border-radius: 1.5px;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--slate) 55%, transparent);
+}
+.sa-time input[type='range']:focus-visible {
+  outline: 1px solid var(--slate);
+  outline-offset: 2px;
+}
+/* 床那一栏窄的时候读数排两列，再窄排一列，值不被截断 */
+@container sa-wrap (max-width: 960px) {
+  .sa-out {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container sa-wrap (max-width: 420px) {
+  .sa-wrap:not(.sa-wrap--preview) .sa-out {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.sa-wrap--preview .sa-time {
+  display: none;
+}
+.sa-wrap--preview .sa-out {
+  font-size: 8px;
+  column-gap: 8px;
+}
+.sa-wrap--preview .sa-clock {
+  font-size: 18px;
+}
+
+/* 窄：手机屏在上，床在下 */
+@container sa-wrap (max-width: 559px) {
+  .sa-wrap:not(.sa-wrap--preview) .sa-fig {
+    display: block;
+    height: auto;
+    container-type: normal;
+    padding: 12px;
+  }
+  .sa-wrap:not(.sa-wrap--preview) .sa-phone {
+    font-size: 13px;
+    width: min(20em, 100%);
+    height: 39em;
+    margin: 0 auto 16px;
+  }
+  .sa-wrap:not(.sa-wrap--preview) .sa-bed {
+    display: block;
+  }
+  .sa-wrap:not(.sa-wrap--preview) .sa-view {
+    container-type: normal;
+    aspect-ratio: 700 / 520;
+    margin-bottom: 8px;
+  }
+  .sa-wrap:not(.sa-wrap--preview) .sa-fig .sa-view > canvas {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 100%;
+    transform: none;
+  }
+  .sa-wrap:not(.sa-wrap--preview) .sa-out {
+    margin-bottom: 8px;
+  }
+}

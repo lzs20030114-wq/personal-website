@@ -29,6 +29,7 @@ import { CohabitSpaceBench } from '../../../components/lab/CohabitSpaceBench';
 import { SkinComboBench } from '../../../components/lab/SkinComboBench';
 import { SenseBench } from '../../../components/lab/SenseBench';
 import { BackrestBench } from '../../../components/lab/BackrestBench';
+import { SleepAppBench } from '../../../components/lab/SleepAppBench';
 
 export const metadata = { title: 'The lab' };
 
@@ -263,7 +264,7 @@ export default function LabPage() {
             ['Double', 'Two level shelves · constant 100 px gap'],
             ['Radius', 'Adjustable · gaps between bands widen with it'],
             ['Skin', 'Opacity 0–1 · default 0.35; split/double 0.15'],
-            ['Limit', 'Geometry only: no loads, no motors, no hinge hardware. The mattress is cut into the same blocks as the boards and its continuous top layer is not drawn; over the knee the top is drawn continuous, elsewhere squeezing and stretching show as overlaps and gaps, not solved. The person lies flat on the mattress and getting off is shown only by fading out. The scheme is the 12-04 draft with the 12-06 slats; the author has not chosen one'],
+            ['Limit', 'Independent 2D sections; no forces between bands'],
           ]}
         >
           <SkinRingBench />
@@ -520,6 +521,24 @@ export default function LabPage() {
           ]}
         >
           <BackrestBench />
+        </Bench>
+
+        {/* Lab 3-2（2026-12-15）：App 模拟器。规则在 src/lib/sleep/night-sim.ts，床的立体模型是 3-1 那一台，方案见 项目三_App规划.md */}
+        <Bench
+          no="3-2"
+          lede="The phone app of Project III on the left and the bed on the right. The app only sets rules: the get-up time, the snooze limit, which of the four wake methods to use, the side the bed tilts to, and the night light. The bed stores them and carries them out when the time comes, so this bench also runs a clock through one night. Change something in the app, let the time reach the morning, and the bed does it. Only Device check makes the bed act at once. After the person leaves the bed, the bed hands the night’s log to the app."
+          specs={[
+            ['App', 'Five screens rewritten as components from the interface draft of 12-15: Wake (get-up time, snooze limit, the wake-up sequence) · Wake methods (light, vibration, sound, bed movement, in any combination) · Log · Settings (exit side, night light) · Device check · dark theme · the first-run screens and the remaining settings are not included'],
+            ['Bed', 'The 3D model of Lab 3-1 (boards, mattress, person, frame mechanism) with a headboard, the headboard light and the night light added · the whole picture darkens and brightens with the headboard light · vibration and sound cannot be seen, so six readouts under the bed give the state of each part at this moment'],
+            ['Night', 'One night from 23:00: sitting against the backrest at 23:10, ready to sleep at 23:41, asleep at 0:12, a night trip at 3:20, then the wake-up · the same night as the ten frames in the case study · time runs one minute per second and slows to 6× while the bed moves; stretches in which nothing changes are skipped · the time bar can be dragged in both directions'],
+            ['Wake-up', 'Begins 30 minutes before the get-up time: the light brightens (1 lux after 5 minutes, 13 after 15, 78 after 24, 250 at the get-up time) and the haptic layer vibrates weakly every 3 minutes · on body movement, or at the get-up time at the latest, the melody and one bed movement · at the get-up time, if the person is still in bed, the fallback tone and strong vibration are added · the Snooze key stops sound and vibration and keeps the light on; when the limit runs out the bed calls once more and the key no longer works · leaving the bed ends the wake-up'],
+            ['Methods', 'Each of the four can be switched off, 16 choices in all, by the rule in the planning note: the fallback follows the sound and vibration switches, and when both are off the bed adds the fallback tone by itself (a suggestion the author has not yet confirmed) · the app lists what the bed will do at each of the four moments and whether trials have tested that combination'],
+            ['Person', 'Three responses: body movement, the Snooze key, and leaving or returning to the bed · by default the person responds at the example times (movement 4 minutes before the get-up time, Snooze 3 minutes after it, out of bed 3 minutes after the snooze ends) · pressing any of the buttons takes over from that moment'],
+            ['Sync', 'Until the wake-up begins, every change in the app reaches the bed at once and the screen reads Synced · once it has begun the bed keeps the settings it started with, and a change reads Applies next time · the app cannot stop a wake-up · the log reaches the app only after the person has left the bed'],
+            ['Limit', 'A concept design with no prototype: the bench plays the rules, it does not show measurements · the times at which the person moves, presses the key and leaves are examples; how fast the backrest moves on a key press, how long the evening light takes to dim, how long a weak vibration lasts and how long each device test runs are illustrative · three cases the rules do not cover are handled by the bench: the Snooze key does nothing before body movement is detected, the night light only answers to leaving the bed before the wake-up begins, and returning to bed after the wake-up has ended does nothing'],
+          ]}
+        >
+          <SleepAppBench />
         </Bench>
         </LabWorkspace>
       </div>

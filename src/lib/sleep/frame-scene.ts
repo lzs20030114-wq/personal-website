@@ -13,6 +13,8 @@ import {
 } from './backrest';
 
 export type Act = '' | 'knee' | 'back' | 'lever' | 'pins' | 'tip';
+/** 地面的高度（床板面是 0）：调平脚垫落在这里。台架画床头板和起夜灯时也取它 */
+export const FRAME_FLOOR = -400;
 export type Pose = { knee: number; back: number; tip: number; lever: number; pin: number };
 export type Map3 = (p: V3) => V3;
 /** 一块凸体：顶点（世界坐标）与面（顶点下标的环）。j = 铰接标签 */
@@ -294,7 +296,7 @@ export function createScene(F: any) {
     const MSlat = (k: number): Map3 => { const f: Map3 = (p) => slatPt(p, S.ang[k - 1], s, b, H); return SIDE > 0 ? f : mir(f); };
 
     // ───── 0. 床架（不动；截面与位置示意）─────
-    const RZ0 = -175, RZ1 = -135, FLOOR = -400;
+    const RZ0 = -175, RZ1 = -135, FLOOR = FRAME_FLOOR;
     part(0, 'world', W, false, (T) => {
       for (const sd of [-1, 1]) {
         T.box(sd > 0 ? 560 : -600, sd > 0 ? 600 : -560, 0, LEN + 40, RZ0, RZ1);

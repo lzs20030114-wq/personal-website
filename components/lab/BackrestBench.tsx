@@ -10,9 +10,10 @@ import {
   type BedPiece, type BedPose, type SlatGeom, type V2, type V3,
 } from '../../src/lib/sleep/backrest';
 import FRAME_PARAMS from '../../src/lib/sleep/frame-params.json';
-import { createScene, type Act, type Map3, type Piece, type Pose as FramePose } from '../../src/lib/sleep/frame-scene';
+import { FRAME_FLOOR, createScene, type Act, type Map3, type Piece, type Pose as FramePose } from '../../src/lib/sleep/frame-scene';
 import { isLiveGeom, rigidOf } from '../../src/lib/sleep/frame-rig';
 import { blendAt, cellTris, drapeOnGrid, layerFrame, mattressGrid, mattressSkins, polyCentre, skinLayer, type MattressSkin, type SurfacePatch } from '../../src/lib/sleep/mattress';
+import { SEQ, ease, mechAt, poseAt, type MoveMech, type MovePose } from '../../src/lib/sleep/wake-move';
 import { useBenchLoop } from './useBenchLoop';
 import { LabFold, LabPause, LabViewDock } from './LabCtl';
 import { LabControlLabel } from './LabControlLabel';
@@ -47,7 +48,7 @@ import { planFromHash } from './planHash';
 type SchemeKey = 'mid' | 'edge' | 'slats';
 type AxisKey = 'deck' | 'inner' | 'top';
 type ViewKey = 'axon' | 'foot' | 'left' | 'right' | 'top' | 'under';
-type Pose = { knee: number; back: number; tip: number };
+type Pose = MovePose;
 type RGB = [number, number, number];
 
 export const BACKREST_SCHEMES: readonly { key: SchemeKey; bHip: number; zh: string; en: string }[] = [
@@ -56,6 +57,25 @@ export const BACKREST_SCHEMES: readonly { key: SchemeKey; bHip: number; zh: stri
   { key: 'slats', bHip: PELVIS_EDGE, zh: '加板条', en: '+ Slats' },
 ];
 const SLAT_COUNTS = [6, 8, 10] as const;
+
+/**
+ * 外面给的床的状态（Lab 3-2 的 App 模拟器用，2026-12-15）。给了 drive，台架不再自己循环播放，每一帧照它画，
+ * 切法固定在选定的那一版；另画床头板、床头灯和起夜灯（Lab 3-1 自己不画这三样），整个画面的明暗跟着床头灯走。
+ * 床头板与灯的位置取案例页床的侧面那份尺寸（case-sleep.ts 的 BED，按离床垫顶面多高换算），是示意。
+ */
+export type BedDrive = {
+  pose: MovePose;
+  mech: MoveMech;
+  /** 向哪一侧翻转：+1 = 躺着的人的右手边 */
+  side: 1 | -1;
+  /** 床头灯的亮度 0–1 */
+  lamp: number;
+  /** 起夜灯的亮度 0–1 */
+  floor: number;
+  /** 人在不在床上 */
+  inBed: boolean;
+};
+export type BedViewKey = ViewKey;
 /**
  * 髋与翻身的转轴高出床板面多少（毫米）。2026-12-10 作者选了做法一：转轴在床垫上面那层连续层里，高出床板面 195，
  * 床垫底面在髋处开横槽（项目三_背板运动表.md §4、项目三_床架机构设计.md），默认就用它；另两档留着对照。
@@ -63,65 +83,6 @@ const SLAT_COUNTS = [6, 8, 10] as const;
 const AXIS_Z: Record<AxisKey, number> = { deck: 0, inner: Z_PIVOT, top: T_MAT };
 const PLATE = 25; // 床板厚（画图用）
 
-/**
- * 一遍床体动作：腿 10° → 上身 30° → 向一侧翻 20° → 停住 → 依次放平。动作的作用是唤醒，做完就放平，人一直躺着。
- * 2026-12-10 按床架机构设计（项目三_床架机构设计.md 第七版，立体查看页的 SEQ，几何 2026-12-13 起在 src/lib/sleep/frame-scene.ts）改：
- * 翻之前停 3 s（杠杆顶上、锥销拔出，板不动），放平按倒过来的顺序一步一步来（先翻回、锁上，再放背、放腿），
- * 时长与那边逐段相同；只把机构那两步并成一段、不写零件。
- */
-type Step = { to: Partial<Pose>; dur: number; zh: string; en: string };
-const SEQ: Step[] = [
-  { to: {}, dur: 1.5, zh: '平躺', en: 'Flat' },
-  { to: { knee: GETUP.knee }, dur: 5, zh: '1 · 腿抬起 10°', en: '1 · Legs raised 10°' },
-  { to: { back: GETUP.back }, dur: 7, zh: '2 · 上身抬起 30°', en: '2 · Upper body raised 30°' },
-  { to: {}, dur: 3, zh: '翻之前先解锁', en: 'Unlocking the tilt' },
-  { to: { tip: GETUP.tip }, dur: 7, zh: '3 · 向一侧翻转 20°', en: '3 · Tilted 20° to one side' },
-  { to: {}, dur: 2.5, zh: '停住', en: 'Hold' },
-  { to: { tip: 0 }, dur: 5, zh: '4 · 翻回', en: '4 · Tilted back' },
-  { to: {}, dur: 1.5, zh: '锁上', en: 'Locked' },
-  { to: { back: 0 }, dur: 5, zh: '5 · 放下上身', en: '5 · Upper body lowered' },
-  { to: { knee: 0 }, dur: 5, zh: '6 · 放下腿', en: '6 · Legs lowered' },
-];
-const SEQ_T = SEQ.reduce((a, s) => a + s.dur, 0);
-const ease = (u: number) => u * u * (3 - 2 * u);
-function poseAt(t: number): { pose: Pose; stage: number; u: number } {
-  let p: Pose = { knee: 0, back: 0, tip: 0 };
-  let rest = ((t % SEQ_T) + SEQ_T) % SEQ_T;
-  for (let i = 0; i < SEQ.length; i++) {
-    const s = SEQ[i];
-    const end: Pose = { ...p, ...s.to };
-    if (rest <= s.dur) {
-      const u = Math.min(1, rest / s.dur);
-      const e = ease(u);
-      return {
-        pose: { knee: p.knee + (end.knee - p.knee) * e, back: p.back + (end.back - p.back) * e, tip: p.tip + (end.tip - p.tip) * e },
-        stage: i,
-        u,
-      };
-    }
-    rest -= s.dur;
-    p = end;
-  }
-  return { pose: p, stage: SEQ.length - 1, u: 1 };
-}
-/**
- * 床架里随步序动、板不动的两样：翻身杠杆顶上去（lever 0→1）、锥销拔出（pin 0→1）。和立体查看页的步序逐段对应：
- * 「翻之前先解锁」那 3 s 前一半顶杠杆、后一半拔销，「锁上」那 1.5 s 两样一起退回。act = 这一步在出力的那一套件（上项目色）。
- */
-function mechAt(stage: number, u: number): { lever: number; pin: number; act: Act } {
-  const e = (a: number) => ease(Math.max(0, Math.min(1, a)));
-  switch (stage) {
-    case 1: return { lever: 0, pin: 0, act: 'knee' };
-    case 2: return { lever: 0, pin: 0, act: 'back' };
-    case 3: return u < 0.5 ? { lever: e(u * 2), pin: 0, act: 'lever' } : { lever: 1, pin: e(u * 2 - 1), act: 'pins' };
-    case 4: case 6: return { lever: 1, pin: 1, act: 'tip' };
-    case 5: return { lever: 1, pin: 1, act: '' };
-    case 7: return { lever: 1 - e(u), pin: 1 - e(u), act: 'pins' };
-    case 8: return { lever: 0, pin: 0, act: 'back' };
-    case 9: return { lever: 0, pin: 0, act: 'knee' };
-    default: return { lever: 0, pin: 0, act: '' };
-  }
-}
 /** 床架只按选定的那一版设计 */
 const frameFits = (scheme: SchemeKey, slatN: number, axis: AxisKey) => scheme === 'slats' && slatN === 6 && axis === 'inner';
 
@@ -141,7 +102,11 @@ const VIEWS: Record<ViewKey, { yaw: number; pitch: number; scale: number; zh: st
   under: { yaw: 0.72, pitch: 0.42, scale: 0.25, zh: '仰视', en: 'From below' },
 };
 const PIVOT = { x: 0, y: 1000, z: 280 };
+// 外面驱动时多画了床头板，背板还会抬到靠坐的 45°：取景缩小一些，枢轴往床头和上方挪
+const DRIVE_VIEW = { zoom: 0.8, pivot: { x: 0, y: 900, z: 330 } };
 const VIEW_ORDER: ViewKey[] = ['axon', 'foot', 'left', 'right', 'top', 'under'];
+/** 视角的名单（模拟器的底栏用同一份） */
+export const BED_VIEWS: readonly { key: ViewKey; zh: string; en: string }[] = VIEW_ORDER.map((k) => ({ key: k, zh: VIEWS[k].zh, en: VIEWS[k].en }));
 const VIEW_ANIM_S = 0.6;
 
 // 暗底配色：不动的板中性灰；跟着翻的几块与远侧板条用项目三的石板蓝（颜色只表示项目）；床垫暖白半透明；人用台架共用的暖灰
@@ -162,6 +127,15 @@ const FRAME_TONE = {
 };
 const C_CABLE: RGB = [0.55, 0.55, 0.5];
 const FLAT_POSE: FramePose = { knee: 0, back: 0, tip: 0, lever: 0, pin: 0 };
+// 只在外面驱动时画的三样：床头板（中性灰）、床头灯（暖白，不受明暗影响）、起夜灯（琥珀色，朝地面）
+const HEAD_TONE: [RGB, RGB] = [[0.09, 0.095, 0.1], [0.44, 0.45, 0.46]];
+const LAMP_OFF: RGB = [0.2, 0.2, 0.21];
+const LAMP_ON: RGB = [1, 0.9, 0.7];
+const AMBER: RGB = [1, 0.62, 0.2];
+const HEAD = { y0: -170, y1: -80, over: 20, top: T_MAT + 650 }; // 床头板：厚 90，高出床垫顶面 650
+const LAMP = { half: 350, y1: -66, z0: T_MAT + 150, z1: T_MAT + 570 }; // 灯：床垫顶面以上 150–570
+const DRIVE_MATT = 0.85; // 外面驱动时床垫画得实一些
+const DIM = 0.38; // 灯全关时画面留多少亮度
 
 /** 床架的一块凸体 → 三角形（面扇形三角化），x 取反进渲染系；与床架立体查看页的 emit 同一种写法 */
 function emitPiece(arr: number[], pc: Piece): void {
@@ -294,11 +268,20 @@ export function BackrestBench({
   controls = true,
   onLight = false,
   lang: explicitLang,
+  drive,
+  bare = false,
+  view: viewProp,
 }: {
   active?: boolean;
   controls?: boolean;
   onLight?: boolean;
   lang?: 'en' | 'zh';
+  /** 外面给的床的状态（见 BedDrive）；给了就不再自己循环播放 */
+  drive?: { readonly current: BedDrive };
+  /** 只出画布，不出题栏和控制条（外面自己排版时用） */
+  bare?: boolean;
+  /** 外面指定的视角；变了就转过去 */
+  view?: ViewKey;
 }) {
   const lang = useBenchLang(explicitLang);
   const L = COPY[lang];
@@ -323,20 +306,29 @@ export function BackrestBench({
   const cfg = useRef({ scheme, side, slatN, axis, paused, matt, showBody, showAxes, showFrame });
   cfg.current = { scheme, side, slatN, axis, paused, matt, showBody, showAxes, showFrame };
   const manualRef = useRef<Pose | null>(null);
+  const driveBox = useRef(drive);
+  driveBox.current = drive;
   const apiRef = useRef<{ step: (dt: number) => void; restart: () => void; viewTo: (k: ViewKey) => void; viewHome: () => void; setPersp: (on: boolean) => void } | null>(null);
 
   // 深链：/lab#lab3-1-mid 之类
   useEffect(() => {
+    if (driveBox.current) return;
     const k = planFromHash('3-1', BACKREST_SCHEMES.map((s) => s.key));
     if (k) setScheme(k);
   }, []);
+  useEffect(() => {
+    if (viewProp) apiRef.current?.viewTo(viewProp);
+  }, [viewProp]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const cam = new OrbitCamera({ cx: 350, cy: 260, pivot: PIVOT, scale: VIEWS.axon.scale, zoomMin: 0.5, zoomMax: 4, mode: 'turntable', upAxis: 'z' });
-    const home = () => { cam.reset(); cam.retarget(PIVOT, VIEWS.axon.scale); cam.setOrientation(turntable(VIEWS.axon.yaw, VIEWS.axon.pitch)); };
+    // 取景：自己播放时用 VIEWS 里的比例与 PIVOT；外面驱动时整体缩小、换枢轴
+    const PV = driveBox.current ? DRIVE_VIEW.pivot : PIVOT;
+    const sc = (k: ViewKey): number => VIEWS[k].scale * (driveBox.current ? DRIVE_VIEW.zoom : 1);
+    const cam = new OrbitCamera({ cx: 350, cy: 260, pivot: PV, scale: sc('axon'), zoomMin: 0.5, zoomMax: 4, mode: 'turntable', upAxis: 'z' });
+    const home = () => { cam.reset(); cam.retarget(PV, sc('axon')); cam.setOrientation(turntable(VIEWS.axon.yaw, VIEWS.axon.pitch)); };
     home();
     let R: FlatRenderer | null = null;
     try {
@@ -370,6 +362,43 @@ export function BackrestBench({
     let SCN: ReturnType<typeof createScene> | null = null;
     const flatDone = new Set<number>();
     let mech: { lever: number; pin: number; act: Act } = { lever: 0, pin: 0, act: '' };
+    // 画面的明暗：自己播放时恒为 1；外面驱动时跟着床头灯走
+    let lum = 1;
+    const lit = (c: RGB): RGB => (lum === 1 ? c : [c[0] * lum, c[1] * lum, c[2] * lum]);
+    const boxOf = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): Float32Array => {
+      const tr = new Tris();
+      tr.prism([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]]);
+      return tr.f32();
+    };
+    const quadOf = (...q: V3[][]): Float32Array => {
+      const tr = new Tris();
+      for (const [a, b, c2, d2] of q) { tr.tri(a, b, c2); tr.tri(a, c2, d2); }
+      return tr.f32();
+    };
+    const HEAD_MESH = boxOf(-HALF - HEAD.over, HALF + HEAD.over, HEAD.y0, HEAD.y1, FRAME_FLOOR, HEAD.top);
+    const LAMP_MESH = boxOf(-LAMP.half, LAMP.half, HEAD.y1, LAMP.y1, LAMP.z0, LAMP.z1);
+    // 灯光：从灯的上下两条边到枕头上方的一条线，两片很淡的面
+    const far: [V3, V3] = [[LAMP.half + 70, 650, T_MAT + 30], [-LAMP.half - 70, 650, T_MAT + 30]];
+    const BEAM_MESH = quadOf(
+      [[-LAMP.half, LAMP.y1, LAMP.z1], [LAMP.half, LAMP.y1, LAMP.z1], far[0], far[1]],
+      [[-LAMP.half, LAMP.y1, LAMP.z0], [LAMP.half, LAMP.y1, LAMP.z0], far[0], far[1]],
+    );
+    // 起夜灯：床下地面上三层由大到小的琥珀色面，叠起来中间亮、四周淡
+    const fz = FRAME_FLOOR + 1;
+    const FLOOR_MESH = [[420, 150, 1650], [220, 300, 1500], [0, 420, 1380]].map(([out, y0, y1]) =>
+      quadOf([[-HALF - out, y0, fz], [HALF + out, y0, fz], [HALF + out, y1, fz], [-HALF - out, y1, fz]]));
+    const FLOOR_ALPHA = [0.1, 0.14, 0.2];
+    const HEAD_EDGES: { a: Vec3; b: Vec3 }[] = (() => {
+      const x = HALF + HEAD.over;
+      const p = (sx2: number, y: number, z: number): Vec3 => ({ x: sx2 * x, y, z });
+      const out: { a: Vec3; b: Vec3 }[] = [];
+      for (const y of [HEAD.y0, HEAD.y1]) out.push({ a: p(-1, y, HEAD.top), b: p(1, y, HEAD.top) });
+      for (const sx2 of [-1, 1]) {
+        out.push({ a: p(sx2, HEAD.y0, HEAD.top), b: p(sx2, HEAD.y1, HEAD.top) });
+        out.push({ a: p(sx2, HEAD.y1, HEAD.top), b: p(sx2, HEAD.y1, FRAME_FLOOR) });
+      }
+      return out;
+    })();
     const drawFrame = (P: Pose, side: 1 | -1): void => {
       SCN ??= createScene(FRAME_PARAMS);
       const fp: FramePose = { knee: P.knee, back: P.back, tip: P.tip, lever: mech.lever, pin: mech.pin };
@@ -397,23 +426,27 @@ export function BackrestBench({
           fr = cellOf(S.bodyMap(pt.body));
           frames.set(pt.body, fr);
         }
-        renderer.drawMesh(`frame:${side}:${k}`, fr, FRAME_TONE[tone][0], FRAME_TONE[tone][1]);
+        renderer.drawMesh(`frame:${side}:${k}`, fr, lit(FRAME_TONE[tone][0]), lit(FRAME_TONE[tone][1]));
       });
-      for (const k of ['fix', 'move', 'act'] as const) if (live[k].length) renderer.drawDynamicMesh(new Float32Array(live[k]), FRAME_TONE[k][0], FRAME_TONE[k][1]);
+      for (const k of ['fix', 'move', 'act'] as const) if (live[k].length) renderer.drawDynamicMesh(new Float32Array(live[k]), lit(FRAME_TONE[k][0]), lit(FRAME_TONE[k][1]));
       const fv = (p: V3): Vec3 => ({ x: -p[0], y: p[1], z: p[2] });
-      renderer.drawLines(S.lines.map((l) => ({ a: fv(l.a), b: fv(l.b) })), C_CABLE, 0.004);
+      renderer.drawLines(S.lines.map((l) => ({ a: fv(l.a), b: fv(l.b) })), lit(C_CABLE), 0.004);
     };
 
     let t = 0;
     let viewAnim: { y0: number; p0: number; s0: number; y1: number; p1: number; s1: number; u: number } | null = null;
     let yawNow = VIEWS.axon.yaw;
     let pitchNow = VIEWS.axon.pitch;
-    let scaleNow = VIEWS.axon.scale;
+    let scaleNow = sc('axon');
     let lastPose = '';
     let lastRead = '';
 
     const draw = (P: Pose): void => {
-      const c = cfg.current;
+      const drv = driveBox.current?.current ?? null;
+      const c = drv
+        ? { ...cfg.current, scheme: 'slats' as SchemeKey, slatN: 6 as const, axis: 'inner' as AxisKey, side: drv.side, showBody: drv.inBed, showAxes: false, showFrame: true, matt: DRIVE_MATT }
+        : cfg.current;
+      lum = drv ? DIM + (1 - DIM) * Math.max(0, Math.min(1, drv.lamp)) : 1;
       const sch = BACKREST_SCHEMES.find((s) => s.key === c.scheme)!;
       const b = sch.bHip;
       const Z = AXIS_Z[c.axis];
@@ -443,7 +476,7 @@ export function BackrestBench({
       const groups = { board: new Tris(), tip: new Tris(), slat: new Tris(), body: new Tris() };
       const edges: { a: Vec3; b: Vec3 }[] = [];
       const medges: { a: Vec3; b: Vec3 }[] = [];
-      const matts: { data: Float32Array; depth: number }[] = [];
+      const matts: { data: Float32Array; depth: number; tone?: RGB; alpha?: number }[] = [];
       // 床板：按块画
       plan.forEach((pc, k) => {
         const f = maps[k];
@@ -567,18 +600,31 @@ export function BackrestBench({
           for (let i = 1; i + 1 < q.length; i++) groups.body.tri3(q[0], q[i], q[i + 1], qn[0], qn[i], qn[i + 1]);
         }
       }
-      renderer.drawDynamicMesh(groups.board.f32(), BOARD[0], BOARD[1]);
-      renderer.drawDynamicMesh(groups.tip.f32(), TIP[0], TIP[1]);
-      renderer.drawDynamicMesh(groups.slat.f32(), SLAT[0], SLAT[1]);
-      if (c.showBody) renderer.drawDynamicMesh(groups.body.f32(), FIG[0], FIG[1]);
-      renderer.drawLines(edges, C_EDGE, 0.006);
+      renderer.drawDynamicMesh(groups.board.f32(), lit(BOARD[0]), lit(BOARD[1]));
+      renderer.drawDynamicMesh(groups.tip.f32(), lit(TIP[0]), lit(TIP[1]));
+      renderer.drawDynamicMesh(groups.slat.f32(), lit(SLAT[0]), lit(SLAT[1]));
+      if (c.showBody) renderer.drawDynamicMesh(groups.body.f32(), lit(FIG[0]), lit(FIG[1]));
+      renderer.drawLines(edges, lit(C_EDGE), 0.006);
+      if (drv) {
+        // 床头板、床头灯、起夜灯。灯自己的颜色不乘明暗；灯光与地上的光排进半透明那一批，与床垫一起从远到近画
+        renderer.drawDynamicMesh(HEAD_MESH, lit(HEAD_TONE[0]), lit(HEAD_TONE[1]));
+        renderer.drawLines(HEAD_EDGES, lit(C_EDGE), 0.006);
+        const k = Math.pow(Math.max(0, Math.min(1, drv.lamp)), 0.6);
+        const lc: RGB = [LAMP_OFF[0] + (LAMP_ON[0] - LAMP_OFF[0]) * k, LAMP_OFF[1] + (LAMP_ON[1] - LAMP_OFF[1]) * k, LAMP_OFF[2] + (LAMP_ON[2] - LAMP_OFF[2]) * k];
+        renderer.drawDynamicMesh(LAMP_MESH, lc, lc);
+        if (drv.lamp > 0.01) matts.push({ data: BEAM_MESH, depth: cam.project({ x: 0, y: 300, z: T_MAT + 300 }).depth, tone: LAMP_ON, alpha: 0.2 * k });
+        if (drv.floor > 0.01) {
+          const dep = cam.project({ x: 0, y: 900, z: FRAME_FLOOR }).depth;
+          FLOOR_MESH.forEach((m, i) => matts.push({ data: m, depth: dep - 1e-3 * (3 - i), tone: AMBER, alpha: FLOOR_ALPHA[i] * drv.floor }));
+        }
+      }
       const frameOn = c.showFrame && frameFits(c.scheme, c.slatN, c.axis);
       if (frameOn) drawFrame(P, c.side);
       else {
         // 地面上放平时的床边（参照；画床架时床架自己有边梁和腿，不再画）
         const fz = -PLATE - 4;
         const foot: V3[] = [[-HALF, 0, fz], [HALF, 0, fz], [HALF, LEN, fz], [-HALF, LEN, fz]];
-        renderer.drawLines(foot.map((p, i) => ({ a: vec(p), b: vec(foot[(i + 1) % 4]) })), C_FLOOR);
+        renderer.drawLines(foot.map((p, i) => ({ a: vec(p), b: vec(foot[(i + 1) % 4]) })), lit(C_FLOOR));
       }
       if (c.showAxes) {
         const ax: { a: Vec3; b: Vec3 }[] = [];
@@ -590,10 +636,13 @@ export function BackrestBench({
       }
       // 半透明床垫最后画，从远到近
       if (c.matt > 0.02) {
-        renderer.drawLines(medges, C_MEDGE, 0.006);
+        renderer.drawLines(medges, lit(C_MEDGE), 0.006);
         matts.sort((p, q) => p.depth - q.depth);
-        for (const m of matts) renderer.drawDynamicMesh(m.data, MATT[0], MATT[1], c.matt);
+        const md = lit(MATT[0]);
+        const ml = lit(MATT[1]);
+        for (const m of matts) renderer.drawDynamicMesh(m.data, m.tone ?? md, m.tone ?? ml, m.alpha ?? c.matt);
       }
+      if (drv) return;
 
       // 读数
       const ends = c.scheme === 'slats' ? S.ang.map((th) => Math.round((HALF - b) * Math.sin(th))) : [];
@@ -611,11 +660,17 @@ export function BackrestBench({
         yawNow = viewAnim.y0 + (viewAnim.y1 - viewAnim.y0) * e;
         pitchNow = viewAnim.p0 + (viewAnim.p1 - viewAnim.p0) * e;
         scaleNow = viewAnim.s0 + (viewAnim.s1 - viewAnim.s0) * e;
-        cam.retarget(PIVOT, scaleNow);
+        cam.retarget(PV, scaleNow);
         cam.setOrientation(turntable(yawNow, pitchNow));
         if (viewAnim.u >= 1) viewAnim = null;
       }
       let P: Pose;
+      const drv = driveBox.current?.current;
+      if (drv) {
+        mech = drv.mech;
+        draw(drv.pose);
+        return;
+      }
       if (manualRef.current) {
         P = manualRef.current;
         // 手动摆的姿态：翻着就是杠杆顶着、锥销拔着，平着就都退回
@@ -642,10 +697,10 @@ export function BackrestBench({
         let y1 = v.yaw;
         while (y1 - yawNow > Math.PI) y1 -= 2 * Math.PI;
         while (y1 - yawNow < -Math.PI) y1 += 2 * Math.PI;
-        if (reduced) { yawNow = y1; pitchNow = v.pitch; scaleNow = v.scale; cam.retarget(PIVOT, v.scale); cam.setOrientation(turntable(y1, v.pitch)); viewAnim = null; return; }
-        viewAnim = { y0: yawNow, p0: pitchNow, s0: scaleNow, y1, p1: v.pitch, s1: v.scale, u: 0 };
+        if (reduced) { yawNow = y1; pitchNow = v.pitch; scaleNow = sc(k); cam.retarget(PV, scaleNow); cam.setOrientation(turntable(y1, v.pitch)); viewAnim = null; return; }
+        viewAnim = { y0: yawNow, p0: pitchNow, s0: scaleNow, y1, p1: v.pitch, s1: sc(k), u: 0 };
       },
-      viewHome: () => { viewAnim = null; yawNow = VIEWS.axon.yaw; pitchNow = VIEWS.axon.pitch; scaleNow = VIEWS.axon.scale; home(); },
+      viewHome: () => { viewAnim = null; yawNow = VIEWS.axon.yaw; pitchNow = VIEWS.axon.pitch; scaleNow = sc('axon'); home(); },
       setPersp: (on) => renderer.setPerspective(on ? 3200 : 0),
     };
 
@@ -710,6 +765,15 @@ export function BackrestBench({
       ))}
     </span>
   );
+
+  if (bare) {
+    return (
+      <>
+        <canvas ref={canvasRef} width={1400} height={1040} aria-hidden="true" />
+        {note ? <div className="lab-hud bl dim">{L.noGl}</div> : null}
+      </>
+    );
+  }
 
   return (
     <div className={`lab-wrap${onLight ? ' on-light' : ''}`}>

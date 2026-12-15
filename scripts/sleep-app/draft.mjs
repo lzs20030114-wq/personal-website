@@ -22,6 +22,7 @@ const OUT = resolve(process.argv[2] ?? join(root, '项目三_App'));
 mkdirSync(OUT, { recursive: true });
 const server = await createServer({ root, configFile: false, server: { middlewareMode: true, watch: null, hmr: false }, appType: 'custom', logLevel: 'error' });
 const CS = await server.ssrLoadModule('/src/lib/site/case-sleep.ts');
+const { CH, DATA, planOf } = await server.ssrLoadModule('/src/lib/sleep/wake-plan.ts');
 await server.close();
 const { WAKE, clock, snoozeEnd } = CS;
 const END = snoozeEnd(WAKE.keyAt, WAKE.limit);
@@ -43,38 +44,7 @@ const head = (W, H) =>
 const files = [];
 
 // ───────────────────────── 十五种组合 ─────────────────────────
-// 四样各自在什么时候动，照现在定下的唤醒顺序（content/work/project-iii「三十分钟内的唤醒顺序」）：
-//   灯光     起床时间前 lead 分钟起渐亮，醒后保持亮
-//   振动     同一时刻起间隔弱振动；到起床时间仍未醒，强振动
-//   声音     检测到体动或心率上升后放旋律（最晚到起床时间）；到起床时间仍未醒，保底铃声
-//   床体动作 与旋律同时做一次；推迟结束时再做一次
-// 保底：到起床时间仍未醒时用的那一样。有叫醒数据的只有声音和振动（组合研究「四样各自单用」）。
-//   写法 A（模型的建议，待作者定）：声音和强振动至少留一样；两样都没选时，床自己补上保底铃声。
-//   写法 B：照用户选的来，两样都没选就没有保底。
-const CH = [
-  { key: 'light', zh: '灯光' },
-  { key: 'vibe', zh: '振动' },
-  { key: 'sound', zh: '声音' },
-  { key: 'move', zh: '床体动作' },
-];
-/** 叫醒有没有数据：照组合研究「十五种组合」一表的第二列。键 = 选了哪几样，按 灯/振/声/动 的顺序拼 */
-const DATA = {
-  light: ['none', '没有'],
-  sound: ['yes', '有'],
-  vibe: ['yes', '有，看人'],
-  move: ['none', '没有'],
-  'light+sound': ['yes', '有，比的是单用声'],
-  'light+vibe': ['none', '没有'],
-  'light+move': ['none', '没有'],
-  'vibe+sound': ['yes', '有，比的是单用声'],
-  'sound+move': ['weak', '一项，弱'],
-  'vibe+move': ['none', '没有'],
-  'light+vibe+sound': ['none', '没有'],
-  'light+sound+move': ['none', '没有'],
-  'light+vibe+move': ['none', '没有'],
-  'vibe+sound+move': ['none', '没有'],
-  'light+vibe+sound+move': ['none', '没有'],
-};
+// 四样各自在什么时候动、到点的保底、有没有叫醒数据：见 src/lib/sleep/wake-plan.ts（界面精细稿 ui/build.mjs 与站上 Lab 3-2 共用）
 const combos = [];
 for (let n = 1; n <= 4; n++) {
   const walk = (start, picked) => {
@@ -83,18 +53,6 @@ for (let n = 1; n <= 4; n++) {
   };
   walk(0, []);
 }
-/** 一种组合在四个时刻各做什么。forced = 两样保底都没选、床自己补上的那一样（写法 A） */
-const planOf = (on) => {
-  const has = (k) => on.includes(k);
-  const pre = [has('light') && '灯渐亮', has('vibe') && '间隔弱振动'].filter(Boolean);
-  const stir = [has('sound') && '旋律', has('move') && '床体动作一次'].filter(Boolean);
-  const floor = [has('sound') && '保底铃声', has('vibe') && '强振动'].filter(Boolean);
-  const forced = floor.length === 0;
-  const at = forced ? ['保底铃声（床补上）'] : floor;
-  const again = [...at, has('move') && '床体再动作一次'].filter(Boolean);
-  const key = on.join('+');
-  return { on, key, name: on.map((k) => CH.find((c) => c.key === k).zh).join(' + '), pre, stir, at, again, forced, data: DATA[key] };
-};
 const PLANS = combos.map(planOf);
 if (PLANS.length !== 15 || PLANS.some((p) => !p.data)) throw new Error('组合表不齐');
 {
