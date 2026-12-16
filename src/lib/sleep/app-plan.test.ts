@@ -74,13 +74,13 @@ describe('night-sim · 时间段与取消', () => {
     expect(log.riseMin).toBeNull();
     expect(log.entries.some((e) => ['lead', 'stir', 'getUp', 'notAwake', 'snoozeEnd'].includes(e.why))).toBe(false);
     expect(log.leave).not.toBeNull();
-    expect(log.trips).toEqual([trip]);
+    expect(log.trips.map((x) => x.at)).toEqual([trip]);
   });
 });
 
 describe('app-plan · 昨晚', () => {
   it('开场放的那一晚与界面稿 00、07 相同', () => {
-    expect(LAST_NIGHT.entries.map((e) => clockOf(e.at))).toEqual(['22:40', '23:28', '23:51', '3:12', '7:00', '7:26', '7:33', '7:40', '7:43']);
+    expect(LAST_NIGHT.entries.map((e) => clockOf(e.at))).toEqual(['22:40', '23:28', '23:51', '3:12', '3:16', '7:00', '7:26', '7:30', '7:33', '7:40', '7:43']);
     expect(LAST_NIGHT.riseMin).toBe(WAKE.leaveAt - WAKE.stirAt);
   });
   it('模拟走完的一晚给出同样几项', () => {
@@ -88,6 +88,6 @@ describe('app-plan · 昨晚', () => {
     const t = nightSpan(DEFAULT_SETTINGS).end;
     const log = logOf(nightAt(DEFAULT_SETTINGS, p, t), p, t);
     expect(log.riseMin).toBe(17);
-    expect([log.asleep, log.trips[0], log.stir, log.leave].map((x) => clockOf(x!))).toEqual(['0:12', '3:20', '7:26', '7:43']);
+    expect([log.asleep, log.trips[0].at, log.stir, log.leave].map((x) => clockOf(x!))).toEqual(['0:12', '3:20', '7:26', '7:43']);
   });
 });

@@ -4,9 +4,10 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, ty
 import { SPRING } from '../../src/lib/sleep/app-motion';
 import { dayOf, nextOf, windowOn, withLimit, withNext, type AppSettings, type NightLog, type Scope } from '../../src/lib/sleep/app-plan';
 import { APP_DARK, APP_FONT, APP_LIGHT, APP_SCREEN, type AppIcon, type AppTheme } from '../../src/lib/sleep/app-ui';
-import { SNOOZE_CHOICES, absOf, clockOf, type LogEntry, type TestKind } from '../../src/lib/sleep/night-sim';
+import { SNOOZE_CHOICES, absOf, clockOf, type TestKind } from '../../src/lib/sleep/night-sim';
 import { WAKE_ORDER, onList, stagesOf, type WakeKey } from '../../src/lib/sleep/wake-plan';
 import { WINDOW, startOf, windowTo, type WakeWindow } from '../../src/lib/sleep/wake-window';
+import { LogScreen } from './phone/LogScreen';
 import { Ruler } from './phone/Ruler';
 import { Swap } from './phone/Swap';
 import { Wheel } from './phone/Wheel';
@@ -29,7 +30,7 @@ import { SIM_COPY, sayActs, type SimLang } from './sleepAppCopy';
  * 与画板不同的只有三类，都因为这里是能操作的：画板上写死的举例换成此刻的设定；内容比一屏长时能上下滑；
  * 稿里没有画、这里会走到的几个样子（唤醒已经开始、没有记录、没有起床用时的一晚）。
  * 稿里画了、这台还没有接到床上的：定时放平、入睡后放平、自动动作的总开关、记录四个开关（能拨，床不变），
- * 「纠错」「全部组合」「导出全部记录」三处（画出来，不能点）。
+ * 「全部组合」「导出全部记录」两处（画出来，不能点）。
  */
 
 /** 屏上的日子：此刻是哪一天，下次唤醒是哪一天（日子的数法见 app-plan.ts） */
@@ -347,16 +348,16 @@ export function SleepAppPhone({
           {stat(M.rise, log.riseMin === null ? M.none : String(log.riseMin), log.riseMin === null ? undefined : C.min)}
         </span>
         <span style={{ padding: '4px 4px 0 0', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span role="img" aria-label={has ? M.bar(clockOf(asleep), trips.map(clockOf).join(C.sep), stir === null ? '' : clockOf(stir), clockOf(leave)) : M.none} style={{ position: 'relative', height: 12, borderRadius: 999, overflow: 'hidden', display: 'flex', gap: 2 }}>
+          <span role="img" aria-label={has ? M.bar(clockOf(asleep), trips.map((x) => clockOf(x.at)).join(C.sep), stir === null ? '' : clockOf(stir), clockOf(leave)) : M.none} style={{ position: 'relative', height: 12, borderRadius: 999, overflow: 'hidden', display: 'flex', gap: 2 }}>
             <span style={{ flex: 1, background: has ? t.tint : t.fill }} />
             {has && stir !== null ? <span style={{ width: `${(100 - Number(share(stir))).toFixed(1)}%`, background: t.tintFaint }} /> : null}
-            {has ? trips.map((x) => <span key={x} style={{ position: 'absolute', top: 0, bottom: 0, left: `${share(x)}%`, width: 3, background: t.card }} />) : null}
+            {has ? trips.map((x) => <span key={x.at} style={{ position: 'absolute', top: 0, bottom: 0, left: `${share(x.at)}%`, width: 3, background: t.card }} />) : null}
           </span>
           <span style={{ position: 'relative', display: 'block', height: 16, fontSize: 12, lineHeight: '16px', color: t.ink2, fontVariantNumeric: 'tabular-nums' }}>
             {has ? (
               <>
                 <span style={{ position: 'absolute', left: 0 }}>{clockOf(asleep)}</span>
-                {trips.length ? <span style={{ position: 'absolute', left: `${share(trips[0])}%`, transform: 'translateX(-50%)' }}>{clockOf(trips[0])}</span> : null}
+                {trips.length ? <span style={{ position: 'absolute', left: `${share(trips[0].at)}%`, transform: 'translateX(-50%)' }}>{clockOf(trips[0].at)}</span> : null}
                 <span style={{ position: 'absolute', right: 0 }}>{clockOf(leave)}</span>
               </>
             ) : null}
@@ -471,7 +472,8 @@ export function SleepAppPhone({
     const W = A.wake;
     const tile = (key: WakeKey) => {
       const y = saved.on[key];
-      const [name, sub] = W.keys[key];
+      const [name, usual] = W.keys[key];
+      const sub = saved.half[key] ? W.half : usual;
       return (
         <button key={key} type="button" className="sa-press sa-tone" aria-pressed={y} onClick={(e) => flip(key, e.currentTarget)} style={{ height: 110, border: 0, borderRadius: 26, padding: 14, textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: y ? t.tintFill : t.card, color: y ? t.onTint : t.ink }}>
           <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -529,64 +531,14 @@ export function SleepAppPhone({
   };
 
   // ───────────────────────── 7 记录 ─────────────────────────
-  const logBody = () => {
-    const L = A.log;
-    const n = log.entries.length;
-    const openAt = log.entries.findIndex((e) => e.why === 'stir');
-    const item = (e: LogEntry, i: number) => {
-      const open = i === openAt;
-      const line = (
-        <div style={{ display: 'flex', gap: 12, minHeight: 46 }}>
-          <div style={{ width: 40, flex: 'none', paddingTop: 5, fontSize: 13, lineHeight: '20px', color: t.ink2, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>{clockOf(e.at)}</div>
-          <div style={{ width: 9, flex: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <span style={{ width: 1, height: 10, background: i === 0 ? 'transparent' : t.line }} />
-            <span style={{ width: 9, height: 9, borderRadius: '50%', boxSizing: 'border-box', border: `2px solid ${t.tint}`, background: open ? t.tint : t.card }} />
-            <span style={{ width: 1, flex: 1, background: i === n - 1 || open ? 'transparent' : t.line }} />
-          </div>
-          <div style={{ flex: 1, minWidth: 0, padding: '4px 0', display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: open ? 600 : undefined }}>{sayActs(C, e.what)}</span>
-            <span style={{ fontSize: 13, lineHeight: '18px', color: t.ink2 }}>{C.why[e.why]}</span>
-          </div>
-        </div>
-      );
-      if (!open) return <Fragment key={i}>{line}</Fragment>;
-      return (
-        <div key={i} style={{ margin: '4px -8px', padding: '0 8px 8px', borderRadius: 18, background: t.tintSoft, display: 'flex', flexDirection: 'column' }}>
-          {line}
-          <div style={{ paddingLeft: 61, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span style={{ height: 44, display: 'flex', alignItems: 'center' }}>
-              <span style={{ height: 34, padding: '0 14px', borderRadius: 999, background: t.card, color: t.tint, fontSize: 15, lineHeight: '20px', fontWeight: 600, display: 'flex', alignItems: 'center' }}>{L.fix}</span>
-            </span>
-            <span style={{ fontSize: 13, lineHeight: '18px', color: t.ink2 }}>{L.fixNote}</span>
-          </div>
-        </div>
-      );
-    };
-    return column(
+  const logBody = () =>
+    column(
       <>
         {backNav}
-        {bigTitle(L.title, L.sub)}
-        <div style={{ margin: '0 16px', background: t.card, borderRadius: 26, padding: '14px 20px 16px', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <span style={{ fontSize: 13, lineHeight: '18px', color: t.ink2 }}>{L.rise}</span>
-            <span style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-              <span style={{ fontSize: 44, lineHeight: '46px', fontWeight: 600, letterSpacing: -1, fontVariantNumeric: 'tabular-nums' }}>{log.riseMin ?? A.home.none}</span>
-              {log.riseMin === null ? null : <span style={{ fontSize: 17, lineHeight: '22px', fontWeight: 600 }}>{C.min}</span>}
-            </span>
-          </div>
-          {n ? (
-            <span style={{ fontSize: 13, lineHeight: '18px', color: t.ink2, textAlign: 'right', paddingBottom: 4 }}>
-              {L.avg[0]}
-              <br />
-              {L.avg[1]}
-            </span>
-          ) : null}
-        </div>
-        {gap(12)}
-        {n ? card(log.entries.map(item), { padding: '8px 16px' }) : card(row(L.empty))}
+        {bigTitle(A.log.title, A.log.sub)}
+        <LogScreen t={t} K={K} lang={lang} log={log} app={saved} onApp={commit} />
       </>,
     );
-  };
 
   // ───────────────────────── 1–3 首次设置；1、3 也从设置进 ─────────────────────────
   const setupNav = (n: Step) => (

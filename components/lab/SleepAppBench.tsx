@@ -4,7 +4,7 @@ import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { DEFAULT_APP, LAST_NIGHT, NO_LOG, bedFor, isRest, logOf, spend, type AppSettings, type NightLog } from '../../src/lib/sleep/app-plan';
 import {
   DEFAULT_SETTINGS, SHOW, TEST_SECONDS, clockOf, examplePerson, isQuiet, nightAt, nightMoments, nightSpan, testAt,
-  type BedSettings, type LogEntry, type NightPhase, type NightState, type PersonEvent, type PersonKind, type TestKind,
+  type BedSettings, type LevelKey, type LogEntry, type NightPhase, type NightState, type PersonEvent, type PersonKind, type TestKind,
 } from '../../src/lib/sleep/night-sim';
 import { SEQ } from '../../src/lib/sleep/wake-move';
 import { BED_VIEWS, BackrestBench, type BedDrive, type BedViewKey } from './BackrestBench';
@@ -260,7 +260,7 @@ export function SleepAppBench({
     const k = 1 - Math.exp(-dt / 0.3);
     m.lamp += (st.lamp.level - m.lamp) * k;
     m.floor += ((st.floor ? 1 : 0) - m.floor) * k;
-    drive.current = { pose: st.pose, mech: st.mech, side: m.test ? L.settings.side : m.bed.side, lamp: m.lamp, floor: m.floor, inBed: st.inBed, calm: phoneBusy() };
+    drive.current = { pose: st.pose, mech: st.mech, side: m.test ? L.settings.side : m.bed.side, lamp: m.lamp, floor: m.floor * (!m.test && m.bed.half.floor ? 0.5 : 1), inBed: st.inBed, calm: phoneBusy() };
     if (m.t >= span.wake && !m.spent) {
       const now = live.current.settings;
       m.spent = { before: now, after: spend(now) };
@@ -326,13 +326,17 @@ export function SleepAppBench({
   const O = C.out;
   const lampText = snap.lamp.mode === 'off' ? O.off : snap.lamp.mode === 'dim' ? O.dim : snap.lamp.lux !== null ? `${snap.lamp.lux} lux` : O.on;
   const raised = snap.pose[0] > 0 || snap.pose[1] > 0 || snap.pose[2] > 0;
-  const bedText = snap.moveStage !== null ? SEQ[snap.moveStage][lang] : snap.shifting ? O.shifting : raised ? `${O.back} ${snap.pose[1]}° · ${O.legs} ${snap.pose[0]}°` : O.flat;
+  /** 照减半做的那几样在读数后面写明；设备检测一律按正常幅度 */
+  const halfOf = (key: LevelKey) => (!snap.test && plan.bed.half[key] ? ` · ${O.half}` : '');
+  // 步序里写的角度是正常幅度的
+  const stepText = (i: number) => (halfOf('move') ? SEQ[i][lang].replace(/(\d+)°/, (_, n: string) => `${Number(n) / 2}°`) : SEQ[i][lang]);
+  const bedText = snap.moveStage !== null ? stepText(snap.moveStage) : snap.shifting ? O.shifting : raised ? `${O.back} ${snap.pose[1]}° · ${O.legs} ${snap.pose[0]}°` : O.flat;
   const rows: { k: string; v: string; on: boolean; beat?: boolean }[] = [
     { k: O.lamp, v: lampText, on: snap.lamp.mode !== 'off' },
-    { k: O.haptic, v: snap.haptic === 'off' ? O.off : snap.haptic === 'weak' ? O.weak : O.strong, on: snap.haptic !== 'off', beat: snap.pulse },
-    { k: O.sound, v: snap.sound === 'off' ? O.off : snap.sound === 'melody' ? O.melody : O.tone, on: snap.sound !== 'off', beat: snap.sound !== 'off' },
+    { k: O.haptic, v: snap.haptic === 'off' ? O.off : `${snap.haptic === 'weak' ? O.weak : O.strong}${halfOf('vibe')}`, on: snap.haptic !== 'off', beat: snap.pulse },
+    { k: O.sound, v: snap.sound === 'off' ? O.off : `${snap.sound === 'melody' ? O.melody : O.tone}${halfOf('sound')}`, on: snap.sound !== 'off', beat: snap.sound !== 'off' },
     { k: O.bed, v: bedText, on: snap.moveStage !== null || snap.shifting || raised },
-    { k: O.floor, v: snap.floor ? O.on : O.off, on: snap.floor },
+    { k: O.floor, v: snap.floor ? `${O.on}${halfOf('floor')}` : O.off, on: snap.floor },
     { k: O.sensor, v: snap.sensor === 'in' ? O.inBed : snap.sensor === 'stir' ? O.stir : O.out, on: snap.sensor !== 'in' },
   ];
   const pct = (u: number) => `${(u * 100).toFixed(2)}%`;

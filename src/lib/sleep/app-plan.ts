@@ -1,5 +1,5 @@
 import { WAKE, snoozeEnd } from '../site/case-sleep';
-import { DEFAULT_SETTINGS, LEAD, absOf, type BedSettings, type LogEntry, type NightState, type PersonEvent } from './night-sim';
+import { DEFAULT_SETTINGS, FULL, LEAD, absOf, type BedSettings, type LevelKey, type LogEntry, type NightState, type PersonEvent } from './night-sim';
 import type { WakeKey } from './wake-plan';
 import type { WakeWindow } from './wake-window';
 
@@ -20,6 +20,8 @@ export interface AppSettings {
   on: Record<WakeKey, boolean>;
   side: 1 | -1;
   nightLight: boolean;
+  /** 幅度减半的几样 */
+  half: Record<LevelKey, boolean>;
   /** 只改了下次的那几项 */
   once: Partial<Record<OnceKey, number>>;
   /** 下次唤醒已取消 */
@@ -33,6 +35,7 @@ export const DEFAULT_APP: AppSettings = {
   on: DEFAULT_SETTINGS.on,
   side: 1,
   nightLight: true,
+  half: FULL,
   once: {},
   off: false,
 };
@@ -63,6 +66,7 @@ export const bedFor = (app: AppSettings, night: number): BedSettings => ({
   on: app.on,
   side: app.side,
   nightLight: app.nightLight,
+  half: app.half,
 });
 
 /** 改推迟时间：只改下次，或者改长期的（这时只改下次的那一笔作废） */
@@ -85,7 +89,10 @@ export interface NightLog {
   entries: LogEntry[];
   riseMin: number | null;
   asleep: number | null;
-  trips: number[];
+  /** 起夜：离床和回床 */
+  trips: { at: number; back: number }[];
+  /** 唤醒时间的开头 */
+  wake: number;
   stir: number | null;
   leave: number | null;
 }
@@ -98,7 +105,10 @@ export function logOf(st: NightState, person: readonly PersonEvent[], t: number)
     entries: st.log,
     riseMin: st.riseMin,
     asleep,
-    trips: out.filter((e) => e.at < st.wake.start && (asleep === null || e.at > asleep)).map((e) => e.at),
+    trips: out
+      .filter((e) => e.at < st.wake.start && (asleep === null || e.at > asleep))
+      .map((e) => ({ at: e.at, back: Math.min(st.wake.start, ev.find((x) => x.kind === 'return' && x.at > e.at)?.at ?? st.wake.start) })),
+    wake: st.wake.start,
     stir: st.wake.stirAt,
     leave: out.find((e) => e.at >= st.wake.start)?.at ?? null,
   };
@@ -117,13 +127,15 @@ export const LAST_NIGHT: NightLog = (() => {
     { at: at('23:28'), what: ['lampDim', 'backFlat'], why: 'ready' },
     { at: at('23:51'), what: ['lampOff'], why: 'asleep' },
     { at: at('3:12'), what: ['floorOn'], why: 'leave' },
+    { at: at('3:16'), what: ['floorOff'], why: 'return' },
     { at: g - WAKE.lead, what: ['ramp', 'weak'], why: 'lead' },
     { at: g + WAKE.stirAt, what: ['melody', 'move'], why: 'stir' },
+    { at: g, what: ['tone', 'strong'], why: 'notAwake' },
     { at: g + WAKE.keyAt, what: ['stop'], why: 'snoozeKey' },
     { at: g + end, what: ['tone', 'strong', 'move'], why: 'snoozeEnd' },
     { at: g + WAKE.leaveAt, what: ['end'], why: 'leave' },
   ];
-  return { entries, riseMin: WAKE.leaveAt - WAKE.stirAt, asleep: at('23:51'), trips: [at('3:12')], stir: g + WAKE.stirAt, leave: g + WAKE.leaveAt };
+  return { entries, riseMin: WAKE.leaveAt - WAKE.stirAt, asleep: at('23:51'), trips: [{ at: at('3:12'), back: at('3:16') }], wake: g - WAKE.lead, stir: g + WAKE.stirAt, leave: g + WAKE.leaveAt };
 })();
 /** 记录删掉以后 */
-export const NO_LOG: NightLog = { entries: [], riseMin: null, asleep: null, trips: [], stir: null, leave: null };
+export const NO_LOG: NightLog = { entries: [], riseMin: null, asleep: null, trips: [], wake: 0, stir: null, leave: null };

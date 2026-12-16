@@ -2,7 +2,7 @@
 //
 // 用法：node scripts/sleep-app/ui/build.mjs <输出目录>
 //   写出 <输出目录>/project/canvas.json 与各块画板的 .dc.html：
-//     Map 信息层级 · Home 00 主页 · Main 04 唤醒 · Change 06 生效范围 · Wake 05 唤醒方式 · Log 07 记录 ·
+//     Map 信息层级 · Home 00 主页 · Main 04 唤醒 · Change 06 生效范围 · Wake 05 唤醒方式 · Log、LogNight 07 记录 ·
 //     Setup1–3 01–03 首次设置 · Settings 08 设置 · Check 01 设备检测（从设置进）· MainDark 与 WakeDark 04、05 深色 · Rules 视觉规则 ·
 //     HomeOff、MainOff 00、04 取消下次唤醒以后 · GetUp、GetUpWork、GetUpRest 09 唤醒时间 · Side、Auto 从设置进 · Data、DataDelete 11 数据管理。
 //   三层怎么分、哪一屏从哪里进，见 项目三_App规划.md 第 12 节。屏底没有标签栏：04、07、08 从主页进，左上角返回。
@@ -25,6 +25,9 @@ const { CH, DATA, planOf } = await server.ssrLoadModule('/src/lib/sleep/wake-pla
 const { APP_FONT: FONT, APP_LIGHT: LIGHT, APP_DARK: DARK, APP_ICONS: IC } = await server.ssrLoadModule('/src/lib/sleep/app-ui.ts');
 // 唤醒时间段的尺子：几何与站上共用一份（src/lib/sleep/wake-window.ts）
 const { RULER, marks, share, viewOf } = await server.ssrLoadModule('/src/lib/sleep/wake-window.ts');
+// 07 记录：一晚怎么分段、哪几样能调下次，与站上共用
+const LV = await server.ssrLoadModule('/src/lib/sleep/log-view.ts');
+const { DEFAULT_APP, LAST_NIGHT } = await server.ssrLoadModule('/src/lib/sleep/app-plan.ts');
 await server.close();
 const { WAKE, clock, snoozeEnd } = CS;
 const END = snoozeEnd(WAKE.keyAt, WAKE.limit);
@@ -335,47 +338,68 @@ return vals;
 </script>`;
 
 // ───────────────────────── 7 记录（线框叫「昨晚的记录」） ─────────────────────────
-const logBody = (t) => {
-  const used = WAKE.leaveAt - WAKE.stirAt;
-  const list = [
-    ['22:40', '背板抬起', '按键'],
-    ['23:28', '灯光调暗、背板放平', '按键（准备入睡）'],
-    ['23:51', '灯光关闭', '入睡'],
-    ['3:12', '起夜灯亮起', '离床'],
-    [T0, '灯光渐亮、弱振动', '唤醒时间开始'],
-    [clock(WAKE.stirAt), '旋律、床体动作', '体动', true],
-    [clock(WAKE.keyAt), '声音、振动停止', '推迟键'],
-    [clock(END), '保底铃声、强振动、床体动作', '推迟结束'],
-    [clock(WAKE.leaveAt), '唤醒结束', '离床'],
-  ];
-  const item = ([time, act, why, open], i) => {
-    const line = `<div style="display: flex; gap: 12px; min-height: 46px">
-<div style="width: 40px; flex: none; padding-top: 5px; font-size: 13px; line-height: 20px; color: ${t.ink2}; font-variant-numeric: tabular-nums; text-align: right">${time}</div>
-<div style="width: 9px; flex: none; display: flex; flex-direction: column; align-items: center">
-<span style="width: 1px; height: 10px; background: ${i === 0 ? 'transparent' : t.line}"></span>
-<span style="width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; border: 2px solid ${t.tint}; background: ${open ? t.tint : t.card}"></span>
-<span style="width: 1px; flex: 1; background: ${i === list.length - 1 || open ? 'transparent' : t.line}"></span>
-</div>
-<div style="flex: 1; min-width: 0; padding: 4px 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px${open ? '; font-weight: 600' : ''}">${act}</span><span style="font-size: 13px; line-height: 18px; color: ${t.ink2}">${why}</span></div>
+// 上面三个数各和近两周平均比；中间一条是整晚（深 = 睡着，浅 = 清醒，断开 = 离床，圆点 = 床做的动作），游标能拖；
+// 下面是这一段里的每一件事，床自己做的动作展开后选下次正常、减半、停用。算法与站上共用 src/lib/sleep/log-view.ts，那一晚是 app-plan.ts 的 LAST_NIGHT。
+// zone = 停在哪一段；app = 调过以后的设定（不给就是没调过）
+const LOG = LV.viewOfLog(LAST_NIGHT);
+const ACT = { ramp: '灯光渐亮', weak: '弱振动', melody: '旋律', move: '床体动作', tone: '保底铃声', strong: '强振动', backUp: '背板抬起', lampDim: '灯光调暗', backFlat: '背板放平', lampOff: '灯光关闭', floorOn: '起夜灯亮起', floorOff: '起夜灯熄灭', stop: '声音、振动停止', end: '唤醒结束' };
+const WHY = { lead: '唤醒时间开始', key: '按键', ready: '按键（准备入睡）', asleep: '入睡', leave: '离床', return: '回床', stir: '体动', notAwake: '未醒', snoozeKey: '推迟键', snoozeEnd: '推迟结束' };
+const WAYS = { light: '灯光', vibe: '振动', sound: '声音', move: '床体动作', floor: '起夜灯' };
+const LEVEL = { full: '正常', half: '减半', off: '停用' };
+const ZONE = { evening: '睡前', night: '夜里', morning: '早上' };
+const ZONE_HREF = { evening: '#', night: 'LogNight.dc.html', morning: 'Log.dc.html' };
+const logBody = (t, zone = 'morning', app = DEFAULT_APP) => {
+  const v = LOG;
+  const sel = LV.firstOf(v, zone);
+  const at = LV.flat(sel.at);
+  const min = (x) => clock(x - (8 * 60 + 30));
+  const diff = (d, more, less) => (d === 0 ? '持平' : `${d > 0 ? more : less} ${Math.abs(d)} 分钟`);
+  const stat = (label, parts, note, grow = 1) => `<div style="flex: ${grow}; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; line-height: 18px; color: ${t.ink2}">${label}</span><span style="display: flex; align-items: baseline; gap: 3px; white-space: nowrap">${parts.map(([n, u]) => `<span style="font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.5px; font-variant-numeric: tabular-nums">${n}</span>${u ? `<span style="font-size: 13px; line-height: 18px; font-weight: 600">${u}</span>` : ''}`).join('')}</span><span style="height: 18px; font-size: 13px; line-height: 18px; color: ${t.ink2}; white-space: nowrap; font-variant-numeric: tabular-nums">${note}</span></div>`;
+  const stats = `<div style="margin: 0 16px; background: ${t.card}; border-radius: 26px; padding: 14px 16px 14px 20px; display: flex; gap: 12px">
+${stat('睡眠', [[Math.floor(v.sleep / 60), '小时'], [v.sleep % 60, '分']], diff(v.sleep - LV.AVERAGE.sleep, '多', '少'), 1.5)}
+${stat('入睡', [[min(v.cuts[1])]], diff(v.cuts[1] - LV.AVERAGE.asleep, '晚', '早'))}
+${stat('起床用时', [[LAST_NIGHT.riseMin, '分钟']], diff(LAST_NIGHT.riseMin - LV.AVERAGE.rise, '多', '少'))}
 </div>`;
-    if (!open) return line;
-    return `<div style="margin: 4px -8px; padding: 0 8px 8px; border-radius: 18px; background: ${t.tintSoft}; display: flex; flex-direction: column">
-${line}
-<div style="padding-left: 61px; display: flex; align-items: center; justify-content: space-between; gap: 8px">
-<button type="button" style="height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; cursor: pointer"><span style="height: 34px; padding: 0 14px; border-radius: 999px; background: ${t.card}; color: ${t.tint}; font-size: 15px; line-height: 20px; font-weight: 600; display: flex; align-items: center">纠错</span></button>
-<span style="font-size: 13px; line-height: 18px; color: ${t.ink2}">下次幅度减半</span>
+  const left = (x) => `calc(10px + (100% - 20px) * ${LV.shareOf(v, x).toFixed(5)})`;
+  const all = LV.ZONES.flatMap((z) => v.entries[z]);
+  const bands = ['asleep', 'out'].flatMap((s) => LV.ZONES.flatMap((z) => v.bands[z].filter((b) => b.body === s)))
+    .map((b) => `<span style="position: absolute; top: 0; bottom: 0; left: ${left(b.from)}; width: max(3px, calc((100% - 20px) * ${(LV.shareOf(v, b.to) - LV.shareOf(v, b.from)).toFixed(5)})); background: ${b.body === 'asleep' ? t.tint : t.card}"></span>`).join('');
+  const dots = all.filter((e) => LV.waysOf(e).length && LV.bodyAt(v, LV.flat(e.at)) !== 'out')
+    .map((e) => `<span style="position: absolute; top: 50%; left: ${left(LV.flat(e.at))}; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: ${LV.bodyAt(v, LV.flat(e.at)) === 'asleep' ? t.card : t.tint}"></span>`).join('');
+  const body = { awake: '清醒', asleep: '睡着', out: '离床' };
+  const time = `<div style="margin: 0 16px; background: ${t.card}; border-radius: 26px; padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 6px">
+<div style="padding: 0 4px; display: flex; align-items: baseline; justify-content: space-between"><span style="font-size: 17px; line-height: 22px; font-weight: 600; font-variant-numeric: tabular-nums">${min(at)}</span><span style="font-size: 15px; line-height: 20px; color: ${t.ink2}">${body[LV.bodyAt(v, at)]}</span></div>
+<div role="img" aria-label="昨晚的时间，${min(at)}" style="position: relative; height: 44px">
+<div style="position: absolute; left: 0; right: 0; top: 4px; bottom: 4px; border-radius: 14px; overflow: hidden; background: ${t.tintFaint}">${bands}${dots}</div>
+<span style="position: absolute; top: 0; bottom: 0; left: ${left(at)}; width: 14px; margin-left: -7px; border-radius: 7px; background: #FFFFFF; box-shadow: 0 1px 5px rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center"><span style="width: 2px; height: 16px; border-radius: 999px; background: #2F5F86"></span></span>
 </div>
+<div role="radiogroup" aria-label="时段" style="flex: none; display: flex; border-radius: 999px; background: ${t.fill}">${LV.ZONES.map((z) => `<a href="${ZONE_HREF[z]}" role="radio" aria-checked="${z === zone}" style="flex: 1; height: 44px; padding: 3px; box-sizing: border-box"><span style="height: 100%; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: ${z === zone ? 600 : 500}; background: ${z === zone ? t.seg : 'transparent'}; box-shadow: ${z === zone ? t.segShadow : 'none'}; color: ${z === zone ? t.ink : t.ink2}">${ZONE[z]}</span></a>`).join('')}</div>
+</div>`;
+  const list = v.entries[zone];
+  const item = (e, i) => {
+    const on = e === sel;
+    const ways = LV.waysOf(e);
+    const shown = on && ways.length > 0;
+    const same = LV.sameLevel(e, LV.changedIn(app, e));
+    const tag = same ? `<span style="color: ${t.tint}; font-weight: 600"> · 下次${same.ways.map((k) => WAYS[k]).join('、')}${LEVEL[same.level]}</span>` : '';
+    return `<div style="margin: 0 -8px; padding: 0 8px; border-radius: 18px; background: ${on ? t.tintSoft : 'transparent'}">
+<div style="display: flex; gap: 12px; min-height: 44px">
+<span style="width: 40px; flex: none; padding-top: 3px; font-size: 13px; line-height: 20px; color: ${t.ink2}; font-variant-numeric: tabular-nums; text-align: right">${min(LV.flat(e.at))}</span>
+<span style="width: 9px; flex: none; display: flex; flex-direction: column; align-items: center"><span style="width: 1px; height: 8px; background: ${i === 0 ? 'transparent' : t.line}"></span><span style="width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; border: 2px solid ${t.tint}; background: ${on ? t.tint : t.card}"></span><span style="width: 1px; flex: 1; background: ${i === list.length - 1 || shown ? 'transparent' : t.line}"></span></span>
+<span style="flex: 1; min-width: 0; padding: 3px 0; display: flex; flex-direction: column"><span style="font-size: 15px; line-height: 20px; font-weight: ${on ? 600 : 400}">${e.what.map((w) => ACT[w]).join('、')}</span><span style="font-size: 13px; line-height: 18px; color: ${t.ink2}">${WHY[e.why]}${tag}</span></span>
+${ways.length ? `<span style="flex: none; align-self: center; transform: rotate(${shown ? -90 : 90}deg)">${svg(IC.right, { size: 18, w: 2, color: on ? t.tint : t.ink3 })}</span>` : ''}
+</div>
+${shown ? `<div style="padding-left: 73px">${ways.map(({ way }) => `<div style="height: 48px; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px"><span style="font-size: 13px; line-height: 44px; white-space: nowrap">下次${WAYS[way]}</span>${segmented(t, Object.values(LEVEL), LEVEL[LV.levelOf(app, way)], `下次${WAYS[way]}`)}</div>`).join('')}</div>` : ''}
 </div>`;
   };
   return column(`${safeTop}
 ${backNav(t, 'Home.dc.html')}
-${bigTitle(t, '记录', '昨晚')}
-<div style="margin: 0 16px; background: ${t.card}; border-radius: 26px; padding: 14px 20px 16px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px">
-<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; line-height: 18px; color: ${t.ink2}">起床用时</span><span style="display: flex; align-items: baseline; gap: 6px"><span style="font-size: 44px; line-height: 46px; font-weight: 600; letter-spacing: -1px; font-variant-numeric: tabular-nums">${used}</span><span style="font-size: 17px; line-height: 22px; font-weight: 600">分钟</span></span></div>
-<span style="font-size: 13px; line-height: 18px; color: ${t.ink2}; text-align: right; padding-bottom: 4px">近两周平均<br>21 分钟</span>
-</div>
+${bigTitle(t, '记录', '昨晚 · 对比近两周平均')}
+${stats}
 ${gap(12)}
-${card(t, list.map(item).join('\n'), 'padding: 8px 16px')}`);
+${time}
+${gap(12)}
+${card(t, list.map(item).join('\n'), 'padding: 6px 16px')}`);
 };
 
 // ───────────────────────── 1–3 首次设置 ─────────────────────────
@@ -554,14 +578,14 @@ const mapBody = () => {
   };
   const L2 = {
     wake: N(C2, 232, 118, '唤醒', '04', 'has', ['下次唤醒：拖时间段、取消', '工作日唤醒时间 · 休息日唤醒时间', '推迟时间 · 唤醒方式']),
-    log: N(C2, 469, 96, '记录', '07', 'has', ['起床用时，和近两周的平均比', '昨晚床的每次动作和原因']),
+    log: N(C2, 458, 118, '记录', '07', 'has', ['睡眠、入睡、起床用时，和近两周平均比', '昨晚的时间：睡着、清醒、离床', '床的每次动作和原因']),
     set: N(C2, 684, 118, '设置', '08', 'has', ['睡前：定时放平、起夜灯', '唤醒：下床侧、床体动作', '通用：自动动作、设备检测、记录、数据管理']),
   };
   const L3 = [
     [L2.wake, N(C3, 144, 66, '唤醒方式', '05', 'has', ['灯光、振动、声音、床体动作四个开关 · 唤醒顺序'])],
     [L2.wake, N(C3, 220, 66, '生效范围', '06 浮层', 'has', ['改推迟时间时问：仅下次唤醒 / 以后每次'])],
     [L2.wake, N(C3, 296, 66, '唤醒时间', '09 浮层', 'has', ['拖时间段，或只定起床时间 · 下次、工作日、休息日各一张'])],
-    [L2.log, N(C3, 484, 66, '一条记录', '07 里展开', 'has', ['这次动作的原因 · 纠错'])],
+    [L2.log, N(C3, 484, 66, '调整下次', '07 里展开', 'has', ['床自己做的动作：正常、减半、停用'])],
     [L2.set, N(C3, 596, 66, '下床侧', '02 浮层', 'has', ['左侧 / 右侧'])],
     [L2.set, N(C3, 672, 66, '自动动作', '03 从设置进', 'has', ['总开关 · 床体动作、定时放平、入睡后放平、起夜灯，逐项授权'])],
     [L2.set, N(C3, 748, 66, '设备检测', '01 从设置进', 'has', ['床头灯、振动、声音、背板与腿板、起夜灯，逐项测试'])],
@@ -642,7 +666,7 @@ ${block(
 ${note('能点的地方高度不小于 44。一屏只有一个主按钮。')}`,
 )}
 ${block('图标', `<div style="display: flex; gap: 8px; flex-wrap: wrap">${icons}</div>${note('24 格，线宽 1.8，圆头。只画线，不填色。')}`)}
-${block('文案', `<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px"><ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 20px">${['标题和设置项用名词，说这一项是什么', '按钮用动词，尽量短', '开关的名字是功能名，说明只写开着时的效果', '不称呼「你」，不写过程和场景', '一样东西只有一个叫法', '并列用顿号，单独一行不加句号'].map((x) => `<li style="display: flex; gap: 10px"><span aria-hidden="true" style="flex: none; width: 5px; height: 5px; margin-top: 8px; border-radius: 50%; background: ${t.tint}"></span><span>${x}</span></li>`).join('')}</ul><div style="display: flex; flex-direction: column">${[['唤醒用哪几样', '唤醒方式'], ['你从哪一侧下床', '下床侧'], ['这些动作床会自己做', '自动动作'], ['还没醒：保底铃声，强振动', '保底铃声、强振动 · 未醒时'], ['这个不对', '纠错'], ['明早不叫', '取消下次唤醒']].map(([a, b], i) => `<div style="display: flex; align-items: baseline; gap: 10px; padding: 7px 0; ${i ? `border-top: 1px solid ${t.sep}` : ''}"><span style="flex: 1; min-width: 0; font-size: 13px; line-height: 18px; color: ${t.ink3}; text-decoration: line-through">${a}</span><span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600">${b}</span></div>`).join('')}</div></div>`, 'grid-column: 1 / -1')}
+${block('文案', `<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px"><ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 20px">${['标题和设置项用名词，说这一项是什么', '按钮用动词，尽量短', '开关的名字是功能名，说明只写开着时的效果', '不称呼「你」，不写过程和场景', '一样东西只有一个叫法', '并列用顿号，单独一行不加句号'].map((x) => `<li style="display: flex; gap: 10px"><span aria-hidden="true" style="flex: none; width: 5px; height: 5px; margin-top: 8px; border-radius: 50%; background: ${t.tint}"></span><span>${x}</span></li>`).join('')}</ul><div style="display: flex; flex-direction: column">${[['唤醒用哪几样', '唤醒方式'], ['你从哪一侧下床', '下床侧'], ['这些动作床会自己做', '自动动作'], ['还没醒：保底铃声，强振动', '保底铃声、强振动 · 未醒时'], ['这个不对', '调整下次：正常、减半、停用'], ['明早不叫', '取消下次唤醒']].map(([a, b], i) => `<div style="display: flex; align-items: baseline; gap: 10px; padding: 7px 0; ${i ? `border-top: 1px solid ${t.sep}` : ''}"><span style="flex: 1; min-width: 0; font-size: 13px; line-height: 18px; color: ${t.ink3}; text-decoration: line-through">${a}</span><span style="flex: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600">${b}</span></div>`).join('')}</div></div>`, 'grid-column: 1 / -1')}
 </div>
 </div>`;
 };
@@ -657,6 +681,7 @@ const boards = [
   ['Change.dc.html', '06 生效范围', page({ title: '更改的生效范围', t: LIGHT, body: `${planBody(LIGHT, { limit: 20, wakeHref: 'Wake.dc.html', backHref: 'Home.dc.html' })}\n${limitSheet(LIGHT)}` }), { link: true }],
   ['Wake.dc.html', '05 唤醒方式', page({ title: '唤醒方式', t: LIGHT, body: wakeBody(LIGHT, 'Main.dc.html'), script: wakeScript(LIGHT) }), { link: true }],
   ['Log.dc.html', '07 记录', page({ title: '记录', t: LIGHT, body: logBody(LIGHT) }), { link: true }],
+  ['LogNight.dc.html', '07 记录 · 夜里，起夜灯减半', page({ title: '记录，夜里', t: LIGHT, body: logBody(LIGHT, 'night', LV.withLevel(DEFAULT_APP, 'floor', 'half')) }), { link: true }],
   ['Setup1.dc.html', '01 设备检测', page({ title: '首次设置，设备检测', t: LIGHT, body: setup1(LIGHT) }), { link: true }],
   ['Setup2.dc.html', '02 下床侧', page({ title: '首次设置，下床侧', t: LIGHT, body: setup2(LIGHT) }), { link: true }],
   ['Setup3.dc.html', '03 自动动作', page({ title: '首次设置，自动动作', t: LIGHT, body: setup3(LIGHT) }), { link: true }],
@@ -677,7 +702,7 @@ const boards = [
 ];
 const place = [
   [0, -1416], [1350, -1416],
-  [0, 0], [470, 0], [940, 0], [1410, 0],
+  [0, 0], [470, 0], [940, 0], [1410, 0], [2350, 0],
   [0, 964], [470, 964], [940, 964], [1410, 964], [1880, 964],
   [0, 1928], [470, 1928],
   [1820, -1416], [1880, 0],

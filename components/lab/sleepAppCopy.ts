@@ -1,4 +1,5 @@
-import type { LogWhat, LogWhy, NightPhase, TestKind } from '../../src/lib/sleep/night-sim';
+import type { Body, Level, Zone } from '../../src/lib/sleep/log-view';
+import type { LevelKey, LogWhat, LogWhy, NightPhase, TestKind } from '../../src/lib/sleep/night-sim';
 import type { WakeAct, WakeData, WakeKey } from '../../src/lib/sleep/wake-plan';
 
 /**
@@ -86,6 +87,7 @@ type Copy = {
       title: string;
       sub: string;
       keys: Record<WakeKey, [string, string]>;
+      half: string;
       head: Record<WakeData, string>;
       forced: string;
       soundAlone: string;
@@ -94,7 +96,34 @@ type Copy = {
       versusSound: string;
       all: string;
     };
-    log: { title: string; sub: string; rise: string; avg: [string, string]; fix: string; fixNote: string; empty: string };
+    log: {
+      title: string;
+      sub: string;
+      empty: string;
+      sleep: string;
+      h: string;
+      m: string;
+      asleep: string;
+      rise: string;
+      /** 和近两周平均的差：n 分钟，多还是少、晚还是早 */
+      diff: (n: number, word: string) => string;
+      longer: [string, string];
+      later: [string, string];
+      same: string;
+      /** 那条时间：名字和人的三种状态 */
+      strip: string;
+      body: Record<Body, string>;
+      zone: string;
+      zones: Record<Zone, string>;
+      /** 调整下次 */
+      ways: Record<LevelKey, string>;
+      nextOf: (way: string) => string;
+      levels: Record<Level, string>;
+      /** ways 为空 = 这一刻的每一样 */
+      next: (ways: string, level: string) => string;
+      nextMixed: string;
+      wasHalf: (ways: string) => string;
+    };
     set: {
       title: string;
       bed: string;
@@ -122,6 +151,7 @@ type Copy = {
   };
   out: {
     title: string;
+    half: string;
     lamp: string;
     haptic: string;
     sound: string;
@@ -184,8 +214,8 @@ const SPEED_HELP: [string, string] = [
   'How fast time runs. Real time, or 10 or 60 times faster (one second covers 10 seconds or 1 minute). While the bed is moving it slows to 6 times so the movement can be followed. With Skip idle time on, the stretches in which nothing on the bed changes (asleep to the night trip, the night trip to the start of the wake-up) are jumped over.',
 ];
 const APP_HELP: [string, string] = [
-  '手机屏从主页开始，唤醒、记录、床三个区各点进一屏。返回用左上角的键，或者把这一屏往右拖；浮层往下拖就收起。唤醒时间段在「唤醒」一屏上直接拖：拖中间整段移动，拖两头改长短（15 至 60 分钟），点空的地方整段挪过去；点大数字可以只定起床时间，时间段由它往前推。「首次设置」把手机屏带到床装好那天的三步：设备检测（逐项测试，床立刻动）、下床侧、自动动作。',
-  'The phone starts on Home, whose three areas (Wake, Log, Bed) each open a screen. Go back with the key at the top left or by dragging the screen to the right; drag a sheet down to dismiss it. The wake window is dragged directly on the Wake screen: the middle moves it, either end changes its length (15 to 60 minutes), and a tap on an empty part brings it there. Tap the large figures to set only the get-up time, and the window is counted back from it. First-run setup takes the phone to the three steps of the day the bed is installed: Device check (item by item, and the bed acts at once), Exit side, Automatic actions.',
+  '手机屏从主页开始，唤醒、记录、床三个区各点进一屏。「记录」里的那条时间能拖，床自己做的动作点开可以选下次正常、减半或停用，下一晚床照着做。返回用左上角的键，或者把这一屏往右拖；浮层往下拖就收起。唤醒时间段在「唤醒」一屏上直接拖：拖中间整段移动，拖两头改长短（15 至 60 分钟），点空的地方整段挪过去；点大数字可以只定起床时间，时间段由它往前推。「首次设置」把手机屏带到床装好那天的三步：设备检测（逐项测试，床立刻动）、下床侧、自动动作。',
+  'The phone starts on Home, whose three areas (Wake, Log, Bed) each open a screen. In Log the strip of the night can be dragged, and each action the bed took opens to set it to full, half or off next time; the bed follows on the next night. Go back with the key at the top left or by dragging the screen to the right; drag a sheet down to dismiss it. The wake window is dragged directly on the Wake screen: the middle moves it, either end changes its length (15 to 60 minutes), and a tap on an empty part brings it there. Tap the large figures to set only the get-up time, and the window is counted back from it. First-run setup takes the phone to the three steps of the day the bed is installed: Device check (item by item, and the bed acts at once), Exit side, Automatic actions.',
 ];
 const DAY_HELP: [string, string] = [
   '这一晚过后是哪一种日子。工作日：今晚是 12 月 14 日周一，明早周二；休息日：今晚是 12 月 18 日周五，明早周六，按休息日的唤醒时间叫。一晚走完以后自动到下一天。',
@@ -227,12 +257,20 @@ export const SIM_COPY: Record<SimLang, Copy> = {
       sheet: { scope: '生效范围', once: '仅下次唤醒', always: '以后每次', span: '唤醒时间', workDays: '周一至周五', restDays: '周六、周日', by: '设定方式', range: '时间段', getUp: '起床时间', start: '开始唤醒', length: (n) => `时长 ${n} 分钟`, say: (a, b) => `${a} 至 ${b}` },
       wake: {
         title: '唤醒方式', sub: '下次唤醒起生效',
+        half: '幅度减半',
         keys: { light: ['灯光', '渐亮'], vibe: ['振动', '间隔'], sound: ['声音', '旋律'], move: ['床体动作', '一次'] },
         head: { yes: '有实验数据', weak: '实验数据有限', none: '暂无实验数据' },
         forced: '声音、振动均未选，保底铃声自动启用', soundAlone: '声音单独使用有实验数据', weak: '仅 1 项小型实验', vibeAlone: '效果因人而异', versusSound: '与声音单独使用对比',
         all: '全部组合',
       },
-      log: { title: '记录', sub: '昨晚', rise: '起床用时', avg: ['近两周平均', '21 分钟'], fix: '纠错', fixNote: '下次幅度减半', empty: '暂无记录' },
+      log: {
+        title: '记录', sub: '昨晚 · 对比近两周平均', empty: '暂无记录',
+        sleep: '睡眠', h: '小时', m: '分', asleep: '入睡', rise: '起床用时',
+        diff: (n, w) => `${w} ${n} 分钟`, longer: ['多', '少'], later: ['晚', '早'], same: '持平',
+        strip: '昨晚的时间', body: { awake: '清醒', asleep: '睡着', out: '离床' }, zone: '时段', zones: { evening: '睡前', night: '夜里', morning: '早上' },
+        ways: { light: '灯光', vibe: '振动', sound: '声音', move: '床体动作', floor: '起夜灯' }, nextOf: (w) => `下次${w}`,
+        levels: { full: '正常', half: '减半', off: '停用' }, next: (w, v) => `下次${w}${v}`, nextMixed: '下次已调整', wasHalf: (w) => `${w || '幅度'}减半`,
+      },
       set: {
         title: '设置', bed: '睡前', wake: '唤醒', general: '通用', flatAt: '定时放平', flatAtTime: '23:30', night: '起夜灯', side: '下床侧', left: '左侧', right: '右侧',
         move: '床体动作', auto: '自动动作', record: '记录', data: '数据管理', foot: '设置存储在床体，断网可用',
@@ -252,7 +290,7 @@ export const SIM_COPY: Record<SimLang, Copy> = {
       },
     },
     out: {
-      title: '床 · 此刻', lamp: '床头灯', haptic: '振动', sound: '声音', bed: '床体', floor: '起夜灯', sensor: '传感条',
+      title: '床 · 此刻', half: '减半', lamp: '床头灯', haptic: '振动', sound: '声音', bed: '床体', floor: '起夜灯', sensor: '传感条',
       off: '关', on: '亮', dim: '调暗中', weak: '弱 · 间隔', strong: '强', melody: '旋律', tone: '保底铃声', flat: '平', shifting: '升降中',
       inBed: '在床', stir: '体动', out: '离床', legs: '腿', back: '背', tip: '翻',
     },
@@ -295,12 +333,20 @@ export const SIM_COPY: Record<SimLang, Copy> = {
       sheet: { scope: 'Applies to', once: 'Next wake-up only', always: 'Every time', span: 'Wake window', workDays: 'Monday to Friday', restDays: 'Saturday and Sunday', by: 'Set by', range: 'Window', getUp: 'Get-up time', start: 'Wake-up begins', length: (n) => `${n} min long`, say: (a, b) => `${a} to ${b}` },
       wake: {
         title: 'Wake methods', sub: 'From the next wake-up',
+        half: 'At half',
         keys: { light: ['Light', 'Brightens'], vibe: ['Vibration', 'Intervals'], sound: ['Sound', 'Melody'], move: ['Bed movement', 'Once'] },
         head: { yes: 'Trial data available', weak: 'Limited trial data', none: 'No trial data' },
         forced: 'No sound or vibration chosen, so the fallback tone is added', soundAlone: 'Sound on its own has trial data', weak: 'One small trial only', vibeAlone: 'Varies between people', versusSound: 'Compared with sound on its own',
         all: 'All combinations',
       },
-      log: { title: 'Log', sub: 'Last night', rise: 'Time to get up', avg: ['Two-week average', '21 min'], fix: 'Correct', fixNote: 'Half the range next time', empty: 'No records' },
+      log: {
+        title: 'Log', sub: 'Last night · against two-week average', empty: 'No records',
+        sleep: 'Sleep', h: 'h', m: 'min', asleep: 'Asleep', rise: 'Getting up',
+        diff: (n, w) => `${n} min ${w}`, longer: ['more', 'less'], later: ['later', 'earlier'], same: 'Same',
+        strip: 'Time through last night', body: { awake: 'Awake', asleep: 'Asleep', out: 'Out of bed' }, zone: 'Part of the night', zones: { evening: 'Evening', night: 'Night', morning: 'Morning' },
+        ways: { light: 'light', vibe: 'vibration', sound: 'sound', move: 'movement', floor: 'night light' }, nextOf: (w) => `Next ${w}`,
+        levels: { full: 'Full', half: 'Half', off: 'Off' }, next: (w, v) => `next ${w || 'time'} ${v.toLowerCase()}`, nextMixed: 'next time changed', wasHalf: (w) => `${w ? `${w} ` : ''}at half`,
+      },
       set: {
         title: 'Settings', bed: 'Bedtime', wake: 'Wake-up', general: 'General', flatAt: 'Timed lowering', flatAtTime: '23:30', night: 'Night light', side: 'Exit side', left: 'Left', right: 'Right',
         move: 'Bed movement', auto: 'Automatic actions', record: 'Log', data: 'Data', foot: 'Settings are stored on the bed and work offline',
@@ -320,7 +366,7 @@ export const SIM_COPY: Record<SimLang, Copy> = {
       },
     },
     out: {
-      title: 'Bed · now', lamp: 'Light', haptic: 'Vibration', sound: 'Sound', bed: 'Bed', floor: 'Night light', sensor: 'Sensor',
+      title: 'Bed · now', half: 'half', lamp: 'Light', haptic: 'Vibration', sound: 'Sound', bed: 'Bed', floor: 'Night light', sensor: 'Sensor',
       off: 'Off', on: 'On', dim: 'Dimming', weak: 'Weak · intervals', strong: 'Strong', melody: 'Melody', tone: 'Fallback tone', flat: 'Flat', shifting: 'Moving',
       inBed: 'In bed', stir: 'Movement', out: 'Out of bed', legs: 'Legs', back: 'Back', tip: 'Tilt',
     },

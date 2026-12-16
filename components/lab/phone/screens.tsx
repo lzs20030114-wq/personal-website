@@ -188,3 +188,4 @@ export const kit = (t: AppTheme) => {
   );
   return { gap, column, bigTitle, card, sepLine, rows, row, goRow, chevron, value, toggle, segmented, pill, primary, bottomAction, circle, backNav, sectionHead, footNote, stepRow, sideTile, bedSide, option };
 };
+export type Kit = ReturnType<typeof kit>;

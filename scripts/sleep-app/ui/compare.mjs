@@ -4,7 +4,7 @@
 // 用法：先起站点（npm run dev，或 npm run build 之后 npm run start），再
 //   node scripts/sleep-app/ui/compare.mjs <输出目录> [站点地址，默认 http://localhost:3000]
 // 输出：<输出目录>/<画板名>.cmp.png，左 = 画板，中 = 站上，右 = 不一样的像素（红）。
-// 二十一块画板里十九块的状态站上能原样摆出来，要求逐像素相同，不同的超过万分之五就以非零状态退出；
+// 二十二块画板里二十块的状态站上能原样摆出来，要求逐像素相同，不同的超过万分之五就以非零状态退出；
 // 两块 01 设备检测画的是测到一半的样子（前三项测过），站上从第一项测起，只出对照图。
 // 每一步都等过渡走完再截。
 // 屏的四个圆角不比：画板截出来是方的，圆角是画布加的。
@@ -22,7 +22,7 @@ const OUT = resolve(process.argv[2]);
 const SITE = (process.argv[3] ?? 'http://localhost:3000').replace(/\/$/, '');
 const W = 390;
 const H = 844;
-const EXACT = ['Home', 'Log', 'Main', 'GetUp', 'GetUpWork', 'GetUpRest', 'Change', 'Wake', 'MainOff', 'HomeOff', 'Settings', 'Side', 'Auto', 'Data', 'DataDelete', 'Setup2', 'Setup3', 'MainDark', 'WakeDark'];
+const EXACT = ['Home', 'Log', 'LogNight', 'Main', 'GetUp', 'GetUpWork', 'GetUpRest', 'Change', 'Wake', 'MainOff', 'HomeOff', 'Settings', 'Side', 'Auto', 'Data', 'DataDelete', 'Setup2', 'Setup3', 'MainDark', 'WakeDark'];
 const LOOK = ['Check', 'Setup1'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -153,6 +153,8 @@ try {
     // 取消以后设定日期变成今天（画板上仍是 12 月 12 日），这一行不比
     MainOff: `await tap(byText('完成')); await tap(has('推迟后最晚')); await tap(byText('取消下次唤醒'));`,
     HomeOff: `await back();`,
+    // 调下次会改设定日期，放在最后
+    LogNight: `await tap(has('起床用时')); await tap(byText('夜里')); await tap(byText('减半'));`,
   };
   const SKIP = { MainOff: [140, 180] };
   console.log(`画板 vs 站上（${SITE}）`);

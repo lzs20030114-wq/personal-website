@@ -232,6 +232,44 @@
 .sa-seg > span {
   transition: color 0.2s ease;
 }
+/* 07 记录：一晚的那条时间和下面的每一件事 */
+.sa-night {
+  touch-action: pan-y;
+  cursor: grab;
+}
+.sa-night.is-held {
+  cursor: grabbing;
+}
+.sa-night:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 14px;
+}
+.sa-night__knob {
+  transition: left 0.34s var(--sa-out), transform 0.2s var(--sa-out);
+}
+.sa-night.is-held .sa-night__knob {
+  transition: transform 0.2s var(--sa-out);
+  transform: scale(1.12);
+}
+.sa-log {
+  transition: background-color 0.2s ease;
+}
+.sa-log__chev {
+  transition: transform 0.3s var(--sa-out);
+}
+.sa-log__more {
+  transition: grid-template-rows 0.34s var(--sa-out);
+}
+.sa-log__list {
+  animation: sa-log-in 0.26s var(--sa-out) backwards;
+}
+@keyframes sa-log-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
 /* 时间条的长短跟着设定变 */
 .sa-bar {
   transition: width 0.36s var(--sa-out), left 0.36s var(--sa-out);

@@ -42,6 +42,10 @@ const hm = (s: string): number => {
 };
 const frame = (key: string): number => absOf(hm(NIGHT.find((f) => f.key === key)!.time.zh));
 
+/** 能调幅度的五样：四种唤醒方式和起夜灯 */
+export type LevelKey = WakeKey | 'floor';
+export const FULL: Record<LevelKey, boolean> = { light: false, vibe: false, sound: false, move: false, floor: false };
+
 /** 这一晚床上用的那几项 */
 export interface BedSettings {
   /** 起床时间：一天里的分钟数 */
@@ -58,6 +62,8 @@ export interface BedSettings {
   side: 1 | -1;
   /** 起夜灯 */
   nightLight: boolean;
+  /** 幅度减半的几样（App「记录」里调的）：灯的亮度、振动的强度、声音的音量、床体动作的角度 */
+  half: Record<LevelKey, boolean>;
 }
 /** 唤醒时间段的默认长度（分钟） */
 export const LEAD = WAKE.lead;
@@ -71,6 +77,7 @@ export const DEFAULT_SETTINGS: BedSettings = {
   on: { light: true, vibe: true, sound: true, move: true },
   side: 1,
   nightLight: true,
+  half: FULL,
 };
 
 /** 示意的数，没有出处 */
@@ -151,6 +158,8 @@ export interface LogEntry {
   at: number;
   what: LogWhat[];
   why: LogWhy;
+  /** 这一刻按减半做的几样 */
+  half?: LogWhat[];
 }
 
 export type NightPhase = 'evening' | 'asleep' | 'trip' | 'pre' | 'stir' | 'at' | 'snooze' | 'again' | 'done' | 'skipped' | 'off';
@@ -184,6 +193,7 @@ export interface NightState {
   riseMin: number | null;
 }
 
+const HALF_OF: Partial<Record<LogWhat, LevelKey>> = { ramp: 'light', weak: 'vibe', strong: 'vibe', melody: 'sound', tone: 'sound', move: 'move', floorOn: 'floor' };
 const FLAT: MovePose = { knee: 0, back: 0, tip: 0 };
 const REST: MoveMech = { lever: 0, pin: 0, act: '' };
 const mix = (a: MovePose, b: MovePose, u: number): MovePose => ({
@@ -312,7 +322,7 @@ export function nightAt(s: BedSettings, person: readonly PersonEvent[], t: numbe
     const sec = (t - a) * 60;
     if (sec >= 0 && sec < SEQ_T) {
       const at = poseAt(sec);
-      pose = at.pose;
+      pose = s.half.move ? mix(FLAT, at.pose, 0.5) : at.pose;
       mech = mechAt(at.stage, at.u);
       moveStage = at.stage;
     }
@@ -321,7 +331,7 @@ export function nightAt(s: BedSettings, person: readonly PersonEvent[], t: numbe
   // ── 床头灯
   let lamp: NightState['lamp'];
   if (started && stages.pre.includes('ramp')) {
-    const lux = rampLux((((endAt ?? t) - w) * LEAD) / s.lead);
+    const lux = rampLux((((endAt ?? t) - w) * LEAD) / s.lead) * (s.half.light ? 0.5 : 1);
     lamp = { level: luxLevel(lux), lux, mode: 'dawn' };
   } else if (lampMode === 'evening') lamp = { level: SHOW.evening, lux: null, mode: 'evening' };
   else if (lampMode === 'dim') {
@@ -371,6 +381,10 @@ export function nightAt(s: BedSettings, person: readonly PersonEvent[], t: numbe
                 : 'pre';
 
   log.sort((a, b) => a.at - b.at);
+  for (const e of log) {
+    const half = e.what.filter((x) => (HALF_OF[x] ? s.half[HALF_OF[x]] : false));
+    if (half.length) e.half = half;
+  }
   return {
     phase,
     pose,
