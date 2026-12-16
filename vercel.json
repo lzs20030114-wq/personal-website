@@ -2,6 +2,7 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
+      "claude/jolly-hawking-o1ozpy": false,
       "claude/lab-3-2-log-screen": false,
       "claude/lab-3-2-wake-window": false,
       "claude/lab-3-2-phone-motion": false,
