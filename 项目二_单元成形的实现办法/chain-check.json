@@ -1,0 +1,226 @@
+{
+  "note": "链子做法的核对（方案，没有样件）。单位毫米、牛顿。力是一只 5 kg 的猫（49 N）站在最远的外端时的静力平衡估算；链节间隙是估的。",
+  "link": {
+    "H": 65,
+    "P": 20,
+    "wIn": 17.1,
+    "wOut": 37.5,
+    "bendDeg": 45,
+    "links": 27,
+    "chainLength": 540
+  },
+  "trunk": {
+    "coreR": 42,
+    "rIn": 64,
+    "rOut": 129,
+    "bendR": 26.1,
+    "xBend": 155.1,
+    "xExit": 175.1,
+    "collar": 180.1
+  },
+  "reach": {
+    "eMax": 440,
+    "tipFar": 615.1,
+    "tipMin": 195.1,
+    "ratio": 3.2
+  },
+  "stow": {
+    "tailAtRetract": 506.1,
+    "tailAtMax": 66.1,
+    "bundle": 571.1
+  },
+  "pass": {
+    "halfPitch": 415,
+    "body": 220,
+    "collar": 180.1,
+    "clearance": 14.9
+  },
+  "loads": {
+    "moment": 21.6,
+    "topRoller": 1078,
+    "bottomRoller": 1127,
+    "pin": 332,
+    "droop": 8.8,
+    "droopHalf": 2.3,
+    "playDeg": 0.1
+  },
+  "gaps": {
+    "at349": 72.1,
+    "at488": 115.8,
+    "atFar": 155.7
+  },
+  "midline": [
+    420.2,
+    465.8,
+    586.9,
+    586.9,
+    465.8,
+    420.2
+  ],
+  "outlines": [
+    {
+      "key": "circle",
+      "zh": "圆",
+      "ratio": 1,
+      "ok": true,
+      "scale": 1.367
+    },
+    {
+      "key": "square",
+      "zh": "方",
+      "ratio": 1.4,
+      "ok": true,
+      "scale": 1.087
+    },
+    {
+      "key": "rect",
+      "zh": "长方 2:1",
+      "ratio": 2.2,
+      "ok": true,
+      "scale": 1.074
+    },
+    {
+      "key": "triangle",
+      "zh": "三角",
+      "ratio": 1.8,
+      "ok": true,
+      "scale": 1.155
+    },
+    {
+      "key": "hexagon",
+      "zh": "六边",
+      "ratio": 1.1,
+      "ok": true,
+      "scale": 1.1909999999999998
+    },
+    {
+      "key": "star",
+      "zh": "五角星",
+      "ratio": 2.3,
+      "ok": true,
+      "scale": 1.025
+    },
+    {
+      "key": "clover",
+      "zh": "四瓣",
+      "ratio": 2.2,
+      "ok": true,
+      "scale": 1.103
+    },
+    {
+      "key": "eccentric",
+      "zh": "偏心圆",
+      "ratio": 2.2,
+      "ok": true,
+      "scale": 1.0659999999999998
+    },
+    {
+      "key": "tongue",
+      "zh": "一侧伸出一条舌",
+      "ratio": 1.8,
+      "ok": true,
+      "scale": 1.148
+    },
+    {
+      "key": "bowtie",
+      "zh": "两侧伸出",
+      "ratio": 1.9,
+      "ok": true,
+      "scale": 1.157
+    },
+    {
+      "key": "cross",
+      "zh": "十字",
+      "ratio": 2,
+      "ok": true,
+      "scale": 1.162
+    },
+    {
+      "key": "spiralPlan",
+      "zh": "平面螺线",
+      "ratio": 2.3,
+      "ok": true,
+      "scale": 1.04
+    },
+    {
+      "key": "gear",
+      "zh": "齿",
+      "ratio": 1.6,
+      "ok": true,
+      "scale": 1.0979999999999999
+    }
+  ],
+  "gapForms": [
+    "C 形",
+    "半圈",
+    "120° 扇",
+    "隔一条（鳍）",
+    "两个缺口"
+  ],
+  "twoLayer": {
+    "gap": 514,
+    "lowerStow": 516.1,
+    "over": 2.1
+  },
+  "speed": {
+    "open": 147.8,
+    "close": 447.8
+  },
+  "rows": [
+    {
+      "name": "引擎里的键",
+      "tip": [
+        230.5,
+        614.5
+      ],
+      "ratio": 2.67,
+      "outlines": 13,
+      "actuators": 200
+    },
+    {
+      "name": "伞式 · 定长",
+      "tip": [
+        347.9,
+        387.9,
+        483.9
+      ],
+      "ratio": 1.4,
+      "outlines": 1,
+      "actuators": 20
+    },
+    {
+      "name": "伞骨两节",
+      "tip": [
+        347.9,
+        487.9
+      ],
+      "ratio": 1.4,
+      "outlines": 3,
+      "actuators": 40
+    },
+    {
+      "name": "伞骨三节",
+      "tip": [
+        347.9,
+        627.9
+      ],
+      "ratio": 1.8,
+      "outlines": 5,
+      "actuators": 40
+    },
+    {
+      "name": "链子",
+      "tip": [
+        195.1,
+        615.1
+      ],
+      "ratio": 3.2,
+      "outlines": 13,
+      "actuators": 20
+    }
+  ],
+  "motors": {
+    "unit": 20,
+    "room": 1280
+  }
+}
