@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WAKE } from '../site/case-sleep';
-import { DEFAULT_APP, LAST_NIGHT, bedFor, dayOf, isRest, logOf, nextOf, spend, withNext, withScope } from './app-plan';
+import { DEFAULT_APP, LAST_NIGHT, bedFor, dayOf, isRest, logOf, nextOf, spend, withLimit, withNext } from './app-plan';
 import { DEFAULT_SETTINGS, absOf, clockOf, examplePerson, isQuiet, nightAt, nightMoments, nightSpan, rampLux } from './night-sim';
 
 const A = DEFAULT_APP;
@@ -12,8 +12,8 @@ describe('app-plan · 日子', () => {
     expect(dayOf(18)).toEqual({ month: 1, date: 1, week: 5 });
   });
   it('按起床那天算：周五晚上的下次唤醒用休息日的时间，周日晚上的用工作日的', () => {
-    expect(bedFor(A, 4).getUp).toBe(A.rest);
-    expect(bedFor(A, 6).getUp).toBe(A.work);
+    expect(bedFor(A, 4).getUp).toBe(A.rest.getUp);
+    expect(bedFor(A, 6).getUp).toBe(A.work.getUp);
   });
   it('默认设定的第 0 晚就是原来那一份', () => {
     expect(bedFor(A, 0)).toEqual(DEFAULT_SETTINGS);
@@ -21,19 +21,24 @@ describe('app-plan · 日子', () => {
 });
 
 describe('app-plan · 只管一次的', () => {
-  it('只改下次的起床时间：这一次用它，过了这一次照长期的；改回原来的等于没改', () => {
-    const b = withNext(A, 1, 6 * 60);
-    expect(nextOf(b, 1).getUp).toBe(360);
-    expect(b.work).toBe(A.work);
-    expect(nextOf(spend(b), 2).getUp).toBe(A.work);
+  it('只改下次的时间段：这一次用它，过了这一次照长期的；改回原来的等于没改', () => {
+    const b = withNext(A, 1, { getUp: 360, lead: 45 });
+    expect(nextOf(b, 1)).toMatchObject({ getUp: 360, lead: 45 });
+    expect(b.work).toEqual(A.work);
+    expect(nextOf(spend(b), 2)).toMatchObject(A.work);
     expect(withNext(b, 1, A.work).once).toEqual({});
+    expect(withNext(A, 1, { ...A.work, lead: 20 }).once).toEqual({ lead: 20 });
+  });
+  it('工作日和休息日各有各的时间段', () => {
+    const b = { ...A, rest: { getUp: 600, lead: 60 } };
+    expect(bedFor(b, 4)).toMatchObject({ getUp: 600, lead: 60 });
+    expect(bedFor(b, 0)).toMatchObject(A.work);
   });
   it('推迟时间：仅下次和以后每次；改长期的时候，只改下次的那一笔作废', () => {
-    const b = withScope(A, 'limit', 20, 'once');
+    const b = withLimit(A, 20, 'once');
     expect([b.limit, nextOf(b, 1).limit]).toEqual([A.limit, 20]);
-    const c = withScope(b, 'limit', 30, 'always');
+    const c = withLimit(b, 30, 'always');
     expect([c.limit, nextOf(c, 1).limit, c.once]).toEqual([30, 30, {}]);
-    expect(withScope(A, 'lead', 45, 'always').lead).toBe(45);
   });
   it('取消只管下一次，不改任何时间；没有东西可用掉时原样返回', () => {
     const b = { ...A, off: true };
@@ -43,13 +48,14 @@ describe('app-plan · 只管一次的', () => {
   });
 });
 
-describe('night-sim · 提前量与取消', () => {
-  it('提前 45 分钟：唤醒早 15 分钟开始，起床时间灯光仍到同一个亮度，记录写明提前多少', () => {
-    const s = { ...DEFAULT_SETTINGS, lead: 45 };
-    const p = examplePerson(s);
-    expect(nightSpan(s).wake).toBe(absOf(s.getUp) - 45);
-    expect(nightAt(s, [], absOf(s.getUp)).lamp.lux).toBe(rampLux(30));
-    expect(nightMoments(s, p).find((e) => e.why === 'lead')).toMatchObject({ lead: 45, at: absOf(s.getUp) - 45 });
+describe('night-sim · 时间段与取消', () => {
+  it('时间段 15、45、60 分钟：唤醒从段首开始，到起床时间灯光都是同一个亮度', () => {
+    for (const lead of [15, 45, 60]) {
+      const s = { ...DEFAULT_SETTINGS, lead };
+      expect(nightSpan(s).wake).toBe(absOf(s.getUp) - lead);
+      expect(nightAt(s, [], absOf(s.getUp)).lamp.lux).toBe(rampLux(30));
+      expect(nightMoments(s, examplePerson(s)).find((e) => e.why === 'lead')).toMatchObject({ at: absOf(s.getUp) - lead });
+    }
   });
   it('已取消：到点以后灯、振动、声音、床体都不动，起夜灯和睡前照常，没有起床用时，走的时候照样交记录', () => {
     const s = { ...DEFAULT_SETTINGS, off: true };

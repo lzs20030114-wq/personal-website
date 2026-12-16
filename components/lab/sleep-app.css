@@ -101,7 +101,7 @@
 /* 一屏的内容：比屏长时上下滑，不出滚动条；里面的件不因为放不下而被压扁 */
 .sa-app__col {
   scrollbar-width: none;
-  overscroll-behavior: contain;
+  /* 滑到头以后交给页面：手机屏在窄窗口里占满一屏，不能把人卡在这里 */
   /* 触屏上下滑交给浏览器，左右留给「往右拖退一屏」 */
   touch-action: pan-y;
 }
@@ -564,4 +564,33 @@
   .sa-wrap:not(.sa-wrap--preview) .sa-out {
     margin-bottom: 8px;
   }
+}
+
+/* 唤醒时间段的尺子：上下滑留给屏，左右拖归它；抓住哪一头，哪一头的把手变长 */
+.sa-ruler {
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sa-ruler__band {
+  cursor: inherit;
+  transition: filter 160ms ease-out;
+}
+.sa-ruler__grip {
+  transition: transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.sa-ruler[data-grip] .sa-ruler__band {
+  filter: brightness(1.08);
+}
+.sa-ruler[data-grip='start'] .is-start,
+.sa-ruler[data-grip='end'] .is-end {
+  transform: scale(1.25, 1.5);
+}
+.sa-ruler__band:focus-visible,
+.sa-ruler__grip:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -4px;
+}
+.sa-ruler__grip:focus-visible {
+  outline-offset: 3px;
 }

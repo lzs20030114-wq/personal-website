@@ -1,20 +1,21 @@
 import { WAKE, snoozeEnd } from '../site/case-sleep';
 import { DEFAULT_SETTINGS, LEAD, absOf, type BedSettings, type LogEntry, type NightState, type PersonEvent } from './night-sim';
 import type { WakeKey } from './wake-plan';
+import type { WakeWindow } from './wake-window';
 
 /**
  * App 里存的设定，和它怎么变成某一晚床上用的那一份（项目三_App规划.md §12 的规则）：
  *   工作日 = 周一至周五，休息日 = 周六、周日，按起床那天算，法定节假日和调休不算（作者 12-16 定）；
+ *   两种日子各有一段唤醒时间段（./wake-window.ts）；
  *   只改下次的几项（once）和取消下次唤醒（off）只管一次，那一次该开始的时刻一到就用掉，后面照长期的设定。
  * 纯函数，零 DOM。一晚之内床做什么在 ./night-sim.ts。
  */
 export type Scope = 'once' | 'always';
 type OnceKey = 'getUp' | 'lead' | 'limit';
 export interface AppSettings {
-  /** 工作日、休息日的起床时间：一天里的分钟数 */
-  work: number;
-  rest: number;
-  lead: number;
+  /** 工作日、休息日的唤醒时间段 */
+  work: WakeWindow;
+  rest: WakeWindow;
   limit: number;
   on: Record<WakeKey, boolean>;
   side: 1 | -1;
@@ -25,10 +26,9 @@ export interface AppSettings {
   off: boolean;
 }
 export const DEFAULT_APP: AppSettings = {
-  work: WAKE.getUp,
+  work: { getUp: WAKE.getUp, lead: LEAD },
   /** 举例，没有来源 */
-  rest: 9 * 60,
-  lead: LEAD,
+  rest: { getUp: 9 * 60, lead: LEAD },
   limit: WAKE.limit,
   on: DEFAULT_SETTINGS.on,
   side: 1,
@@ -47,13 +47,13 @@ export const isRest = (day: number): boolean => {
   const w = dayOf(day).week;
   return w === 0 || w === 6;
 };
-/** 那一天长期的起床时间 */
-export const getUpOn = (app: AppSettings, day: number): number => (isRest(day) ? app.rest : app.work);
+/** 那一天长期的唤醒时间段 */
+export const windowOn = (app: AppSettings, day: number): WakeWindow => (isRest(day) ? app.rest : app.work);
 
 /** 下次唤醒（起床那天是 day）实际用的三个数 */
 export const nextOf = (app: AppSettings, day: number): Record<OnceKey, number> => ({
-  getUp: app.once.getUp ?? getUpOn(app, day),
-  lead: app.once.lead ?? app.lead,
+  getUp: app.once.getUp ?? windowOn(app, day).getUp,
+  lead: app.once.lead ?? windowOn(app, day).lead,
   limit: app.once.limit ?? app.limit,
 });
 /** 第 night 晚床上用的那一份 */
@@ -65,16 +65,17 @@ export const bedFor = (app: AppSettings, night: number): BedSettings => ({
   nightLight: app.nightLight,
 });
 
-/** 改一项：只改下次，或者改长期的（这时同一项只改下次的那一笔作废） */
-export function withScope(app: AppSettings, key: 'lead' | 'limit', value: number, scope: Scope): AppSettings {
-  const { [key]: _, ...rest } = app.once;
-  if (scope === 'always') return { ...app, [key]: value, once: rest };
-  return { ...app, once: value === app[key] ? rest : { ...rest, [key]: value } };
+/** 改推迟时间：只改下次，或者改长期的（这时只改下次的那一笔作废） */
+export function withLimit(app: AppSettings, limit: number, scope: Scope): AppSettings {
+  const { limit: _, ...rest } = app.once;
+  if (scope === 'always') return { ...app, limit, once: rest };
+  return { ...app, once: limit === app.limit ? rest : { ...rest, limit } };
 }
-/** 下次唤醒的起床时间：改回那一天原来的时间就等于没改 */
-export function withNext(app: AppSettings, day: number, getUp: number): AppSettings {
-  const { getUp: _, ...rest } = app.once;
-  return { ...app, once: getUp === getUpOn(app, day) ? rest : { ...rest, getUp } };
+/** 下次唤醒的时间段：改回那一天原来的就等于没改 */
+export function withNext(app: AppSettings, day: number, w: WakeWindow): AppSettings {
+  const { getUp: _g, lead: _l, ...rest } = app.once;
+  const usual = windowOn(app, day);
+  return { ...app, once: { ...rest, ...(w.getUp === usual.getUp ? {} : { getUp: w.getUp }), ...(w.lead === usual.lead ? {} : { lead: w.lead }) } };
 }
 /** 到了唤醒该开始的时刻：只管一次的几项用掉 */
 export const spend = (app: AppSettings): AppSettings => (app.off || Object.keys(app.once).length > 0 ? { ...app, once: {}, off: false } : app);
@@ -116,7 +117,7 @@ export const LAST_NIGHT: NightLog = (() => {
     { at: at('23:28'), what: ['lampDim', 'backFlat'], why: 'ready' },
     { at: at('23:51'), what: ['lampOff'], why: 'asleep' },
     { at: at('3:12'), what: ['floorOn'], why: 'leave' },
-    { at: g - WAKE.lead, what: ['ramp', 'weak'], why: 'lead', lead: WAKE.lead },
+    { at: g - WAKE.lead, what: ['ramp', 'weak'], why: 'lead' },
     { at: g + WAKE.stirAt, what: ['melody', 'move'], why: 'stir' },
     { at: g + WAKE.keyAt, what: ['stop'], why: 'snoozeKey' },
     { at: g + end, what: ['tone', 'strong', 'move'], why: 'snoozeEnd' },

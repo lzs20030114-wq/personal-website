@@ -2,10 +2,12 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { SPRING } from '../../src/lib/sleep/app-motion';
-import { dayOf, getUpOn, nextOf, withNext, withScope, type AppSettings, type NightLog, type Scope } from '../../src/lib/sleep/app-plan';
+import { dayOf, nextOf, windowOn, withLimit, withNext, type AppSettings, type NightLog, type Scope } from '../../src/lib/sleep/app-plan';
 import { APP_DARK, APP_FONT, APP_LIGHT, APP_SCREEN, type AppIcon, type AppTheme } from '../../src/lib/sleep/app-ui';
-import { LEAD_CHOICES, SNOOZE_CHOICES, absOf, clockOf, type LogEntry, type TestKind } from '../../src/lib/sleep/night-sim';
+import { SNOOZE_CHOICES, absOf, clockOf, type LogEntry, type TestKind } from '../../src/lib/sleep/night-sim';
 import { WAKE_ORDER, onList, stagesOf, type WakeKey } from '../../src/lib/sleep/wake-plan';
+import { WINDOW, startOf, windowTo, type WakeWindow } from '../../src/lib/sleep/wake-window';
+import { Ruler } from './phone/Ruler';
 import { Swap } from './phone/Swap';
 import { Wheel } from './phone/Wheel';
 import { Slide } from './phone/motion';
@@ -42,16 +44,14 @@ export interface PhoneNow {
 type Route = 'home' | 'plan' | 'wake' | 'log' | 'set' | 'auto' | 'check' | 'data';
 type Step = 1 | 2 | 3;
 type SheetKind =
-  | { kind: 'limit' | 'lead'; value: number; scope: Scope }
-  | { kind: 'getUp'; which: 'next' | 'work' | 'rest'; value: number }
+  | { kind: 'limit'; value: number; scope: Scope }
+  | { kind: 'span'; which: 'next' | 'work' | 'rest'; value: WakeWindow; by: 'range' | 'getUp' }
   | { kind: 'side'; value: 1 | -1 }
   | { kind: 'wipe' };
 type Sheet = SheetKind & { id: number };
 
 const TEST_ORDER: TestKind[] = ['lamp', 'vibe', 'sound', 'move', 'floor'];
-/** 起床时间能设的范围（分钟），5 分钟一格 */
-const GET_UP = { min: 5 * 60, max: 12 * 60, step: 5 };
-const GET_UP_N = (GET_UP.max - GET_UP.min) / GET_UP.step + 1;
+const GET_UP_N = (WINDOW.last - WINDOW.first) / WINDOW.step + 1;
 /** 开场写的设定日期（界面稿：12 月 12 日） */
 const SET_DAY = -2;
 /** 画板里 Inter 从网上载入；站上用自托管的那一份，它的字体名是 Inter Variable */
@@ -100,6 +100,8 @@ export function SleepAppPhone({
   const guide = useStack<Step>(1);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [closing, setClosing] = useState(false);
+  /** 正在 04 的尺子上拖：手底下的那一段，松手才存 */
+  const [live, setLive] = useState<WakeWindow | null>(null);
   const [cover, setCover] = useState<'open' | 'leaving' | null>(null);
   // 稿里画了、这台还没有接到床上的四个开关：只记在屏上
   const [ui, setUi] = useState({ flatAt: true, flatAsleep: true, auto: true, record: true });
@@ -231,12 +233,12 @@ export function SleepAppPhone({
   // 浮层开着时，后面那一屏显示的是正要改成的值（稿 06 的画法）；收起的那一刻换回存着的
   const draft = (a: AppSettings, s: SheetKind | null): AppSettings => {
     if (!s) return a;
-    if (s.kind === 'limit' || s.kind === 'lead') return withScope(a, s.kind, s.value, s.scope);
-    if (s.kind === 'getUp') return s.which === 'next' ? withNext(a, now.wakeDay, s.value) : { ...a, [s.which]: s.value };
+    if (s.kind === 'limit') return withLimit(a, s.value, s.scope);
+    if (s.kind === 'span') return s.which === 'next' ? withNext(a, now.wakeDay, s.value) : { ...a, [s.which]: s.value };
     if (s.kind === 'side') return { ...a, side: s.value };
     return a;
   };
-  const shown = draft(saved, closing ? null : sheet);
+  const shown = live ? withNext(saved, now.wakeDay, live) : draft(saved, closing ? null : sheet);
   /** 改设定的三行说的是下一次还没开始的唤醒 */
   const openDay = now.wakeDay + (now.running ? 1 : 0);
   const long = nextOf(shown, openDay);
@@ -245,12 +247,12 @@ export function SleepAppPhone({
   const g = absOf(eff.getUp);
   const on = onList(shown.on);
   const st = stagesOf(on);
-  const T0 = clockOf(g - eff.lead);
-  const T1 = clockOf(g);
   const T2 = eff.limit > 0 ? clockOf(g + eff.limit) : '';
   const clockAt = (min: number) => clockOf(absOf(min));
+  const spanOf = (w: WakeWindow) => `${clockAt(startOf(w))}–${clockAt(w.getUp)}`;
+  const R = spanOf(eff);
   const week = A.week(dayOf(now.wakeDay).week);
-  const usual = A.plan.usual(A.week(dayOf(now.wakeDay + 1).week), clockAt(getUpOn(saved, now.wakeDay + 1)));
+  const usual = A.plan.usual(A.week(dayOf(now.wakeDay + 1).week), spanOf(windowOn(saved, now.wakeDay + 1)));
   const say = (list: Parameters<typeof sayActs>[1]) => (list.length ? sayActs(C, list) : A.plan.none);
   const commit = (next: AppSettings) => {
     onApp(next);
@@ -308,9 +310,9 @@ export function SleepAppPhone({
           </>
         ) : (
           <>
-            <span style={{ fontSize: 72, lineHeight: '72px', fontWeight: 600, letterSpacing: -2.5, fontVariantNumeric: 'tabular-nums' }}>{T1}</span>
+            <span style={{ fontSize: 52, lineHeight: '72px', fontWeight: 600, letterSpacing: -1.5, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{R}</span>
             <span style={{ paddingRight: 4, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <span style={{ fontSize: 15, lineHeight: '20px', color: t.ink2, fontVariantNumeric: 'tabular-nums' }}>{M.begins(T0, T2)}</span>
+              <span style={{ fontSize: 15, lineHeight: '20px', color: t.ink2, fontVariantNumeric: 'tabular-nums' }}>{T2 ? A.plan.latestAt(T2) : ''}</span>
               <span style={{ display: 'flex', gap: 6 }}>
                 {on.map((key) => (
                   <span key={key} role="img" aria-label={M.use(A.wake.keys[key][0])} style={{ width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: t.fill, color: t.ink2 }}>
@@ -384,56 +386,56 @@ export function SleepAppPhone({
   };
 
   // ───────────────────────── 4 唤醒 ─────────────────────────
-  const openGetUp = (which: 'next' | 'work' | 'rest') => openSheet({ kind: 'getUp', which, value: which === 'next' ? nextOf(saved, now.wakeDay).getUp : saved[which] });
-  const openLead = () => openSheet({ kind: 'lead', value: nextOf(saved, openDay).lead, scope: 'always' });
-  /** 正滚着选时刻：数字直接跟着手变，不一下一下地换 */
-  const rolling = sheet?.kind === 'getUp' && !closing;
-  const workRow = () => goRow(A.plan.work, value(clockAt(shown.work), true, rolling), () => openGetUp('work'));
-  const restRow = () => goRow(A.plan.rest, value(clockAt(shown.rest), true, rolling), () => openGetUp('rest'));
-  const leadRow = () => goRow(A.plan.lead, value(`${long.lead} ${C.min}`, true), openLead);
+  // 时间段在 04 的尺子上已经能拖，点大数字进来先开「起床时间」；工作日、休息日两行先开「时间段」
+  const openSpan = (which: 'next' | 'work' | 'rest') => openSheet({ kind: 'span', which, value: which === 'next' ? nextOf(saved, now.wakeDay) : saved[which], by: which === 'next' ? 'getUp' : 'range' });
+  /** 正拖着、滚着：数字直接跟着手变，不一下一下地换 */
+  const rolling = live !== null || (sheet?.kind === 'span' && !closing);
+  const workRow = () => goRow(A.plan.work, value(spanOf(shown.work), true, rolling), () => openSpan('work'));
+  const restRow = () => goRow(A.plan.rest, value(spanOf(shown.rest), true, rolling), () => openSpan('rest'));
+  const gripNames = { all: A.sheet.span, start: A.sheet.start, end: A.sheet.getUp };
+  const sayWindow = (w: WakeWindow) => A.sheet.say(clockAt(startOf(w)), clockAt(w.getUp));
   const planBody = () => {
     const P = A.plan;
-    const part = `${Math.round((eff.lead / (eff.lead + eff.limit || 1)) * 100)}%`;
     const running = now.running !== null;
-    const label = running ? P.thisWake(week) : cancelled ? P.nextWakeAt(week, T1) : P.nextWake(week);
+    const label = running ? P.thisWake(week) : cancelled ? P.nextWakeAt(week, R) : P.nextWake(week);
     const mode = cancelled ? 'off' : 'on';
     const fixed = cancelled || running;
+    const info = cancelled ? usual : P.within(T2);
     const hero = (
       <div style={{ margin: '0 16px', background: t.card, borderRadius: 26, padding: '16px 20px 18px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <button type="button" className="sa-hero" disabled={fixed} aria-label={fixed ? undefined : P.edit(week, T1)} onClick={() => openGetUp('next')} style={{ ...PLAIN, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-          <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <span style={{ fontSize: 13, lineHeight: '18px', color: t.ink2, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-              <Swap name={label}>{label}</Swap>
-            </span>
-            <Swap name={cancelled ? 'off' : T1} still={rolling}>
-              {cancelled ? (
-                <span style={{ display: 'block', whiteSpace: 'nowrap', fontSize: 44, lineHeight: '64px', fontWeight: 600 }}>{P.cancelled}</span>
-              ) : (
-                <span style={{ display: 'block', whiteSpace: 'nowrap', fontSize: 64, lineHeight: '64px', fontWeight: 600, letterSpacing: -2, fontVariantNumeric: 'tabular-nums' }}>{T1}</span>
-              )}
-            </Swap>
-          </span>
-          <span aria-hidden="true" className="sa-hero__go" style={{ width: 44, height: 44, borderRadius: '50%', background: t.fill, display: 'flex', alignItems: 'center', justifyContent: 'center', color: t.ink2, opacity: fixed ? 0 : 1 }}>
-            <Svg d="right" size={20} w={2} />
-          </span>
-        </button>
-        <Swap name={mode}>
-          {cancelled ? (
-            <span style={{ display: 'block', height: 34, fontSize: 15, lineHeight: '20px', color: t.ink2, fontVariantNumeric: 'tabular-nums' }}>{usual}</span>
-          ) : (
-            <span style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <span role="img" aria-label={P.bar(T0, T1, T2)} style={{ height: 12, borderRadius: 999, background: t.fill, overflow: 'hidden', display: 'flex', gap: 2 }}>
-                <span className="sa-bar" style={{ width: part, background: `linear-gradient(to right, ${t.tintFaint}, ${t.tint})` }} />
-                <span style={{ flex: 1, background: `repeating-linear-gradient(135deg, ${t.tint} 0 2px, transparent 2px 6px)`, opacity: 0.6 }} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <button type="button" className="sa-hero" disabled={fixed} aria-label={fixed ? undefined : P.edit(week, R)} onClick={() => openSpan('next')} style={{ ...PLAIN, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+            <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <span style={{ fontSize: 13, lineHeight: '18px', color: t.ink2, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                <Swap name={label} still={rolling}>{label}</Swap>
               </span>
-              <span style={{ position: 'relative', display: 'block', height: 16, fontSize: 12, lineHeight: '16px', color: t.ink2, fontVariantNumeric: 'tabular-nums' }}>
-                <span style={{ position: 'absolute', left: 0 }}>{T0}</span>
-                <span className="sa-bar" style={{ position: 'absolute', left: part, transform: eff.limit > 0 ? 'translateX(-50%)' : 'translateX(-100%)', color: t.ink, fontWeight: 600 }}>{T1}</span>
-                <span style={{ position: 'absolute', right: 0 }}>{T2}</span>
-              </span>
+              <Swap name={cancelled ? 'off' : R} still={rolling}>
+                <span style={{ display: 'block', whiteSpace: 'nowrap', fontSize: 44, lineHeight: '52px', fontWeight: 600, letterSpacing: -1, fontVariantNumeric: 'tabular-nums' }}>{cancelled ? P.cancelled : R}</span>
+              </Swap>
             </span>
-          )}
-        </Swap>
+            <span aria-hidden="true" className="sa-hero__go" style={{ width: 44, height: 44, marginBottom: 4, flex: 'none', borderRadius: '50%', background: t.fill, display: 'flex', alignItems: 'center', justifyContent: 'center', color: t.ink2, opacity: fixed ? 0 : 1 }}>
+              <Svg d="right" size={20} w={2} />
+            </span>
+          </button>
+          <span style={{ height: 20, fontSize: 15, lineHeight: '20px', color: t.ink2, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+            <Swap name={info} still={rolling}>{info}</Swap>
+          </span>
+        </div>
+        <Ruler
+          t={t}
+          value={eff}
+          limit={eff.limit}
+          state={cancelled ? 'off' : running ? 'fixed' : 'on'}
+          clock={clockAt}
+          names={gripNames}
+          say={sayWindow}
+          onLive={setLive}
+          onDone={(w) => {
+            setLive(null);
+            const next = withNext(saved, now.wakeDay, w);
+            if (next.once.getUp !== saved.once.getUp || next.once.lead !== saved.once.lead) commit(next);
+          }}
+        />
         {running ? (
           <span style={{ height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, lineHeight: '20px', color: t.ink2 }}>{P.running}</span>
         ) : (
@@ -456,7 +458,6 @@ export function SleepAppPhone({
           rows([
             workRow(),
             restRow(),
-            leadRow(),
             row(P.snooze, { sub: C.min, h: 64, right: segmented(SNOOZE_CHOICES, long.limit, `${P.snooze} · ${C.min}`, pickLimit) }),
             goRow(P.methods, value(on.length === WAKE_ORDER.length ? P.all : P.some(on.length), true), () => nav.push('wake')),
           ]),
@@ -544,7 +545,7 @@ export function SleepAppPhone({
           </div>
           <div style={{ flex: 1, minWidth: 0, padding: '4px 0', display: 'flex', flexDirection: 'column' }}>
             <span style={{ fontSize: 15, lineHeight: '20px', fontWeight: open ? 600 : undefined }}>{sayActs(C, e.what)}</span>
-            <span style={{ fontSize: 13, lineHeight: '18px', color: t.ink2 }}>{e.why === 'lead' ? C.whyLead(e.lead ?? 0) : C.why[e.why]}</span>
+            <span style={{ fontSize: 13, lineHeight: '18px', color: t.ink2 }}>{C.why[e.why]}</span>
           </div>
         </div>
       );
@@ -649,7 +650,7 @@ export function SleepAppPhone({
         {bigTitle(A.setup.side.title, A.setup.side.sub)}
         {sidePair(shown.side, (v) => set({ side: v }), undefined, '0 16px')}
         {gap(12)}
-        {card(rows([workRow(), restRow(), leadRow()]))}
+        {card(rows([workRow(), restRow()]))}
       </>,
       124,
     );
@@ -760,29 +761,40 @@ export function SleepAppPhone({
     if (sheet.kind === 'limit') {
       title = `${A.plan.snooze} ${sheet.value} ${C.min}`;
       body = scopeGroup(sheet.scope, (scope) => setSheet({ ...sheet, scope }));
-    } else if (sheet.kind === 'lead') {
-      title = A.plan.lead;
+    } else if (sheet.kind === 'span') {
+      const { which, id, by } = sheet;
+      const w = sheet.value;
+      const put = (patch: (s: { value: WakeWindow }) => WakeWindow) => setSheet((s) => (s?.kind === 'span' && s.id === id ? { ...s, value: patch(s) } : s));
+      title = which === 'next' ? A.sheet.span : A.plan[which];
+      sub = which === 'next' ? A.sheet.once : which === 'work' ? A.sheet.workDays : A.sheet.restDays;
+      const ways = [A.sheet.range, A.sheet.getUp] as const;
       body = (
         <>
-          {segmented(LEAD_CHOICES, sheet.value, A.plan.lead, (v) => setSheet({ ...sheet, value: v }), { fill: true, unit: ` ${C.min}` })}
+          {segmented(ways, by === 'range' ? ways[0] : ways[1], A.sheet.by, (v) => setSheet({ ...sheet, by: v === ways[0] ? 'range' : 'getUp' }), { fill: true })}
           {gap(12)}
-          {scopeGroup(sheet.scope, (scope) => setSheet({ ...sheet, scope }))}
+          <div style={{ background: t.card, borderRadius: 20, paddingTop: 16, display: 'flex', flexDirection: 'column' }}>
+            <div aria-live="polite" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+              <span style={{ fontSize: 34, lineHeight: '41px', fontWeight: 600, letterSpacing: -0.5, fontVariantNumeric: 'tabular-nums' }}>{spanOf(w)}</span>
+              <span style={{ fontSize: 15, lineHeight: '20px', color: t.ink2 }}>{A.plan.within('')}</span>
+            </div>
+            {by === 'range' ? (
+              <div style={{ height: 168, boxSizing: 'border-box', padding: '12px 16px 0', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <Ruler t={t} value={w} limit={shown.limit} h={64} clock={clockAt} names={gripNames} say={sayWindow} onLive={(v) => put(() => v)} onDone={(v) => put(() => v)} />
+                <p style={{ margin: 0, fontSize: 13, lineHeight: '18px', textAlign: 'center', color: t.ink2, fontVariantNumeric: 'tabular-nums' }}>{A.sheet.length(w.lead)}</p>
+              </div>
+            ) : (
+              <Wheel
+                t={t}
+                label={A.sheet.getUp}
+                count={GET_UP_N}
+                text={(i) => clockAt(WINDOW.first + i * WINDOW.step)}
+                index={Math.round((w.getUp - WINDOW.first) / WINDOW.step)}
+                onIndex={(i) => put((s) => windowTo(s.value, WINDOW.first + i * WINDOW.step))}
+                scale={scaleOf}
+              />
+            )}
+          </div>
         </>
-      );
-    } else if (sheet.kind === 'getUp') {
-      const { which, id } = sheet;
-      title = which === 'next' ? A.sheet.getUp : A.plan[which];
-      sub = which === 'next' ? A.sheet.once : which === 'work' ? A.sheet.workDays : A.sheet.restDays;
-      body = (
-        <Wheel
-          t={t}
-          label={title}
-          count={GET_UP_N}
-          text={(i) => clockAt(GET_UP.min + i * GET_UP.step)}
-          index={Math.round((sheet.value - GET_UP.min) / GET_UP.step)}
-          onIndex={(i) => setSheet((s) => (s?.kind === 'getUp' && s.id === id ? { ...s, value: GET_UP.min + i * GET_UP.step } : s))}
-          scale={scaleOf}
-        />
       );
     } else if (sheet.kind === 'side') {
       title = A.set.side;

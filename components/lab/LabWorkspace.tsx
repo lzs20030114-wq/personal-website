@@ -475,7 +475,8 @@ function LabPanelOpen({ no, title, description, lede, specs, accent, kind, verb,
         role={expanded ? 'dialog' : undefined} aria-modal={expanded || undefined} aria-labelledby={`lab-title-${no}`}
         style={{ '--lab-tone': accent, '--lab-detail-width': `${appliedDetailWidth}px`, ...(figureHeight === null ? {} : { '--lab-figure-height': `${figureHeight}px` }) } as CSSProperties}
         onPointerDownCapture={e => {
-          if (!expanded && e.pointerType === 'touch' && e.target instanceof Element && e.target.closest('.lab-fig')) e.stopPropagation();
+          // 触屏上没放大时，拖台架的手势让给页面滚动；手机屏（Lab 3-2）自己分得清上下滑和左右拖，放行
+          if (!expanded && e.pointerType === 'touch' && e.target instanceof Element && e.target.closest('.lab-fig') && !e.target.closest('.sa-phone')) e.stopPropagation();
         }}>
         <header className="lab-panel-heading">
           <div className="lab-panel-number"><span className="lab-panel-no" style={{ color: 'var(--lab-tone)' }}>{tx("LAB")} {no}</span><span className="lab-panel-dash" aria-hidden /><span className="lab-panel-kind">{tx(kind)}</span></div>
@@ -492,7 +493,7 @@ function LabPanelOpen({ no, title, description, lede, specs, accent, kind, verb,
             <div className="lab-stage" ref={stage}
               onPointerMove={e => {
                 if (e.pointerType !== 'mouse' || expanded) return;
-                if (e.target instanceof Element && e.target.closest('.lab-fig')) { workspace.cursor.show(tx(verb)); workspace.cursor.move(e.clientX, e.clientY); }
+                if (e.target instanceof Element && e.target.closest('.lab-fig') && !e.target.closest('.sa-phone')) { workspace.cursor.show(tx(verb)); workspace.cursor.move(e.clientX, e.clientY); }
                 else workspace.cursor.hide();
               }}
               onPointerLeave={() => workspace.cursor.hide()}>{children}</div>

@@ -19,8 +19,7 @@ type Copy = {
   min: string;
   acts: Record<WakeAct, string>;
   what: Record<Exclude<LogWhat, WakeAct>, string>;
-  why: Record<Exclude<LogWhy, 'lead'>, string>;
-  whyLead: (n: number) => string;
+  why: Record<LogWhy, string>;
   phase: Record<NightPhase, string>;
   testing: string;
   app: {
@@ -40,7 +39,6 @@ type Copy = {
       tomorrow: string;
       today: string;
       lastNight: string;
-      begins: (from: string, latest: string) => string;
       use: (name: string) => string;
       log: string;
       asleep: string;
@@ -65,10 +63,11 @@ type Copy = {
       cancel: string;
       restore: string;
       edit: (week: string, at: string) => string;
-      bar: (from: string, at: string, to: string) => string;
+      /** 将在这段时间内唤醒；latest 为空时不提推迟 */
+      within: (latest: string) => string;
+      latestAt: (at: string) => string;
       work: string;
       rest: string;
-      lead: string;
       snooze: string;
       methods: string;
       all: string;
@@ -82,7 +81,7 @@ type Copy = {
       none: string;
     };
     /** 各张浮层 */
-    sheet: { scope: string; once: string; always: string; getUp: string; workDays: string; restDays: string };
+    sheet: { scope: string; once: string; always: string; span: string; workDays: string; restDays: string; by: string; range: string; getUp: string; start: string; length: (n: number) => string; say: (a: string, b: string) => string };
     wake: {
       title: string;
       sub: string;
@@ -185,12 +184,12 @@ const SPEED_HELP: [string, string] = [
   'How fast time runs. Real time, or 10 or 60 times faster (one second covers 10 seconds or 1 minute). While the bed is moving it slows to 6 times so the movement can be followed. With Skip idle time on, the stretches in which nothing on the bed changes (asleep to the night trip, the night trip to the start of the wake-up) are jumped over.',
 ];
 const APP_HELP: [string, string] = [
-  '手机屏从主页开始，唤醒、记录、床三个区各点进一屏。返回用左上角的键，或者把这一屏往右拖；浮层往下拖就收起；起床时间的滚轮可以拖、滚、点，也可以用上下键。「首次设置」把手机屏带到床装好那天的三步：设备检测（逐项测试，床立刻动）、下床侧、自动动作。',
-  'The phone starts on Home, whose three areas (Wake, Log, Bed) each open a screen. Go back with the key at the top left or by dragging the screen to the right; drag a sheet down to dismiss it; the get-up time wheel can be dragged, scrolled, tapped or moved with the arrow keys. First-run setup takes the phone to the three steps of the day the bed is installed: Device check (item by item, and the bed acts at once), Exit side, Automatic actions.',
+  '手机屏从主页开始，唤醒、记录、床三个区各点进一屏。返回用左上角的键，或者把这一屏往右拖；浮层往下拖就收起。唤醒时间段在「唤醒」一屏上直接拖：拖中间整段移动，拖两头改长短（15 至 60 分钟），点空的地方整段挪过去；点大数字可以只定起床时间，时间段由它往前推。「首次设置」把手机屏带到床装好那天的三步：设备检测（逐项测试，床立刻动）、下床侧、自动动作。',
+  'The phone starts on Home, whose three areas (Wake, Log, Bed) each open a screen. Go back with the key at the top left or by dragging the screen to the right; drag a sheet down to dismiss it. The wake window is dragged directly on the Wake screen: the middle moves it, either end changes its length (15 to 60 minutes), and a tap on an empty part brings it there. Tap the large figures to set only the get-up time, and the window is counted back from it. First-run setup takes the phone to the three steps of the day the bed is installed: Device check (item by item, and the bed acts at once), Exit side, Automatic actions.',
 ];
 const DAY_HELP: [string, string] = [
-  '这一晚过后是哪一种日子。工作日：今晚是 12 月 14 日周一，明早周二；休息日：今晚是 12 月 18 日周五，明早周六，按休息日的起床时间叫。一晚走完以后自动到下一天。',
-  'Which kind of day follows this night. Workday: tonight is Monday 14 December, tomorrow is Tuesday. Rest day: tonight is Friday 18 December and tomorrow is Saturday, so the rest-day get-up time applies. When a night ends the next one follows.',
+  '这一晚过后是哪一种日子。工作日：今晚是 12 月 14 日周一，明早周二；休息日：今晚是 12 月 18 日周五，明早周六，按休息日的唤醒时间叫。一晚走完以后自动到下一天。',
+  'Which kind of day follows this night. Workday: tonight is Monday 14 December, tomorrow is Tuesday. Rest day: tonight is Friday 18 December and tomorrow is Saturday, so the rest-day wake window applies. When a night ends the next one follows.',
 ];
 const VIEW_HELP: [string, string] = ['切换看床的视角，不改变模型。左侧 / 右侧按躺着的人说。床架在床板底下，用「仰视」看。', 'Switch the view of the bed without changing the model. Left and right are the lying person’s. The frame sits under the boards: use From below.'];
 
@@ -204,8 +203,7 @@ export const SIM_COPY: Record<SimLang, Copy> = {
     min: '分钟',
     acts: { ramp: '灯光渐亮', weak: '弱振动', melody: '旋律', move: '床体动作', tone: '保底铃声', strong: '强振动' },
     what: { backUp: '背板抬起', lampDim: '灯光调暗', backFlat: '背板放平', lampOff: '灯光关闭', floorOn: '起夜灯亮起', floorOff: '起夜灯熄灭', stop: '声音、振动停止', end: '唤醒结束' },
-    why: { key: '按键', ready: '按键（准备入睡）', asleep: '入睡', leave: '离床', return: '回床', stir: '体动', getUp: '起床时间', notAwake: '未醒', snoozeKey: '推迟键', snoozeEnd: '推迟结束' },
-    whyLead: (n) => `提前唤醒 ${n} 分钟`,
+    why: { lead: '唤醒时间开始', key: '按键', ready: '按键（准备入睡）', asleep: '入睡', leave: '离床', return: '回床', stir: '体动', getUp: '起床时间', notAwake: '未醒', snoozeKey: '推迟键', snoozeEnd: '推迟结束' },
     phase: { evening: '睡前', asleep: '睡着', trip: '起夜', pre: '唤醒开始', stir: '检测到体动', at: '到起床时间未醒', snooze: '推迟中', again: '推迟结束', done: '唤醒结束', skipped: '人不在床上，不唤醒', off: '本次唤醒已取消' },
     testing: '设备检测',
     app: {
@@ -214,19 +212,19 @@ export const SIM_COPY: Record<SimLang, Copy> = {
       week: (w) => ZH_WEEK[w],
       synced: '已同步',
       home: {
-        title: '主页', tomorrow: '明早', today: '今早', lastNight: '昨晚', begins: (from, latest) => `${from} 开始${latest ? ` · 最晚 ${latest}` : ''}`, use: (name) => `${name}，开`,
+        title: '主页', tomorrow: '明早', today: '今早', lastNight: '昨晚', use: (name) => `${name}，开`,
         log: '记录', asleep: '入睡', trips: '起夜', times: '次', rise: '起床用时', none: '无',
         bar: (asleep, trips, stir, leave) => `${asleep} 入睡${trips ? `，${trips} 起夜` : ''}${stir ? `，${stir} 体动` : ''}，${leave} 离床`,
         bed: '床', linked: '已连接', settings: '设置',
       },
       plan: {
         title: '唤醒', setOn: (d) => `${d.month} 月 ${d.date} 日设定`, nextWake: (w) => `下次唤醒 · ${w}`, nextWakeAt: (w, at) => `下次唤醒 · ${w} ${at}`, thisWake: (w) => `本次唤醒 · ${w}`,
-        running: '唤醒已开始', cancelled: '已取消', usual: (w, at) => `${w} ${at} 照常`, cancel: '取消下次唤醒', restore: '恢复下次唤醒', edit: (w, at) => `下次唤醒的起床时间，${w} ${at}`,
-        bar: (from, at, to) => `${from} 开始唤醒，${at} 起床时间${to ? `，最晚 ${to}` : ''}`,
-        work: '工作日起床时间', rest: '休息日起床时间', lead: '提前唤醒', snooze: '推迟时间', methods: '唤醒方式', all: '全部', some: (n) => `${n} 项`, order: '唤醒顺序',
+        running: '唤醒已开始', cancelled: '已取消', usual: (w, at) => `${w} ${at} 照常`, cancel: '取消下次唤醒', restore: '恢复下次唤醒', edit: (w, at) => `下次唤醒时间，${w} ${at}`,
+        within: (latest) => `将在这段时间内唤醒${latest ? `，推迟后最晚 ${latest}` : ''}`, latestAt: (at) => `推迟后最晚 ${at}`,
+        work: '工作日唤醒时间', rest: '休息日唤醒时间', snooze: '推迟时间', methods: '唤醒方式', all: '全部', some: (n) => `${n} 项`, order: '唤醒顺序',
         onStir: '体动时', latest: '最晚', tagAt: '未醒时', tagAuto: '未醒时 · 自动启用', tagAgain: '推迟结束', none: '无',
       },
-      sheet: { scope: '生效范围', once: '仅下次唤醒', always: '以后每次', getUp: '起床时间', workDays: '周一至周五', restDays: '周六、周日' },
+      sheet: { scope: '生效范围', once: '仅下次唤醒', always: '以后每次', span: '唤醒时间', workDays: '周一至周五', restDays: '周六、周日', by: '设定方式', range: '时间段', getUp: '起床时间', start: '开始唤醒', length: (n) => `时长 ${n} 分钟`, say: (a, b) => `${a} 至 ${b}` },
       wake: {
         title: '唤醒方式', sub: '下次唤醒起生效',
         keys: { light: ['灯光', '渐亮'], vibe: ['振动', '间隔'], sound: ['声音', '旋律'], move: ['床体动作', '一次'] },
@@ -273,8 +271,7 @@ export const SIM_COPY: Record<SimLang, Copy> = {
     min: 'min',
     acts: { ramp: 'Light brightens', weak: 'Weak vibration', melody: 'Melody', move: 'Bed movement', tone: 'Fallback tone', strong: 'Strong vibration' },
     what: { backUp: 'Backrest raised', lampDim: 'Light dimmed', backFlat: 'Backrest lowered', lampOff: 'Light off', floorOn: 'Night light on', floorOff: 'Night light off', stop: 'Sound and vibration stopped', end: 'Wake-up ended' },
-    why: { key: 'Key', ready: 'Key (ready to sleep)', asleep: 'Asleep', leave: 'Left the bed', return: 'Back in bed', stir: 'Body movement', getUp: 'Get-up time', notAwake: 'Not awake', snoozeKey: 'Snooze key', snoozeEnd: 'Snooze ended' },
-    whyLead: (n) => `${n} min before`,
+    why: { lead: 'Wake window begins', key: 'Key', ready: 'Key (ready to sleep)', asleep: 'Asleep', leave: 'Left the bed', return: 'Back in bed', stir: 'Body movement', getUp: 'Get-up time', notAwake: 'Not awake', snoozeKey: 'Snooze key', snoozeEnd: 'Snooze ended' },
     phase: { evening: 'Evening', asleep: 'Asleep', trip: 'Night trip', pre: 'Wake-up begins', stir: 'Body movement detected', at: 'Not awake at get-up time', snooze: 'Snoozed', again: 'Snooze ended', done: 'Wake-up ended', skipped: 'Nobody in bed, no wake-up', off: 'This wake-up is cancelled' },
     testing: 'Device check',
     app: {
@@ -283,19 +280,19 @@ export const SIM_COPY: Record<SimLang, Copy> = {
       week: (w) => EN_WEEK[w],
       synced: 'Synced',
       home: {
-        title: 'Home', tomorrow: 'Tomorrow', today: 'This morning', lastNight: 'Last night', begins: (from, latest) => `From ${from}${latest ? `, latest ${latest}` : ''}`, use: (name) => `${name}, on`,
+        title: 'Home', tomorrow: 'Tomorrow', today: 'This morning', lastNight: 'Last night', use: (name) => `${name}, on`,
         log: 'Log', asleep: 'Asleep', trips: 'Night trips', times: '', rise: 'Getting up', none: 'None',
         bar: (asleep, trips, stir, leave) => `Asleep ${asleep}${trips ? `, night trip ${trips}` : ''}${stir ? `, movement ${stir}` : ''}, out of bed ${leave}`,
         bed: 'Bed', linked: 'Connected', settings: 'Settings',
       },
       plan: {
         title: 'Wake', setOn: (d) => `Set on ${d.date} ${EN_MONTH[d.month - 1]}`, nextWake: (w) => `Next wake-up · ${w}`, nextWakeAt: (w, at) => `Next wake-up · ${w} ${at}`, thisWake: (w) => `This wake-up · ${w}`,
-        running: 'Wake-up in progress', cancelled: 'Cancelled', usual: (w, at) => `${w} ${at} as usual`, cancel: 'Cancel next wake-up', restore: 'Restore next wake-up', edit: (w, at) => `Get-up time of the next wake-up, ${w} ${at}`,
-        bar: (from, at, to) => `Wake-up begins at ${from}, get-up time ${at}${to ? `, latest ${to}` : ''}`,
-        work: 'Workday get-up time', rest: 'Rest-day get-up time', lead: 'Lead time', snooze: 'Snooze limit', methods: 'Wake methods', all: 'All', some: (n) => `${n} of 4`, order: 'Wake-up sequence',
+        running: 'Wake-up in progress', cancelled: 'Cancelled', usual: (w, at) => `${w} ${at} as usual`, cancel: 'Cancel next wake-up', restore: 'Restore next wake-up', edit: (w, at) => `Next wake window, ${w} ${at}`,
+        within: (latest) => `Wakes within this window${latest ? `, ${latest} with snooze` : ''}`, latestAt: (at) => `${at} with snooze`,
+        work: 'Workday wake window', rest: 'Rest-day wake window', snooze: 'Snooze limit', methods: 'Wake methods', all: 'All', some: (n) => `${n} of 4`, order: 'Wake-up sequence',
         onStir: 'Movement', latest: 'By', tagAt: 'if not awake', tagAuto: 'if not awake · added automatically', tagAgain: 'snooze ends', none: 'None',
       },
-      sheet: { scope: 'Applies to', once: 'Next wake-up only', always: 'Every time', getUp: 'Get-up time', workDays: 'Monday to Friday', restDays: 'Saturday and Sunday' },
+      sheet: { scope: 'Applies to', once: 'Next wake-up only', always: 'Every time', span: 'Wake window', workDays: 'Monday to Friday', restDays: 'Saturday and Sunday', by: 'Set by', range: 'Window', getUp: 'Get-up time', start: 'Wake-up begins', length: (n) => `${n} min long`, say: (a, b) => `${a} to ${b}` },
       wake: {
         title: 'Wake methods', sub: 'From the next wake-up',
         keys: { light: ['Light', 'Brightens'], vibe: ['Vibration', 'Intervals'], sound: ['Sound', 'Melody'], move: ['Bed movement', 'Once'] },

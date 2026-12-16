@@ -100,7 +100,7 @@ export const kit = (t: AppTheme) => {
     </button>
   );
   /** 分段：选中的那一块是一个会滑的白块，字在它上面 */
-  const segmented = (opts: readonly number[], sel: number, label: string, pick: (n: number) => void, { fill = false, unit = '' }: { fill?: boolean; unit?: string } = {}) => (
+  const segmented = <T extends string | number,>(opts: readonly T[], sel: T, label: string, pick: (n: T) => void, { fill = false, unit = '' }: { fill?: boolean; unit?: string } = {}) => (
     <div role="radiogroup" aria-label={label} style={{ position: 'relative', flex: 'none', display: 'flex', borderRadius: 999, background: t.fill }}>
       <span aria-hidden="true" className="sa-seg__pill" style={{ position: 'absolute', left: 0, top: 0, width: `${100 / opts.length}%`, height: 44, padding: 3, boxSizing: 'border-box', transform: `translateX(${Math.max(0, opts.indexOf(sel)) * 100}%)` }}>
         <span style={{ display: 'block', height: '100%', borderRadius: 999, background: t.seg, boxShadow: t.segShadow }} />

@@ -20,7 +20,7 @@ import { onList, stagesOf, type WakeAct, type WakeKey, type WakeStages } from '.
  *   ① 检测到体动之前按推迟键不起作用（这时还没有可以推迟的声音）；
  *   ② 起夜灯只管唤醒开始之前的离床，早上离床是唤醒结束；
  *   ③ 唤醒结束后人又回到床上，床不再做什么（功能清单 F8，v1.2 没有定）。
- *   ④ 提前唤醒设成 45 分钟时，灯光渐亮的四个点按比例拉长（抄录的只有 30 分钟这一条）。
+ *   ④ 唤醒时间段不是 30 分钟时，灯光渐亮的四个点按比例伸缩（抄录的只有 30 分钟这一条）。
  *
  * 这里只算一晚。App 里的工作日、休息日、只改一次、取消下次唤醒怎么合成这一晚用的设定，在 ./app-plan.ts。
  */
@@ -46,7 +46,7 @@ const frame = (key: string): number => absOf(hm(NIGHT.find((f) => f.key === key)
 export interface BedSettings {
   /** 起床时间：一天里的分钟数 */
   getUp: number;
-  /** 提前唤醒：起床时间前多少分钟开始 */
+  /** 唤醒时间段多长：起床时间前多少分钟开始（./wake-window.ts） */
   lead: number;
   /** 这一次唤醒已取消：到点床不做唤醒的任何一样，起夜灯和睡前的动作照常 */
   off: boolean;
@@ -59,10 +59,8 @@ export interface BedSettings {
   /** 起夜灯 */
   nightLight: boolean;
 }
-/** 提前唤醒的默认分钟数 */
+/** 唤醒时间段的默认长度（分钟） */
 export const LEAD = WAKE.lead;
-/** 提前唤醒的档（界面稿 10；45 是唤醒窗口验证写的上限） */
-export const LEAD_CHOICES = [30, 45] as const;
 /** 推迟时间的档（功能清单 F4） */
 export const SNOOZE_CHOICES = [0, 10, 20, 30] as const;
 export const DEFAULT_SETTINGS: BedSettings = {
@@ -153,8 +151,6 @@ export interface LogEntry {
   at: number;
   what: LogWhat[];
   why: LogWhy;
-  /** why 是 lead 时：提前了多少分钟 */
-  lead?: number;
 }
 
 export type NightPhase = 'evening' | 'asleep' | 'trip' | 'pre' | 'stir' | 'at' | 'snooze' | 'again' | 'done' | 'skipped' | 'off';
@@ -277,7 +273,7 @@ export function nightAt(s: BedSettings, person: readonly PersonEvent[], t: numbe
   let atAt: number | null = null;
   let againAt: number | null = null;
   if (started) {
-    if (stages.pre.length) log.push({ at: w, what: [...stages.pre], why: 'lead', lead: s.lead });
+    if (stages.pre.length) log.push({ at: w, what: [...stages.pre], why: 'lead' });
     const stir = ev.find((e) => e.kind === 'stir' && e.at >= w && e.at < g && alive(e.at));
     if (stir) {
       stirAt = stir.at;

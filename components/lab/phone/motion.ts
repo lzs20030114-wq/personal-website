@@ -9,6 +9,10 @@ export type Paint = (x: number) => readonly { el: HTMLElement | null | undefined
 
 /** 手机屏正在过渡，或者手正拖着：床那边这时少画几帧，让出主线程 */
 let busyUntil = 0;
+/** 没有走 Slide 的动作（尺子）自己报一声 */
+export const holdBusy = (ms: number): void => {
+  busyUntil = Math.max(busyUntil, performance.now() + ms);
+};
 export const phoneBusy = (): boolean => performance.now() < busyUntil;
 
 export const prefersReduced = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
