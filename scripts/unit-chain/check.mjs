@@ -60,6 +60,26 @@ const parts = {
   drive: { force: r1(dr.force), speed: Math.round(dr.speed), free: Math.round(dr.free), stall: r1(dr.stall), retract: r1(C.E_MAX / dr.speed), extend: r1(C.E_MAX / dr.free) },
   perM2: r1(C.chainMass(1.36).room / (6.64 * 6.64)),
 };
+// 里面那一层：收得回去的托架（12-16 作者提议后加）
+const bl = C.bracketLoads();
+const bLimit = C.TIP_FAR / C.BRACKET_TIP_MIN;
+const bracket = {
+  holdIn: r1(C.BRACKET.HOLD_IN),
+  holdOut: r1(C.BRACKET.HOLD_OUT),
+  tip: r1(C.BRACKET.TIP),
+  out: r1(C.BRACKET.TIP - C.R_OUT),
+  depth: C.BRACKET.DEPTH,
+  guideR: r1(C.GUIDE_IN_R),
+  columnBottom: C.COLUMN_BOTTOM,
+  loads: { down: Math.round(bl.down), up: Math.round(bl.up), oldTop: Math.round(L.top), oldBottom: Math.round(L.bottom) },
+  tipMin: r1(C.BRACKET_TIP_MIN),
+  ratio: r1(bLimit),
+  outlines: outlines.filter((o) => o.ratio <= bLimit + 1e-9).length,
+  stowed: Object.fromEntries(Object.entries(C.bracketStages(false)).map(([k, v]) => [k, v.map(r1)])),
+  deployed: Object.fromEntries(Object.entries(C.bracketStages(true)).map(([k, v]) => [k, v.map(r1)])),
+  shoulder: { before: r1(C.shoulderClearance(C.COLLAR)), after: r1(C.shoulderClearance(C.R_OUT)) },
+  motors: C.BRACKET_MOTORS,
+};
 const out = {
   note: '链子做法的核对（方案，没有样件）。单位毫米、牛顿。力是一只 5 kg 的猫（49 N）站在最远的外端时的静力平衡估算；链节间隙是估的。',
   link: { H: CHAIN.H, P: CHAIN.P, wIn: r1(C.W_IN), wOut: r1(C.W_OUT), bendDeg: CHAIN.BEND, links: C.LINKS, chainLength: C.LINKS * CHAIN.P },
@@ -77,6 +97,7 @@ const out = {
   rows,
   motors: C.MOTORS,
   parts,
+  bracket,
 };
 writeFileSync(join(OUT, 'chain-check.json'), JSON.stringify(out, null, 2) + '\n');
 
@@ -89,4 +110,5 @@ console.log('带与带之间', out.gaps, '接到旁边那台够得着的带', ou
 console.log('轮廓', outlines.filter((o) => o.ok).length, '/ 13', outlines.filter((o) => !o.ok).map((o) => o.zh));
 console.log('两层', twoLayer, '速度（mm/s，照 2-15 时长）', speed);
 console.log('零件与材料', JSON.stringify(parts, null, 1));
+console.log('托架', JSON.stringify(bracket, null, 1));
 console.table(rows.map((r) => ({ 做法: r.name, 外缘离中心: r.tip.join('–'), 最远比最近: r.ratio, 十三种轮廓: r.outlines, 每台每层要控制的件: r.actuators })));

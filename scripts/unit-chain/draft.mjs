@@ -4,10 +4,11 @@
 //   chain-forms    同一台单元伸成的几种轮廓、让路、两台接上，和伞式、引擎里的键对照
 //   chain-parts    一节链节的三视图、为什么伸出去不会垂下来、出口与驱动、用什么做（12-16 作者问材料与结构后加）
 //   chain-exit     竖着转横的那一圈怎么藏：现在收着时柱子底下多出一圈 / 改成套一个直筒（12-16 作者问后加）
+//   chain-bracket  里面那一层：托架收着时缩在柱子底下，用时伸出来夹住台子根部（12-16 作者提议后加）
 //
 //   npx vite-node scripts/unit-chain/draft.mjs [输出目录]
 //
-// 写出 <输出目录>/chain-{section,link,forms,parts,exit}.{svg,png}（默认 项目二_单元成形的实现办法/）。
+// 写出 <输出目录>/chain-{section,link,forms,parts,exit,bracket}.{svg,png}（默认 项目二_单元成形的实现办法/）。
 // 几何全取 src/lib/space/unit-chain.ts；对照那几行读 check.mjs 写的 chain-check.json（先跑它）。
 // 画的是方案示意，尺寸按 Lab 2-15，没有做过样件；力是静力平衡的估算。出图原则见 CLAUDE.md。
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -916,11 +917,263 @@ function sheetExit() {
   return { svg: wrap(body, W, HGT), W, HGT };
 }
 
+// ── 里面那一层：收得回去的托架（12-16 作者提议后加） ─────────────────────────────
+function sheetBracket() {
+  const { BRACKET: BR } = C;
+  const W = 1440, HGT = 940;
+  const k = 1.2;
+  const XW0 = -20, XW1 = 340, YW0 = -128, YW1 = 214;
+  const pw = (XW1 - XW0) * k, ph = (YW1 - YW0) * k;
+  const BOT = C.COLUMN_BOTTOM; // 柱子最低处
+  const BTOP = -H; // 托架顶面 = 台底
+  const BBOT = -H - BR.DEPTH;
+  const LIP = -H + PARTS.BOTTOM; // 链节底板的上面
+  const RIB = -47; // 链节肚子里两条横筋的下沿
+  const RR2 = BR.ROLL_D / 2;
+  const GEAR = 4; // 托架上那个小齿轮的半径
+  const GEAR_DX = 195 - (BR.TIP - BR.STAGE); // 小齿轮离托架外节内端多远（伸出时在两对滚轮中间）
+  const SK = R_OUT + 2.4; // 布的位置（链子上沿外 2.4，与链子自己那层布一样）
+  const SHADE = '#e9e4da';
+  let body = '';
+
+  /** 竖着收起来的链子（最前面那一节停在弧的上方） */
+  const stowPins = Array.from({ length: LINKS + 1 }, (_, i) => ({ x: R_OUT, y: BEND_R + i * P }));
+
+  function bsec(state, ox, oy, title) {
+    const X = (x) => ox + (x - XW0) * k;
+    const Y = (y) => oy + (YW1 - y) * k;
+    const P2 = (p) => ({ x: X(p.x), y: Y(p.y) });
+    const id = `br${state}`;
+    let g = `<clipPath id="${id}"><rect x="${f(ox)}" y="${f(oy)}" width="${f(pw)}" height="${f(ph)}"/></clipPath><g clip-path="url(#${id})">`;
+    const rect = (x0, y0, x1, y1, fill, stroke, w, extra = '') => poly([P2({ x: x0, y: y0 }), P2({ x: x1, y: y0 }), P2({ x: x1, y: y1 }), P2({ x: x0, y: y1 })], fill, stroke, w, extra);
+    const out = state !== 'A';
+    const pins = state === 'C' ? C.chainPins(200) : stowPins;
+    // 中心线、吊杆、底板
+    g += line(P2({ x: 0, y: YW0 + 4 }), P2({ x: 0, y: YW1 }), MUTE, 0.8, ' stroke-dasharray="14 3 2 3"');
+    g += rect(0, BOT + BR.BASE, CHAIN.CORE_R, YW1, PART, HAIR, 1);
+    g += rect(0, BOT, R_OUT, BOT + BR.BASE, PART, INK, 1);
+    // 柱子里面那块弧形导向（一片弯板，上头挂在电机那一圈上）
+    const gi = C.insideGuide();
+    const go = gi.map((p) => {
+      const d = Math.hypot(p.x - X_BEND, p.y - BEND_R);
+      return { x: X_BEND + ((p.x - X_BEND) * (d + 3)) / d, y: BEND_R + ((p.y - BEND_R) * (d + 3)) / d };
+    });
+    g += poly([...gi, ...go.reverse()].map(P2), PART, INK, 1);
+    g += line(P2({ x: R_IN - 2, y: BEND_R }), P2({ x: R_IN - 2, y: PINION_Y - 8 }), INK, 1);
+    // 电机与齿轮
+    g += rect(MOTOR_X - 5, PINION_Y + 9, MOTOR_X + 5, PINION_Y + 35, PART, INK, 1);
+    g += circ(P2({ x: MOTOR_X, y: PINION_Y }), PARTS.PINION_R * k, PAPER, INK, 1) + circ(P2({ x: MOTOR_X, y: PINION_Y }), 0.9 * k, INK, 'none', 0);
+    // 托架：两节，收着时叠在柱子底下，伸出去以后外面那节到台子根部下面
+    const st = C.bracketStages(out);
+    if (out) {
+      g += rect(st.inner[0], BBOT, st.inner[1], BTOP, SHADE, INK, 0.8);
+      g += rect(st.outer[0], BBOT + 1, st.outer[1], BTOP, PART, INK, 1.1);
+    } else {
+      g += rect(st.outer[0], BBOT, st.outer[1], BTOP, PART, INK, 1.1);
+      g += line(P2({ x: st.outer[0] + 2, y: (BBOT + BTOP) / 2 }), P2({ x: st.outer[1] - 2, y: (BBOT + BTOP) / 2 }), INK, 0.6, ' stroke-dasharray="3 2"');
+    }
+    const gx = st.outer[0] + GEAR_DX;
+    g += circ(P2({ x: gx, y: BTOP - GEAR - 0.5 }), GEAR * k, PAPER, INK, 0.9) + circ(P2({ x: gx, y: BTOP - GEAR - 0.5 }), 0.8 * k, INK, 'none', 0);
+    // 链节
+    for (let i = 0; i < LINKS; i++) {
+      const q = C.linkQuad(pins, i);
+      const plat = q[0].y === 0 && q[1].y === 0 && Math.min(q[0].x, q[1].x) >= X_BEND - 1e-6;
+      g += poly(q.map(P2), plat ? GFILL : PAPER, INK, 0.7);
+    }
+    if (state === 'C') {
+      // 下沿抵住
+      for (let i = 1; i < LINKS; i++) {
+        const p = pins[i];
+        if (p.y === 0 && p.x > X_BEND + 1e-6) g += line(P2({ x: p.x, y: -H }), P2({ x: p.x, y: -H + 16 }), KEY, 2.2);
+      }
+      // 链节底板中间那道缝的两边、肚子里的横筋（在里面，虚线）
+      g += line(P2({ x: X_BEND, y: LIP }), P2({ x: XW1, y: LIP }), MUTE, 0.7, ' stroke-dasharray="4 3"');
+      g += line(P2({ x: X_BEND, y: RIB }), P2({ x: XW1, y: RIB }), MUTE, 0.7, ' stroke-dasharray="4 3"');
+    }
+    if (out) {
+      // 两对小滚轮（伸进链节肚子里，虚线）与托住它们的立柱
+      for (const [x, cy] of [[BR.HOLD_IN, LIP + RR2], [BR.HOLD_OUT, RIB - RR2]]) {
+        g += rect(x - 1.5, BTOP, x + 1.5, cy, PART, INK, 0.7);
+        g += circ(P2({ x, y: cy }), RR2 * k, 'none', INK, 0.9, ' stroke-dasharray="3 2"');
+      }
+    }
+    for (const p of pins) g += circ(P2(p), 1.4, INK, 'none', 0);
+    // 链子上沿那层布
+    const skin = pins.map((p, i) => {
+      const a = pins[Math.max(0, i - 1)];
+      const b = pins[Math.min(pins.length - 1, i + 1)];
+      const l = Math.hypot(b.x - a.x, b.y - a.y);
+      return { x: p.x + ((b.y - a.y) / l) * 2.4, y: p.y - ((b.x - a.x) / l) * 2.4 };
+    });
+    if (state === 'C') {
+      const cut = skin.findIndex((p, i) => pins[i].x < X_BEND - 1e-6 || pins[i].y > 0);
+      g += pline(skin.slice(0, cut + 1).map(P2), GREEN, 2.6);
+      g += pline(skin.slice(Math.max(0, cut)).map(P2), INK, 1.2);
+    } else g += pline(skin.map(P2), INK, 1.2);
+    // 链子下面那一截布：收着时一直包到底板；用的时候这条带那里的缝张开（缝两边的布在剖切面前后，虚线）
+    g += line(P2({ x: SK, y: BEND_R }), P2({ x: SK, y: BOT }), INK, out ? 0.8 : 1.2, out ? ' stroke-dasharray="4 3"' : '');
+    g += '</g>';
+    g += t(ox, oy - 12, title, { size: 15, bold: true });
+    return { g, P2 };
+  }
+
+  const top1 = 66;
+  const ox = [30, 30 + pw + 34, 30 + 2 * (pw + 34)];
+  const lab = (P2, at, to, s, o = {}) => line(P2(at), P2(to), MUTE, 0.6) + t(P2(to).x + 3, P2(to).y + 4, s, { size: 12, fill: o.fill ?? INK });
+  {
+    const { g, P2 } = bsec('A', ox[0], top1, 'A 收着：柱子外面什么都不留');
+    body += g;
+    body += lab(P2, { x: CHAIN.CORE_R * 0.5, y: 190 }, { x: 175, y: 196 }, '吊杆');
+    body += lab(P2, { x: R_OUT - 22, y: 132 }, { x: 175, y: 152 }, '链子，竖着收进柱子');
+    body += lab(P2, { x: MOTOR_X, y: PINION_Y + 28 }, { x: 175, y: 108 }, '电机');
+    body += lab(P2, { x: SK, y: 0 }, { x: 175, y: 52 }, '布，一直包到底板');
+    body += lab(P2, { x: 92, y: -22 }, { x: 175, y: 8 }, '弧形导向（在柱子里）');
+    body += lab(P2, { x: 112, y: -72 }, { x: 175, y: -38 }, '托架，两节叠着缩在柱子底下');
+    body += lab(P2, { x: 40, y: BOT + 3 }, { x: 175, y: -116 }, '底板');
+    body += dim(P2({ x: 0, y: -100 }), P2({ x: R_OUT, y: -100 }), String(R_OUT), { below: true });
+  }
+  {
+    const { g, P2 } = bsec('B', ox[1], top1, 'B 先把托架伸出来');
+    body += g;
+    body += lab(P2, { x: SK, y: 6 }, { x: 205, y: 80 }, '这条带那里的布开缝');
+    body += lab(P2, { x: BR.HOLD_IN, y: LIP + 2 * RR2 }, { x: 205, y: 28 }, '靠里那对滚轮');
+    body += lab(P2, { x: BR.HOLD_OUT, y: RIB }, { x: 245, y: -16 }, '靠外那对滚轮');
+    body += lab(P2, { x: 196, y: -76 }, { x: 245, y: -98 }, '小齿轮（示意）');
+    body += lab(P2, { x: 120, y: -79 }, { x: 150, y: -116 }, '托架两节伸出来');
+  }
+  {
+    const { g, P2 } = bsec('C', ox[2], top1, 'C 再把链子送出去：托架夹住台子根部');
+    body += g;
+    const bl = C.bracketLoads();
+    const xi = BR.HOLD_IN, xo = BR.HOLD_OUT;
+    body += arrow(P2({ x: xi, y: 70 }), P2({ x: xi, y: 6 }), KEY, 2);
+    body += t(P2({ x: xi, y: 70 }).x, P2({ x: 0, y: 70 }).y - 8, `往下拽 ${Math.round(bl.down)} N`, { size: 12, fill: KEY, anchor: 'middle' });
+    body += arrow(P2({ x: xo, y: -122 }), P2({ x: xo, y: BBOT - 2 }), KEY, 2);
+    body += t(P2({ x: xo, y: 0 }).x + 8, P2({ x: 0, y: -116 }).y, `往上托 ${Math.round(bl.up)} N`, { size: 12, fill: KEY });
+    body += arrow(P2({ x: 318, y: 70 }), P2({ x: 318, y: 6 }), INK, 1.4);
+    body += t(P2({ x: 318, y: 70 }).x, P2({ x: 0, y: 70 }).y - 8, '猫 49 N', { size: 12, anchor: 'middle' });
+    body += t(P2({ x: 318, y: 70 }).x, P2({ x: 0, y: 70 }).y - 24, `在离中心 ${r0(TIP_FAR)} 处`, { size: 11, fill: MUTE, anchor: 'middle' });
+    body += pline([P2({ x: 332, y: 8 }), P2({ x: 326, y: -20 }), P2({ x: 336, y: -44 }), P2({ x: 330, y: -H - 6 })], INK, 1);
+    body += dim(P2({ x: R_OUT, y: -96 }), P2({ x: BR.TIP, y: -96 }), f(BR.TIP - R_OUT), { below: true });
+    body += dim(P2({ x: xi, y: 34 }), P2({ x: xo, y: 34 }), String(xo - xi));
+    const L0 = C.loads(E_MAX);
+    body += t(P2({ x: 150, y: 150 }).x, P2({ x: 0, y: 150 }).y, `原来两只滚轮隔 ${P}，受 ${Math.round(L0.top)} / ${Math.round(L0.bottom)} N`, { size: 12, fill: MUTE });
+  }
+
+  // ── 第二行 ──
+  const top2 = top1 + ph + 70;
+  // D 横截面：两对滚轮各怎么夹
+  {
+    const kc = 3;
+    const sec = (cx, title, inner) => {
+      const S = (x, y) => ({ x: cx + x * kc, y: top2 + 40 + (8 - y) * kc });
+      let g = t(cx, top2 + 18, title, { size: 13, bold: true, anchor: 'middle' });
+      const ww = (y) => halfW(y) - WALL_N;
+      // 链节外形与肚子
+      g += poly([S(-W_OUT / 2, 0), S(W_OUT / 2, 0), S(W_IN / 2, -H), S(-W_IN / 2, -H)], GFILL, INK, 1.2);
+      const yi0 = -PARTS.TOP, yi1 = LIP;
+      g += poly([S(-ww(yi0), yi0), S(ww(yi0), yi0), S(ww(yi1), yi1), S(-ww(yi1), yi1)], PAPER, INK, 0.8);
+      // 底板中间开缝
+      g += poly([S(-3, -H - 0.3), S(3, -H - 0.3), S(3, LIP + 0.3), S(-3, LIP + 0.3)], PAPER, PAPER, 0);
+      g += line(S(-3, -H), S(-3, LIP), INK, 0.8) + line(S(3, -H), S(3, LIP), INK, 0.8);
+      // 两侧壁上的横筋
+      for (const s of [-1, 1]) g += poly([S(s * ww(RIB + 3), RIB + 3), S(s * 2.8, RIB + 3), S(s * 2.8, RIB), S(s * ww(RIB), RIB)], PART, INK, 0.8);
+      // 托架、立柱、两只滚轮（滚轮沿带子方向滚，这里看到的是它的侧面）
+      g += poly([S(-BR.WIDTH / 2, -H - 0.5), S(BR.WIDTH / 2, -H - 0.5), S(BR.WIDTH / 2, -H - BR.DEPTH), S(-BR.WIDTH / 2, -H - BR.DEPTH)], PART, INK, 1);
+      const cy = inner ? LIP + RR2 : RIB - RR2;
+      g += poly([S(-1.6, -H - 0.5), S(1.6, -H - 0.5), S(1.6, cy), S(-1.6, cy)], PART, INK, 0.8);
+      for (const s of [-1, 1]) g += poly([S(s * 2.2, cy - RR2), S(s * 6.2, cy - RR2), S(s * 6.2, cy + RR2), S(s * 2.2, cy + RR2)], PAPER, INK, 1);
+      // 力：靠里那对压在缝两边的底板上（往下），靠外那对顶在横筋下面（往上）
+      const ya = inner ? LIP : RIB;
+      for (const s of [-1, 1]) {
+        const p = S(s * 4.2, ya);
+        g += inner ? arrowHead({ x: p.x, y: p.y + 8 }, { x: p.x, y: p.y - 4 }, KEY, 6) : arrowHead({ x: p.x, y: p.y - 8 }, { x: p.x, y: p.y + 4 }, KEY, 6);
+      }
+      g += pline([S(-W_OUT / 2 - 3, 3), S(W_OUT / 2 + 3, 3)], GREEN, 2.6);
+      return g;
+    };
+    body += t(30, top2 - 4, 'D 横截面：滚轮从底板中间那道缝伸进链节肚子里', { size: 15, bold: true });
+    body += sec(140, `靠里那对（离中心 ${r0(BR.HOLD_IN)}）`, true);
+    body += sec(340, `靠外那对（离中心 ${r0(BR.HOLD_OUT)}）`, false);
+    const yb = top2 + 40 + (8 + H + BR.DEPTH) * kc + 26;
+    body += t(140, yb, '压在缝两边的底板上，往下拽', { size: 12, fill: MUTE, anchor: 'middle' });
+    body += t(340, yb, '顶在两条横筋下面，往上托', { size: 12, fill: MUTE, anchor: 'middle' });
+  }
+  // E 平面：每条带底下一个托架（虚线），收着的那几条托架也缩在柱子里
+  {
+    const kp = 0.45;
+    const cx = 712, cy = top2 + 130;
+    const S = (p) => ({ x: cx + p.x * kp, y: cy + p.y * kp });
+    body += t(486, top2 - 4, 'E 平面', { size: 15, bold: true });
+    const step = (2 * Math.PI) / COUNT;
+    const hb = BR.WIDTH / 2;
+    const rectR = (r0_, r1, hw, a) => [{ x: r0_, y: -hw }, { x: r1, y: -hw }, { x: r1, y: hw }, { x: r0_, y: hw }].map((p) => S(rot(p, a)));
+    const outSet = new Set([19, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    let bands = '', brs = '';
+    for (let j = 0; j < COUNT; j++) {
+      const a = (j + 0.5) * step;
+      if (outSet.has(j)) {
+        const reach = Math.min(TIP_FAR, 360 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))));
+        bands += poly(rectR(R_OUT, reach, W_OUT / 2, a), GFILL, GREEN, 0.9);
+        const s = C.bracketStages(true).outer;
+        brs += poly(rectR(s[0], s[1], hb, a), 'none', INK, 0.8, ' stroke-dasharray="3 2"');
+      } else {
+        const s = C.bracketStages(false).outer;
+        brs += poly(rectR(s[0], s[1], hb, a), 'none', INK, 0.8, ' stroke-dasharray="3 2"');
+      }
+    }
+    body += bands;
+    body += circ(S({ x: 0, y: 0 }), R_OUT * kp, PAPER, INK, 1.1);
+    body += circ(S({ x: 0, y: 0 }), CHAIN.CORE_R * kp, PART, HAIR, 0.8);
+    body += brs;
+    const a10 = 10.5 * step, a14 = 14.5 * step;
+    const p1 = S(rot({ x: 190, y: 0 }, a10));
+    body += line(p1, { x: 600, y: top2 + 34 }, MUTE, 0.6) + t(597, top2 + 30, '托架在台子底下（虚线）', { size: 12, anchor: 'end' });
+    const p2 = S(rot({ x: 95, y: 0 }, a14));
+    body += line(p2, { x: 800, y: top2 + 34 }, MUTE, 0.6) + t(803, top2 + 30, '收着的带，托架也缩回柱子里', { size: 12 });
+  }
+  // F 立面：收着 / 伸出去
+  {
+    const ke = 0.4;
+    const YT = 600, yTop = top2 + 36;
+    const E = (cx) => (x, y) => ({ x: cx + x * ke, y: yTop + (YT - y) * ke });
+    const rectE = (Ef, x0, y0, x1, y1, fill, stroke, w, extra = '') => poly([Ef(x0, y0), Ef(x1, y0), Ef(x1, y1), Ef(x0, y1)], fill, stroke, w, extra);
+    const stowTop = BEND_R + LINKS * P;
+    const yLab = yTop + (YT - BOT) * ke + 28;
+    body += t(940, top2 - 4, 'F 立面', { size: 15, bold: true });
+    {
+      const Ef = E(1020);
+      body += rectE(Ef, -CHAIN.CORE_R, YT, CHAIN.CORE_R, stowTop, PART, HAIR, 1);
+      body += rectE(Ef, -R_OUT, stowTop, R_OUT, BOT, PAPER, INK, 1.2);
+      const t0 = C.tailHeight(0);
+      body += line(Ef(-R_OUT - 10, t0), Ef(R_OUT + 10, t0), MUTE, 0.8, ' stroke-dasharray="4 3"');
+      body += t(Ef(R_OUT + 14, 0).x, Ef(0, t0).y + 4, `原来顶在这（低 ${r0(stowTop - t0)}）`, { size: 11, fill: MUTE });
+      body += rectE(Ef, -COLLAR, ROLLER_D + 4, COLLAR, -H - 22, 'none', KEY, 1.2, ' stroke-dasharray="4 3"');
+      body += t(Ef(COLLAR, 0).x + 6, Ef(0, -H - 22).y + 2, '原来多出这一圈', { size: 11, fill: KEY });
+      body += dim(Ef(-R_OUT, 180), Ef(R_OUT, 180), `⌀${2 * R_OUT}`);
+      body += t(1020, yLab, '收着', { size: 12, fill: MUTE, anchor: 'middle' });
+    }
+    {
+      const Ef = E(1250);
+      const tail = C.tailHeight(E_MAX);
+      body += rectE(Ef, -CHAIN.CORE_R, YT, CHAIN.CORE_R, tail, PART, HAIR, 1);
+      body += rectE(Ef, -R_OUT, tail, R_OUT, BOT, PAPER, INK, 1.2);
+      body += rectE(Ef, R_OUT, 0, 432, -H, GFILL, GREEN, 1.1);
+      body += line(Ef(R_OUT, 0.6), Ef(432, 0.6), GREEN, 2.2);
+      body += rectE(Ef, R_OUT, -H, BR.TIP, -H - BR.DEPTH, PART, INK, 1);
+      body += t(Ef(BR.TIP, 0).x + 4, Ef(0, -H - BR.DEPTH).y + 14, '托架', { size: 11 });
+      body += t(1250 + 60, yLab, '伸出去（只画右边一条带）', { size: 12, fill: MUTE, anchor: 'middle' });
+    }
+  }
+  body += t(30, HGT - 20, `示意 · 尺寸按 Lab 2-15 · 单位 mm · 力是一只 5 kg 的猫站在离中心 ${r0(TIP_FAR)} 处时的估算 · 橙 = 托架夹住台子的力和下沿抵住处 · 绿 = 当台面的那段链子与布 · 没有做过样件`, { size: 12, fill: MUTE });
+  return { svg: wrap(body, W, HGT), W, HGT };
+}
+
 function wrap(body, W, HGT) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${r0(W)}" height="${r0(HGT)}" viewBox="0 0 ${r0(W)} ${r0(HGT)}"><rect width="100%" height="100%" fill="${PAPER}"/>${body}</svg>`;
 }
 
-const sheets = { 'chain-section': sheetSection(), 'chain-link': sheetLink(), 'chain-forms': sheetForms(), 'chain-parts': sheetParts(), 'chain-exit': sheetExit() };
+const sheets = { 'chain-section': sheetSection(), 'chain-link': sheetLink(), 'chain-forms': sheetForms(), 'chain-parts': sheetParts(), 'chain-exit': sheetExit(), 'chain-bracket': sheetBracket() };
 for (const [name, s] of Object.entries(sheets)) writeFileSync(join(OUT, `${name}.svg`), s.svg);
 
 const require = createRequire(import.meta.url);

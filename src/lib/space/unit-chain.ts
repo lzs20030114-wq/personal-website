@@ -312,3 +312,79 @@ export function sleeveWall() {
 
 /** 两台都收着时，人从中间走过，肩膀那一高度离旁边那台还剩多少（柱子半径 r） */
 export const shoulderClearance = (r: number) => CHAIN.HALF_PITCH - r - CHAIN.BODY;
+
+// ── 里面那一层：收得回去的托架（2026-12-16 作者提议：外面一层布，中间链子，里面一层管「凸起」，用时伸出、不用缩回） ──
+
+/**
+ * 收着时凸出来的那一圈是出口：两只滚轮、外壳、弯道外面那一截导槽和上面那块肩。改成：
+ *
+ *   弯道只留柱子里面那块弧形导向：链子拐弯时贴着它的是下沿那一侧，这一侧的弧全在柱子表面以内。
+ *     往外推和往回推，链子都是被压着走，关节被推向这块弧，不需要上面那块肩。
+ *     只有从上面往回拉时链子会离开它、抄近路，所以不从上面拉（见下）。
+ *   每条带底下一个托架：一根比链节下沿还窄的条，从柱子底下往外滑到台子根部下面。
+ *     链节底面做成一道槽（两边各有一条边），托架上两对小滚轮卡在槽里：
+ *     靠里那一对压在两条边上，往下拽，台子根部翘不起来，台子不点头；
+ *     靠外那一对顶在槽顶，往上托。两对相隔两节。
+ *     托架只能夹已经平了的链节，所以靠里那一对放在弯道末端再往外一节。
+ *   往外伸：上面的电机把链子往下送，链子贴着那块弧拐过来，滑进托架。
+ *   往回收：托架上一个小齿轮把台子往里推，链子仍旧贴着那块弧回到柱子里，上面的电机只是跟着收。
+ *   收着：链子全部竖着收进柱子，最前面那一节停在弧的上方；托架用同一个小齿轮沿底板上的齿条缩回柱子底下，
+ *     分两节，像抽屉滑轨。
+ *   外面那层布从柱子顶上一直包到底板，下面那一截开二十道竖缝，链子和托架从缝里出来，收回去缝又合上。
+ *
+ * 收着时柱子外面什么都不留；伸出去时只在台子根部下面露出托架。都是方案，没有做过样件。
+ */
+export const BRACKET = {
+  /** 靠里、靠外那两对滚轮离中心多远：弯道末端往外一节、再往外两节 */
+  HOLD_IN: X_BEND + P,
+  HOLD_OUT: X_BEND + 3 * P,
+  /** 小滚轮外径 */
+  ROLL_D: 10,
+  /** 托架伸出去以后最远到哪 */
+  TIP: X_BEND + 3 * P + 10,
+  /** 托架在台底以下多厚 */
+  DEPTH: 14,
+  /** 托架宽（比链节下沿 W_IN 窄） */
+  WIDTH: 12,
+  /** 柱子底板厚 */
+  BASE: 6,
+  /** 托架两节各多长 */
+  STAGE: 76,
+} as const;
+
+/** 柱子里面那块弧形导向的半径（圆心就是弯道的圆心）：贴着弯道里两节链节下沿的角，留 0.5 */
+export const GUIDE_IN_R = Math.hypot(Math.sqrt(BEND_R ** 2 - (P / 2) ** 2) + H, P / 2) + 0.5;
+
+/** 那块弧形导向：从竖段朝芯那一面接下来，到柱子表面为止（台面顶面 = 0） */
+export function insideGuide(n = 24): Pt[] {
+  const c = { x: X_BEND, y: BEND_R };
+  const end = Math.PI + Math.acos((X_BEND - R_OUT) / GUIDE_IN_R); // x 正好到 R_OUT 那一点
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = Math.PI + ((end - Math.PI) * i) / n;
+    return { x: c.x + GUIDE_IN_R * Math.cos(a), y: c.y + GUIDE_IN_R * Math.sin(a) };
+  });
+}
+
+/** 托架两节伸出去、缩回来时各占 x 从哪到哪 */
+export function bracketStages(out: boolean): { outer: [number, number]; inner: [number, number] } {
+  const { TIP, STAGE } = BRACKET;
+  if (out) return { outer: [TIP - STAGE, TIP], inner: [R_OUT - 40, R_OUT - 40 + STAGE] };
+  const s: [number, number] = [R_OUT - 2 - STAGE, R_OUT - 2];
+  return { outer: s, inner: [...s] as [number, number] };
+}
+
+/** 柱子底下最低到哪（台面顶面以下）：托架和底板 */
+export const COLUMN_BOTTOM = -H - BRACKET.DEPTH - BRACKET.BASE;
+
+/** 托架夹住以后最短伸到哪：靠外那一对后面至少还有一节 */
+export const BRACKET_TIP_MIN = BRACKET.HOLD_OUT + P;
+
+/** 一只猫站在最远的外端：靠里那一对往下拽多少、靠外那一对往上托多少（N） */
+export function bracketLoads(w: number = CHAIN.CAT) {
+  const span = BRACKET.HOLD_OUT - BRACKET.HOLD_IN;
+  const down = (w * (TIP_FAR - BRACKET.HOLD_OUT)) / span;
+  return { span, down, up: down + w };
+}
+
+/** 换成托架以后，一台一层要几个电机（每条带送链子一个、托架一个） */
+export const BRACKET_MOTORS = { unit: 2 * COUNT, room: 2 * COUNT * 64 } as const;

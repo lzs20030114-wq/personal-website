@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   BEND_LINKS,
+  BRACKET,
+  BRACKET_MOTORS,
+  BRACKET_TIP_MIN,
+  COLUMN_BOTTOM,
+  GUIDE_IN_R,
+  MOTORS,
   BEND_R,
   CHAIN,
   COLLAR,
@@ -19,10 +25,13 @@ import {
   X_BEND,
   X_EXIT,
   bandGap,
+  bracketLoads,
+  bracketStages,
   chainMass,
   chainPins,
   drive,
   droop,
+  insideGuide,
   linkVolume,
   linkQuad,
   loads,
@@ -165,5 +174,55 @@ describe('链子做法（方案）', () => {
     // 代价：肩膀那一高度离旁边那台从 66 mm 变成 10 mm
     expect(shoulderClearance(R_OUT)).toBeCloseTo(66, 0);
     expect(shoulderClearance(SLEEVE.R)).toBeCloseTo(9.9, 1);
+  });
+
+  it('里面那一层：托架收得回柱子里，伸出去夹住台子根部；柱子里那块弧挨着链子、不出柱子表面', () => {
+    // 弧形导向贴着弯道里两节链节下沿的角，全在柱子表面以内
+    const g = insideGuide();
+    for (const p of g) expect(p.x).toBeLessThanOrEqual(R_OUT + 1e-9);
+    expect(Math.abs(g[0].x - R_IN)).toBeLessThan(1); // 接着竖段朝芯那一面往下
+    const pins = chainPins(0);
+    const c = { x: X_BEND, y: BEND_R };
+    for (let i = 0; i < LINKS; i++) {
+      const q = linkQuad(pins, i);
+      const horizontal = q[0].y === 0 && q[1].y === 0;
+      const vertical = q[0].x === R_OUT && q[1].x === R_OUT;
+      if (horizontal || vertical) continue;
+      // 弯道里的链节：下沿的角离弧只差 0.5，不穿进弧里
+      for (const p of q.slice(2)) expect(GUIDE_IN_R - dist(p, c)).toBeCloseTo(0.5, 6);
+    }
+    // 弧最低处在托架顶面以上，托架从它下面滑过
+    expect(Math.min(...g.map((p) => p.y))).toBeGreaterThan(-H);
+    // 托架只夹已经平了的链节：靠里那一对在弯道末端再往外一节，两对相隔两节
+    expect(BRACKET.HOLD_IN).toBeCloseTo(X_EXIT, 9);
+    expect(BRACKET.HOLD_OUT - BRACKET.HOLD_IN).toBe(2 * P);
+    // 托架比链节下沿窄
+    expect(BRACKET.WIDTH).toBeLessThan(W_IN);
+    // 收回来：两节都在柱子表面以内、不碰吊杆；二十个在最里面那一头也并得下
+    const s = bracketStages(false);
+    for (const [a, b] of [s.outer, s.inner]) {
+      expect(b).toBeLessThan(R_OUT);
+      expect(a).toBeGreaterThan(CHAIN.CORE_R);
+    }
+    expect((2 * Math.PI * s.outer[0]) / COUNT).toBeGreaterThan(BRACKET.WIDTH + 2);
+    // 伸出去：外面那节盖住两对滚轮，里面那节留在柱子里一截、和外面那节搭着一截
+    const o = bracketStages(true);
+    expect(o.outer[1]).toBe(BRACKET.TIP);
+    expect(o.outer[0]).toBeLessThan(BRACKET.HOLD_IN - BRACKET.ROLL_D);
+    expect(R_OUT - o.inner[0]).toBeGreaterThanOrEqual(30);
+    expect(o.inner[1] - o.outer[0]).toBeGreaterThanOrEqual(15);
+    // 收着：柱子外面什么都不留（原来多出 56），柱子底下到台底以下 20
+    expect(Math.max(s.outer[1], ...g.map((p) => p.x))).toBeLessThanOrEqual(R_OUT + 1e-9);
+    expect(COLUMN_BOTTOM).toBe(-H - 20);
+    expect(shoulderClearance(R_OUT)).toBeCloseTo(66, 0);
+    // 受力：一只猫站在最远外端，两对相隔两节，力大约是原来两只滚轮的一半
+    const b = bracketLoads();
+    expect(b.down).toBeCloseTo(490, 0);
+    expect(b.up).toBeCloseTo(539, 0);
+    expect(b.up / loads(E_MAX).bottom).toBeLessThan(0.5);
+    // 代价：最短的台要过靠外那一对再一节（235），最远比最近从 3.2 变成 2.6；电机多一倍
+    expect(BRACKET_TIP_MIN).toBeCloseTo(235.1, 1);
+    expect(TIP_FAR / BRACKET_TIP_MIN).toBeCloseTo(2.62, 2);
+    expect(BRACKET_MOTORS.unit).toBe(2 * MOTORS.unit);
   });
 });

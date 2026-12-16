@@ -288,5 +288,51 @@
       "extend": 2.1
     },
     "perM2": 11.6
+  },
+  "bracket": {
+    "holdIn": 175.1,
+    "holdOut": 215.1,
+    "tip": 225.1,
+    "out": 96.1,
+    "depth": 14,
+    "guideR": 90.2,
+    "columnBottom": -85,
+    "loads": {
+      "down": 490,
+      "up": 539,
+      "oldTop": 1078,
+      "oldBottom": 1127
+    },
+    "tipMin": 235.1,
+    "ratio": 2.6,
+    "outlines": 13,
+    "stowed": {
+      "outer": [
+        51,
+        127
+      ],
+      "inner": [
+        51,
+        127
+      ]
+    },
+    "deployed": {
+      "outer": [
+        149.1,
+        225.1
+      ],
+      "inner": [
+        89,
+        165
+      ]
+    },
+    "shoulder": {
+      "before": 9.9,
+      "after": 66
+    },
+    "motors": {
+      "unit": 40,
+      "room": 2560
+    }
   }
 }
