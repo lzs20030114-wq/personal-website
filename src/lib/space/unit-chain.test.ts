@@ -29,6 +29,7 @@ import {
   bracketStages,
   chainMass,
   chainPins,
+  chainPinsAt,
   drive,
   droop,
   insideGuide,
@@ -224,5 +225,30 @@ describe('链子做法（方案）', () => {
     expect(BRACKET_TIP_MIN).toBeCloseTo(235.1, 1);
     expect(TIP_FAR / BRACKET_TIP_MIN).toBeCloseTo(2.62, 2);
     expect(BRACKET_MOTORS.unit).toBe(2 * MOTORS.unit);
+  });
+  it('从收着一节一节往外送：先竖着、再拐两节、再平着出去；送够以后和 chainPins 是同一个形', () => {
+    const stow = chainPinsAt(0);
+    stow.forEach((p, k) => {
+      expect(p.x).toBe(R_OUT);
+      expect(p.y).toBeCloseTo(BEND_R + k * P, 9);
+    });
+    for (let n = 0; n <= E_MAX / P + 1 + BEND_LINKS; n++) {
+      const pins = chainPinsAt(n);
+      expect(pins).toHaveLength(LINKS + 1);
+      for (let k = 0; k < LINKS; k++) expect(dist(pins[k], pins[k + 1])).toBeCloseTo(P, 9);
+      // 外端：还在拐弯时在弯道上，之后在 X_BEND 往外 (n − 2) 节
+      if (n > BEND_LINKS) expect(pins[0]).toEqual({ x: X_BEND + (n - BEND_LINKS) * P, y: 0 });
+    }
+    for (let e = 0; e <= E_MAX; e += P) {
+      const a = chainPinsAt(e / P + 1 + BEND_LINKS);
+      const b = chainPins(e);
+      a.forEach((p, k) => {
+        expect(p.x).toBeCloseTo(b[k].x, 9);
+        expect(p.y).toBeCloseTo(b[k].y, 9);
+      });
+    }
+    // 外端最远正好到 TIP_FAR，最短的台（过靠外那一对再一节）在第 6 节
+    expect(chainPinsAt(E_MAX / P + 1 + BEND_LINKS)[0].x).toBeCloseTo(TIP_FAR, 9);
+    expect(chainPinsAt(BEND_LINKS + 4)[0].x).toBeCloseTo(BRACKET_TIP_MIN, 9);
   });
 });

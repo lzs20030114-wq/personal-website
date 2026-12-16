@@ -118,6 +118,21 @@ export function chainPins(e: number): Pt[] {
   });
 }
 
+/**
+ * 链子从收着往外送了 n 节时所有销子的位置（托架做法：收着时最前面那一节停在弯道上方）。
+ * n = 0 收着；n ≤ BEND_LINKS 还在拐弯；再往后外端在 X_BEND + (n − BEND_LINKS)·P。
+ * chainPinsAt(e / P + GUIDE + BEND_LINKS) 与 chainPins(e) 相同。
+ */
+export function chainPinsAt(n: number): Pt[] {
+  const m = Math.round(n);
+  return Array.from({ length: LINKS + 1 }, (_, k) => {
+    const q = m - k;
+    if (q <= 0) return { x: R_OUT, y: BEND_R - q * P };
+    if (q <= BEND_LINKS) return BEND_PINS[BEND_LINKS - q];
+    return { x: X_BEND + (q - BEND_LINKS) * P, y: 0 };
+  });
+}
+
 /** 第 k 节链节（销子 k 到 k+1）的四个角：销子那条边在前，下沿朝弯道外侧 */
 export function linkQuad(pins: readonly Pt[], k: number): [Pt, Pt, Pt, Pt] {
   const a = pins[k];
