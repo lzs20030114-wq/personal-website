@@ -11,6 +11,7 @@ import {
   R_IN,
   ROLLER_BOTTOM,
   ROLLER_TOP,
+  SLEEVE,
   R_OUT,
   TIP_FAR,
   W_IN,
@@ -30,6 +31,8 @@ import {
   partChecks,
   passClearance,
   playDeg,
+  shoulderClearance,
+  sleeveWall,
   tailHeight,
 } from './unit-chain';
 import { OUTLINE } from './unit-forms-atlas';
@@ -145,5 +148,22 @@ describe('链子做法（方案）', () => {
     expect(Math.abs((d.force * d.speed) / 1000 - PARTS.MOTOR_POWER)).toBeLessThan(0.1);
     expect(d.force).toBeCloseTo(13.1, 1);
     expect(E_MAX / d.speed).toBeCloseTo(4.2, 1);
+  });
+
+  it('收起时看不出弯：套一个直筒，半径就是出口那一圈；端盖收回时正好堵在口里', () => {
+    // 现在：出口那一圈比收着的那一束大出 56 mm
+    expect(COLLAR - R_OUT).toBeCloseTo(56.1, 1);
+    expect(SLEEVE.R).toBe(COLLAR);
+    expect(X_EXIT + SLEEVE.cap).toBeCloseTo(SLEEVE.R, 9);
+    // 布筒盖到收着的链子最上面，下摆就是出口外壳上沿
+    expect(SLEEVE.top).toBeGreaterThan(tailHeight(0));
+    expect(SLEEVE.hem).toBeCloseTo(ROLLER_TOP.y + CHAIN.ROLLER_D / 2 + 4, 9);
+    // 口与口之间留得下壁
+    const w = sleeveWall();
+    expect(w.top).toBeGreaterThan(15);
+    expect(w.bottom).toBeGreaterThan(w.top);
+    // 代价：肩膀那一高度离旁边那台从 66 mm 变成 10 mm
+    expect(shoulderClearance(R_OUT)).toBeCloseTo(66, 0);
+    expect(shoulderClearance(SLEEVE.R)).toBeCloseTo(9.9, 1);
   });
 });

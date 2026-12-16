@@ -3,10 +3,11 @@
 //   chain-link     链节：直着下沿抵住 · 往上弯张开 · 往下弯抵住；横截面；收起时二十根拼成一圈；受力
 //   chain-forms    同一台单元伸成的几种轮廓、让路、两台接上，和伞式、引擎里的键对照
 //   chain-parts    一节链节的三视图、为什么伸出去不会垂下来、出口与驱动、用什么做（12-16 作者问材料与结构后加）
+//   chain-exit     竖着转横的那一圈怎么藏：现在收着时柱子底下多出一圈 / 改成套一个直筒（12-16 作者问后加）
 //
 //   npx vite-node scripts/unit-chain/draft.mjs [输出目录]
 //
-// 写出 <输出目录>/chain-{section,link,forms,parts}.{svg,png}（默认 项目二_单元成形的实现办法/）。
+// 写出 <输出目录>/chain-{section,link,forms,parts,exit}.{svg,png}（默认 项目二_单元成形的实现办法/）。
 // 几何全取 src/lib/space/unit-chain.ts；对照那几行读 check.mjs 写的 chain-check.json（先跑它）。
 // 画的是方案示意，尺寸按 Lab 2-15，没有做过样件；力是静力平衡的估算。出图原则见 CLAUDE.md。
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -750,11 +751,176 @@ function sheetParts() {
   return { svg: wrap(body, W, HGT), W, HGT };
 }
 
+// ── 收起时看不出弯：现在 / 改成（12-16 作者：竖着转横的那一下，垂着的时候不想看出一个凸起） ───────
+function sheetExit() {
+  const { SLEEVE } = C;
+  const W = 1480, HGT = 950;
+  const k = 0.55;
+  const YT = 545, YB = -100; // 每一行画到的高度范围（毫米，台面顶面 = 0）
+  const rowH = (YT - YB) * k;
+  const BUMP = '#f6ddd0';
+  const CAPF = '#cfc8bb';
+  let body = '';
+  const capTop = SLEEVE.hem;
+  const floorY = SLEEVE.bottom;
+
+  /** 剖面（半边）：用 section() 画收起那一刻，裁到 x −15…215 */
+  function sec(sx0, top, extra) {
+    const ox = sx0 - (15 + SX.left) * k + 0;
+    const oy = top - (SX.top - YT) * k;
+    const X = (x) => ox + (x + SX.left) * k;
+    const Y = (y) => oy + (SX.top - y) * k;
+    const id = `ex${Math.round(top)}`;
+    const wpx = 230 * k;
+    let g = `<clipPath id="${id}"><rect x="${f(sx0)}" y="${f(top)}" width="${f(wpx)}" height="${f(rowH)}"/></clipPath>`;
+    g += `<g clip-path="url(#${id})">${section(0, ox, oy, k, false, { dims: false })}${extra ? extra(X, Y) : ''}</g>`;
+    return { g, X, Y };
+  }
+  /** 立面：中心 cx，毫米 → 屏幕 */
+  const elev = (cx, top) => (x, y) => ({ x: cx + x * k, y: top + (YT - y) * k });
+  const rect = (E, x0, y0, x1, y1, fill, stroke, w, extra = '') => poly([E(x0, y0), E(x1, y0), E(x1, y1), E(x0, y1)], fill, stroke, w, extra);
+  /** 出口那一圈正面看得见的口（转一圈的二十个只画朝着人的那一半） */
+  function frontBands(E, r, draw) {
+    let g = '';
+    for (let i = 0; i < COUNT; i++) {
+      const a = (i + 0.5) * ((2 * Math.PI) / COUNT) - Math.PI / 2;
+      if (Math.cos(a) <= 0.02) continue;
+      const xc = r * Math.sin(a), hw = (W_OUT / 2) * Math.cos(a);
+      g += draw(xc - hw, xc + hw);
+    }
+    return g;
+  }
+  const sub = (x, y, s) => t(x, y, s, { size: 12, fill: MUTE, anchor: 'middle' });
+
+  // ── 第一行：现在 ──
+  const t1 = 74;
+  body += t(30, 40, '现在：收着的时候，柱子底下多出一圈', { size: 16, bold: true });
+  const sx0 = 40, ex1 = 320, ex2 = 630;
+  /** 伸出去那一幅只画右半边（对称），左边在柱子边上打断 */
+  const brk = (E) => pline([E(-COLLAR - 6, 4), E(-COLLAR + 4, -20), E(-COLLAR - 8, -44), E(-COLLAR + 2, -H - 4)], INK, 1);
+  {
+    const { g, X, Y } = sec(sx0, t1, (X, Y) => {
+      // 凸出来的那一圈：收着的那一束外面到出口外壳
+      return poly([{ x: X(R_OUT), y: Y(capTop) }, { x: X(COLLAR), y: Y(capTop) }, { x: X(COLLAR), y: Y(floorY) }, { x: X(R_OUT), y: Y(floorY) }], 'none', KEY, 1.6, ' stroke-dasharray="4 3"');
+    });
+    body += g + sub(sx0 + 115 * k, t1 - 10, '剖面 · 收着');
+    void X; void Y;
+  }
+  const bundleTop = C.tailHeight(0);
+  {
+    const E = elev(ex1, t1);
+    body += sub(ex1, t1 - 10, '立面 · 收着');
+    body += rect(E, -CORE_R, YT, CORE_R, bundleTop, PART, HAIR, 1);
+    body += rect(E, -R_OUT, bundleTop, R_OUT, capTop, PAPER, INK, 1.2);
+    body += rect(E, -COLLAR, capTop, COLLAR, floorY, BUMP, KEY, 1.6);
+    body += frontBands(E, COLLAR, (a, b) => rect(E, a, 0, b, -H, '#efe9e3', MUTE, 0.6));
+    body += dim(E(-R_OUT, 400), E(R_OUT, 400), `⌀${f(2 * R_OUT)}`);
+    body += dim(E(-COLLAR, floorY - 18), E(COLLAR, floorY - 18), `⌀${f(2 * COLLAR)}`, { below: true });
+    body += t(E(COLLAR, 0).x + 12, E(0, -20).y, `多出 ${f(COLLAR - R_OUT)}`, { size: 12, fill: KEY });
+  }
+  {
+    const E = elev(ex2, t1);
+    body += sub(ex2, t1 - 10, '立面 · 伸出去');
+    const tail = C.tailHeight(E_MAX);
+    body += rect(E, -CORE_R, YT, CORE_R, tail, PART, HAIR, 1);
+    body += rect(E, -R_OUT, tail, R_OUT, capTop, PAPER, INK, 1.2);
+    body += rect(E, -COLLAR, capTop, COLLAR, floorY, BUMP, KEY, 1.6);
+    body += rect(E, -COLLAR - 2, 0, TIP_FAR, -H, GFILL, GREEN, 1.2);
+    body += line(E(-COLLAR - 2, 0.6), E(TIP_FAR, 0.6), GREEN, 2.4) + brk(E);
+    body += line(E(0, YT - 10), E(0, floorY - 10), MUTE, 0.7, ' stroke-dasharray="10 3 2 3"');
+    body += t(E(TIP_FAR, 0).x, E(0, floorY - 34).y, '伸出去以后，凸起大半被台面挡住，看得见的是台面上下那两道', { size: 12, fill: MUTE, anchor: 'end' });
+  }
+
+  // ── 第二行：改成 ──
+  const t2 = t1 + rowH + 86;
+  body += t(30, t2 - 34, '改成：外面套一个直筒，弯藏在里面', { size: 16, bold: true });
+  {
+    const { g } = sec(sx0, t2, (X, Y) => {
+      let gg = '';
+      // 布筒：从收着的链子顶上垂到出口外壳上沿
+      gg += line({ x: X(CORE_R), y: Y(SLEEVE.top) }, { x: X(SLEEVE.R), y: Y(SLEEVE.top) }, INK, 1.4);
+      gg += line({ x: X(SLEEVE.R), y: Y(SLEEVE.top) }, { x: X(SLEEVE.R), y: Y(capTop) }, INK, 2);
+      // 端盖：收回时堵在口里
+      gg += poly([{ x: X(X_EXIT), y: Y(0) }, { x: X(SLEEVE.R), y: Y(0) }, { x: X(SLEEVE.R), y: Y(-H) }, { x: X(X_EXIT), y: Y(-H) }], CAPF, INK, 1);
+      return gg;
+    });
+    body += g + sub(sx0 + 115 * k, t2 - 10, '剖面 · 收着');
+    const X = (x) => sx0 + (x + 15) * k;
+    const Y = (y) => t2 + (YT - y) * k;
+    const lab2 = (pt, at, s2) => line(pt, { x: at.x - 3, y: at.y - 4 }, MUTE, 0.6) + t(at.x, at.y, s2, { size: 12 });
+    body += lab2({ x: X(SLEEVE.R), y: Y(300) }, { x: X(SLEEVE.R) + 26, y: Y(330) }, '布筒');
+    body += lab2({ x: X(SLEEVE.R) - 2, y: Y(-30) }, { x: X(SLEEVE.R) + 26, y: Y(-6) }, '端盖');
+  }
+  {
+    const E = elev(ex1, t2);
+    body += sub(ex1, t2 - 10, '立面 · 收着');
+    body += rect(E, -CORE_R, YT, CORE_R, SLEEVE.top, PART, HAIR, 1);
+    body += rect(E, -SLEEVE.R, SLEEVE.top, SLEEVE.R, capTop, PAPER, INK, 1.2);
+    for (const x of [-0.62, -0.2, 0.25, 0.66]) body += line(E(x * SLEEVE.R, SLEEVE.top - 4), E(x * SLEEVE.R, capTop + 4), HAIR, 0.6);
+    body += rect(E, -SLEEVE.R, capTop, SLEEVE.R, floorY, PART, INK, 1.2);
+    body += frontBands(E, SLEEVE.R, (a, b) => rect(E, a, 0, b, -H, CAPF, MUTE, 0.6));
+    body += dim(E(-SLEEVE.R, 400), E(SLEEVE.R, 400), `⌀${f(2 * SLEEVE.R)}`);
+    body += dim(E(-SLEEVE.R, floorY - 18), E(SLEEVE.R, floorY - 18), `⌀${f(2 * SLEEVE.R)}`, { below: true });
+    body += t(E(SLEEVE.R, 0).x + 12, E(0, 250).y, '布', { size: 12 });
+    body += t(E(SLEEVE.R, 0).x + 12, E(0, -12).y, '硬壳', { size: 12 });
+    body += t(E(SLEEVE.R, 0).x + 12, E(0, -12).y + 16, '端盖堵在口里', { size: 12, fill: MUTE });
+  }
+  {
+    const E = elev(ex2, t2);
+    body += sub(ex2, t2 - 10, '立面 · 伸出去');
+    body += rect(E, -CORE_R, YT, CORE_R, SLEEVE.top, PART, HAIR, 1);
+    body += rect(E, -SLEEVE.R, SLEEVE.top, SLEEVE.R, capTop, PAPER, INK, 1.2);
+    for (const x of [-0.62, -0.2, 0.25, 0.66]) body += line(E(x * SLEEVE.R, SLEEVE.top - 4), E(x * SLEEVE.R, capTop + 4), HAIR, 0.6);
+    body += rect(E, -SLEEVE.R, capTop, SLEEVE.R, floorY, PART, INK, 1.2);
+    const far = TIP_FAR + SLEEVE.cap;
+    body += rect(E, -COLLAR - 2, 0, far, -H, GFILL, GREEN, 1.2);
+    body += line(E(-COLLAR - 2, 0.6), E(far, 0.6), GREEN, 2.4) + brk(E);
+    body += rect(E, TIP_FAR, 0, far, -H, CAPF, INK, 0.8);
+    body += line(E(0, YT - 10), E(0, floorY - 10), MUTE, 0.7, ' stroke-dasharray="10 3 2 3"');
+    body += t(E(far, 0).x, E(0, floorY - 34).y, '台面从筒壁平着出来，和筒成一个直角', { size: 12, fill: MUTE, anchor: 'end' });
+    body += t(E(far, 0).x + 8, E(0, -30).y, '端盖', { size: 12, fill: MUTE });
+  }
+  {
+    // 平面（在台面下 30 mm 处横着剖开，看四分之一）：前两条伸出去，后三条收着
+    const kp = 0.7, cx = 1050, cy = t2 + 30;
+    const S = (p) => ({ x: cx + p.x * kp, y: cy + p.y * kp });
+    body += t(cx - 10, t2 - 10, '平面 · 出口那一圈', { size: 12, fill: MUTE });
+    const arc = (r, a0, a1, n = 24) => Array.from({ length: n + 1 }, (_, i) => S(rot({ x: r, y: 0 }, a0 + ((a1 - a0) * i) / n)));
+    const A0 = -0.05, A1 = Math.PI / 2 + 0.05;
+    body += poly([S({ x: 0, y: 0 }), ...arc(SLEEVE.R, A0, A1)], PART, INK, 1);
+    body += poly([S({ x: 0, y: 0 }), ...arc(R_OUT, A0, A1)], PAPER, HAIR, 0.8);
+    body += poly([S({ x: 0, y: 0 }), ...arc(CORE_R, A0, A1)], PART, HAIR, 0.8);
+    const hw = halfW(-30);
+    const step = (2 * Math.PI) / COUNT;
+    for (let j = 0; j < 5; j++) {
+      const a = (j + 0.5) * step;
+      const out = j < 2;
+      const reach = out ? 260 : 0;
+      const tip = X_EXIT + reach;
+      const band = [{ x: R_OUT, y: -hw }, { x: tip, y: -hw }, { x: tip, y: hw }, { x: R_OUT, y: hw }].map((p) => S(rot(p, a)));
+      body += poly(band, out ? GFILL : PAPER, out ? GREEN : INK, 0.9);
+      const cap = [{ x: tip, y: -hw }, { x: tip + SLEEVE.cap, y: -hw }, { x: tip + SLEEVE.cap, y: hw }, { x: tip, y: hw }].map((p) => S(rot(p, a)));
+      body += poly(cap, CAPF, INK, 0.9);
+      if (out) {
+        // 口：伸出去以后留下链子截面那么大的一个口，链子从里面穿过
+        const o = [{ x: SLEEVE.R - 2, y: -hw - 1 }, { x: SLEEVE.R, y: -hw - 1 }, { x: SLEEVE.R, y: hw + 1 }, { x: SLEEVE.R - 2, y: hw + 1 }].map((p) => S(rot(p, a)));
+        body += poly(o, PAPER, INK, 0.6);
+      }
+    }
+    const pt0 = S(rot({ x: X_EXIT + 260 + SLEEVE.cap, y: 0 }, 0.5 * step));
+    body += t(pt0.x + 8, pt0.y - 6, '伸出去：端盖跟着走', { size: 12, fill: MUTE });
+    const pc = S(rot({ x: SLEEVE.R, y: 0 }, 3.5 * step));
+    body += line(pc, { x: pc.x + 70, y: pc.y + 40 }, MUTE, 0.6) + t(pc.x + 74, pc.y + 44, '收着：端盖堵住口', { size: 12, fill: MUTE });
+  }
+  body += t(30, HGT - 18, `示意 · 尺寸按 Lab 2-15 · 单位 mm · 浅橙 = 收着时多出来的那一圈 · 套筒以后两台都收着时人肩膀那一高度离旁边那台从 ${f(C.shoulderClearance(R_OUT))} 变成 ${f(C.shoulderClearance(SLEEVE.R))} · 没有做过样件`, { size: 12, fill: MUTE });
+  return { svg: wrap(body, W, HGT), W, HGT };
+}
+
 function wrap(body, W, HGT) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${r0(W)}" height="${r0(HGT)}" viewBox="0 0 ${r0(W)} ${r0(HGT)}"><rect width="100%" height="100%" fill="${PAPER}"/>${body}</svg>`;
 }
 
-const sheets = { 'chain-section': sheetSection(), 'chain-link': sheetLink(), 'chain-forms': sheetForms(), 'chain-parts': sheetParts() };
+const sheets = { 'chain-section': sheetSection(), 'chain-link': sheetLink(), 'chain-forms': sheetForms(), 'chain-parts': sheetParts(), 'chain-exit': sheetExit() };
 for (const [name, s] of Object.entries(sheets)) writeFileSync(join(OUT, `${name}.svg`), s.svg);
 
 const require = createRequire(import.meta.url);

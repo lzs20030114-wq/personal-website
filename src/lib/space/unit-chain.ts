@@ -277,3 +277,38 @@ export function drive(r: number = PARTS.PINION_R) {
     stall: PARTS.MOTOR_STALL / (r / 1000),
   };
 }
+
+// ── 收起时看不出弯（2026-12-16 作者：竖着转成横着的那一下，垂着的时候不想看出一个凸起） ────────
+
+/**
+ * 弯本身去不掉：链节 65 厚，从竖着转成横着要占一圈地方，加上两只滚轮和出口外壳，
+ * 收着时这一圈比上面那一束链子大出 COLLAR − R_OUT，在柱子底下凸出来。
+ * 做法是把它藏起来：外面套一个直上直下的筒，半径就是出口那一圈。
+ *   上面一截是布筒，从收着的链子顶上垂到出口外壳上沿；
+ *   下面一截是出口那一圈硬壳：二十个和链子截面一样大的口，口与口之间是固定的壁；
+ *   每根链子最外那一节装一个端盖，外面做成筒面的弧，收回时正好堵在自己那个口里，
+ *   伸出去时它就是台面外缘那一头。台面的布从口上沿和外壳之间那道缝里过。
+ * 都是方案，没有做过样件。
+ */
+export const SLEEVE = {
+  R: COLLAR,
+  /** 布筒上沿（台面顶面以上）：收着的链子最上面再高 10 */
+  top: tailHeight(0) + 10,
+  /** 布筒下摆 = 出口外壳上沿（盖住上滚轮） */
+  hem: ROLLER_D + 4,
+  /** 硬壳下沿 = 底板底面 */
+  bottom: -H - 22,
+  /** 口比链子截面每边大多少 */
+  clear: 1,
+  /** 端盖厚：收回时从链子外端补到筒面 */
+  cap: COLLAR - X_EXIT,
+} as const;
+
+/** 筒上两个口之间那块固定的壁有多宽（口的上沿、下沿处） */
+export function sleeveWall() {
+  const pitch = (2 * Math.PI * SLEEVE.R) / COUNT;
+  return { pitch, top: pitch - W_OUT - 2 * SLEEVE.clear, bottom: pitch - W_IN - 2 * SLEEVE.clear };
+}
+
+/** 两台都收着时，人从中间走过，肩膀那一高度离旁边那台还剩多少（柱子半径 r） */
+export const shoulderClearance = (r: number) => CHAIN.HALF_PITCH - r - CHAIN.BODY;
