@@ -16,7 +16,7 @@
     "bendR": 26.1,
     "xBend": 155.1,
     "xExit": 175.1,
-    "collar": 180.1
+    "collar": 185.1
   },
   "reach": {
     "eMax": 440,
@@ -32,8 +32,8 @@
   "pass": {
     "halfPitch": 415,
     "body": 220,
-    "collar": 180.1,
-    "clearance": 14.9
+    "collar": 185.1,
+    "clearance": 9.9
   },
   "loads": {
     "moment": 21.6,
@@ -222,5 +222,71 @@
   "motors": {
     "unit": 20,
     "room": 1280
+  },
+  "parts": {
+    "linkVolume": 9391,
+    "mass": [
+      {
+        "key": "pa12",
+        "zh": "尼龙 PA12（打印）",
+        "link": 11.5,
+        "chain": 0.31,
+        "unit": 6.2,
+        "room": 396
+      },
+      {
+        "key": "pa-gf",
+        "zh": "玻纤增强尼龙（注塑）",
+        "link": 14.7,
+        "chain": 0.4,
+        "unit": 8,
+        "room": 510
+      },
+      {
+        "key": "al",
+        "zh": "铝合金",
+        "link": 27.3,
+        "chain": 0.74,
+        "unit": 14.8,
+        "room": 944
+      }
+    ],
+    "play": [
+      {
+        "clearance": 0.05,
+        "deg": 0.044,
+        "droop": 3.9
+      },
+      {
+        "clearance": 0.1,
+        "deg": 0.088,
+        "droop": 7.8
+      },
+      {
+        "clearance": 0.2,
+        "deg": 0.176,
+        "droop": 15.6
+      },
+      {
+        "clearance": 0.3,
+        "deg": 0.264,
+        "droop": 23.4
+      }
+    ],
+    "checks": {
+      "pinSafety": 12.8,
+      "stopPressure": 4.8,
+      "pinBearing": 3.3,
+      "rollerSafety": 2.8
+    },
+    "drive": {
+      "force": 13.1,
+      "speed": 104,
+      "free": 207,
+      "stall": 26.2,
+      "retract": 4.2,
+      "extend": 2.1
+    },
+    "perM2": 11.6
   }
 }

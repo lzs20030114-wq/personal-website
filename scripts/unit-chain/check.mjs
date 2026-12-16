@@ -46,6 +46,20 @@ const rows = [
 ];
 
 const L = C.loads(C.E_MAX);
+// 零件与材料（12-16 作者问材料与结构后加）：一节链节按真的零件估体积与重量，几处零件的余量，电机推多快
+const chk = C.partChecks();
+const dr = C.drive();
+const parts = {
+  linkVolume: Math.round(C.linkVolume()),
+  mass: C.MATERIALS.map((m) => {
+    const x = C.chainMass(m.rho);
+    return { key: m.key, zh: m.zh, link: r1(x.link), chain: Math.round(x.chain * 100) / 100, unit: r1(x.unit), room: Math.round(x.room) };
+  }),
+  play: [0.05, 0.1, 0.2, 0.3].map((c) => ({ clearance: c, deg: Math.round(C.playDeg(c) * 1000) / 1000, droop: r1(C.droop(C.E_MAX, C.playDeg(c))) })),
+  checks: { pinSafety: r1(chk.pinSafety), stopPressure: r1(chk.stopPressure), pinBearing: r1(chk.pinBearing), rollerSafety: r1(chk.rollerSafety) },
+  drive: { force: r1(dr.force), speed: Math.round(dr.speed), free: Math.round(dr.free), stall: r1(dr.stall), retract: r1(C.E_MAX / dr.speed), extend: r1(C.E_MAX / dr.free) },
+  perM2: r1(C.chainMass(1.36).room / (6.64 * 6.64)),
+};
 const out = {
   note: '链子做法的核对（方案，没有样件）。单位毫米、牛顿。力是一只 5 kg 的猫（49 N）站在最远的外端时的静力平衡估算；链节间隙是估的。',
   link: { H: CHAIN.H, P: CHAIN.P, wIn: r1(C.W_IN), wOut: r1(C.W_OUT), bendDeg: CHAIN.BEND, links: C.LINKS, chainLength: C.LINKS * CHAIN.P },
@@ -62,6 +76,7 @@ const out = {
   speed,
   rows,
   motors: C.MOTORS,
+  parts,
 };
 writeFileSync(join(OUT, 'chain-check.json'), JSON.stringify(out, null, 2) + '\n');
 
@@ -73,4 +88,5 @@ console.log('受力（猫站最远外端）', out.loads);
 console.log('带与带之间', out.gaps, '接到旁边那台够得着的带', out.midline.length);
 console.log('轮廓', outlines.filter((o) => o.ok).length, '/ 13', outlines.filter((o) => !o.ok).map((o) => o.zh));
 console.log('两层', twoLayer, '速度（mm/s，照 2-15 时长）', speed);
+console.log('零件与材料', JSON.stringify(parts, null, 1));
 console.table(rows.map((r) => ({ 做法: r.name, 外缘离中心: r.tip.join('–'), 最远比最近: r.ratio, 十三种轮廓: r.outlines, 每台每层要控制的件: r.actuators })));

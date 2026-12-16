@@ -2,10 +2,11 @@
 //   chain-section  一条带的剖面在上、四分之一平面在下，三个时刻：全部收回 · 伸出一半 · 伸到最远
 //   chain-link     链节：直着下沿抵住 · 往上弯张开 · 往下弯抵住；横截面；收起时二十根拼成一圈；受力
 //   chain-forms    同一台单元伸成的几种轮廓、让路、两台接上，和伞式、引擎里的键对照
+//   chain-parts    一节链节的三视图、为什么伸出去不会垂下来、出口与驱动、用什么做（12-16 作者问材料与结构后加）
 //
 //   npx vite-node scripts/unit-chain/draft.mjs [输出目录]
 //
-// 写出 <输出目录>/chain-{section,link,forms}.{svg,png}（默认 项目二_单元成形的实现办法/）。
+// 写出 <输出目录>/chain-{section,link,forms,parts}.{svg,png}（默认 项目二_单元成形的实现办法/）。
 // 几何全取 src/lib/space/unit-chain.ts；对照那几行读 check.mjs 写的 chain-check.json（先跑它）。
 // 画的是方案示意，尺寸按 Lab 2-15，没有做过样件；力是静力平衡的估算。出图原则见 CLAUDE.md。
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -21,8 +22,12 @@ const OUT = process.argv[2] ?? join(here, '../../项目二_单元成形的实现
 mkdirSync(OUT, { recursive: true });
 const CHECK = JSON.parse(readFileSync(join(OUT, 'chain-check.json'), 'utf8'));
 const FONT = `font-family="'Noto Sans CJK SC','PingFang SC','Source Han Sans SC','WenQuanYi Zen Hei',sans-serif"`;
-const { CHAIN, R_IN, R_OUT, W_IN, W_OUT, BEND_R, X_BEND, X_EXIT, COLLAR, E_MAX, LINKS, TIP_FAR } = C;
-const { H, P, CORE_R, COUNT } = CHAIN;
+const { CHAIN, R_IN, R_OUT, W_IN, W_OUT, BEND_R, X_BEND, X_EXIT, COLLAR, E_MAX, LINKS, TIP_FAR, ROLLER_TOP, ROLLER_BOTTOM, PARTS } = C;
+const { H, P, CORE_R, COUNT, ROLLER_D } = CHAIN;
+const RR = ROLLER_D / 2;
+/** 电机竖放在小齿轮正上方：径向 10、切向 12、高 26（截面 10 × 12 的微型减速电机） */
+const MOTOR_X = R_IN - PARTS.PINION_R;
+const PINION_Y = BEND_R + 20;
 const GFILL = '#e2eee7';
 const PART = '#eeeae1';
 const f = (v) => (Math.round(v * 10) / 10).toString();
@@ -58,7 +63,7 @@ const rot = (p, a) => ({ x: p.x * Math.cos(a) - p.y * Math.sin(a), y: p.x * Math
 
 // ── 一条带的剖面（毫米 → 像素：x 往右、y 朝上） ───────────────────────────────
 const SX = { left: 70, right: 650, bottom: -100, top: 575 };
-function section(e, ox, oy, k, labels) {
+function section(e, ox, oy, k, labels, opt = {}) {
   const X = (x) => ox + (x + SX.left) * k;
   const Y = (y) => oy + (SX.top - y) * k;
   const P2 = (p) => ({ x: X(p.x), y: Y(p.y) });
@@ -70,27 +75,31 @@ function section(e, ox, oy, k, labels) {
   g += poly([P2({ x: 0, y: -H - 13 }), P2({ x: CORE_R, y: -H - 13 }), P2({ x: CORE_R, y: SX.top - 8 }), P2({ x: 0, y: SX.top - 8 })], PART, HAIR, 1);
   g += pline([P2({ x: 0, y: SX.top - 8 }), P2({ x: CORE_R * 0.35, y: SX.top - 2 }), P2({ x: CORE_R * 0.65, y: SX.top - 12 }), P2({ x: CORE_R, y: SX.top - 6 })], MUTE, 0.8);
   // 底板、外侧导槽、内侧的肩、出口上面的盖与两只滚轮
-  g += poly([P2({ x: CORE_R, y: -H - 13 }), P2({ x: COLLAR, y: -H - 13 }), P2({ x: COLLAR, y: -H - 5 }), P2({ x: CORE_R, y: -H - 5 })], PART, INK, 1);
+  g += poly([P2({ x: CORE_R, y: -H - 22 }), P2({ x: COLLAR, y: -H - 22 }), P2({ x: COLLAR, y: -H - 18 }), P2({ x: CORE_R, y: -H - 18 })], PART, INK, 1);
   const c = { x: X_BEND, y: BEND_R };
   const ro = BEND_R + H + 3;
   const outer = Array.from({ length: 19 }, (_, i) => {
     const a = Math.PI + (i / 18) * (Math.PI / 2);
     return P2({ x: c.x + ro * Math.cos(a), y: c.y + ro * Math.sin(a) });
   });
-  g += pline([P2({ x: R_IN - 3, y: BEND_R + 2 * P + 6 }), ...outer, P2({ x: X_EXIT, y: -H - 3 })], INK, 2);
+  g += pline([P2({ x: R_IN - 3, y: BEND_R + 2 * P + 6 }), ...outer, P2({ x: X_EXIT - RR - 1.5, y: -H - 3 })], INK, 2);
   const ri = BEND_R - 2.5;
   const shoulder = [P2(c), ...Array.from({ length: 13 }, (_, i) => {
     const a = Math.PI / 2 + Math.PI / 2 + (i / 12) * (Math.PI / 2); // 180° → 270°
     return P2({ x: c.x + ri * Math.cos(a), y: c.y + ri * Math.sin(a) });
   })];
   g += poly(shoulder, PART, INK, 1);
-  g += poly([P2({ x: X_BEND - 1, y: 1.5 }), P2({ x: COLLAR, y: 1.5 }), P2({ x: COLLAR, y: 11 }), P2({ x: X_BEND - 1, y: 11 })], PART, INK, 1);
-  g += circ(P2({ x: X_BEND + 5, y: 6.5 }), 4.2 * k, PAPER, INK, 1);
-  g += circ(P2({ x: X_EXIT - 5, y: -H - 6.5 }), 4.2 * k, PAPER, INK, 1);
+  // 出口外壳：上面一块盖住上滚轮，前面一片挡板分上下两截（中间让链子过），下滚轮坐在底板上
+  g += poly([P2({ x: X_BEND - RR - 3, y: 2 * RR + 1 }), P2({ x: COLLAR, y: 2 * RR + 1 }), P2({ x: COLLAR, y: 2 * RR + 4 }), P2({ x: X_BEND - RR - 3, y: 2 * RR + 4 })], PART, INK, 1);
+  g += poly([P2({ x: COLLAR - 2, y: 1.5 }), P2({ x: COLLAR, y: 1.5 }), P2({ x: COLLAR, y: 2 * RR + 4 }), P2({ x: COLLAR - 2, y: 2 * RR + 4 })], PART, INK, 1);
+  g += poly([P2({ x: COLLAR - 2, y: -H - 18 }), P2({ x: COLLAR, y: -H - 18 }), P2({ x: COLLAR, y: -H - 1.5 }), P2({ x: COLLAR - 2, y: -H - 1.5 })], PART, INK, 1);
+  g += circ(P2(ROLLER_TOP), RR * k, PAPER, INK, 1) + circ(P2(ROLLER_TOP), 1.2 * k, INK, 'none', 0);
+  g += circ(P2(ROLLER_BOTTOM), RR * k, PAPER, INK, 1) + circ(P2(ROLLER_BOTTOM), 1.2 * k, INK, 'none', 0);
   // 电机与齿轮
-  g += poly([P2({ x: CORE_R + 3, y: BEND_R + 46 }), P2({ x: R_IN - 8, y: BEND_R + 46 }), P2({ x: R_IN - 8, y: BEND_R + 112 }), P2({ x: CORE_R + 3, y: BEND_R + 112 })], PART, INK, 1);
-  g += line(P2({ x: R_IN - 8, y: BEND_R + 26 }), P2({ x: R_IN - 8, y: BEND_R + 46 }), INK, 1);
-  g += circ(P2({ x: R_IN - 6, y: BEND_R + 20 }), 6 * k, PAPER, INK, 1);
+  const MX = MOTOR_X;
+  g += poly([P2({ x: MX - 5, y: PINION_Y + 9 }), P2({ x: MX + 5, y: PINION_Y + 9 }), P2({ x: MX + 5, y: PINION_Y + 35 }), P2({ x: MX - 5, y: PINION_Y + 35 })], PART, INK, 1);
+  g += poly([P2({ x: MX - 3, y: PINION_Y + 6 }), P2({ x: MX + 3, y: PINION_Y + 6 }), P2({ x: MX + 2, y: PINION_Y + 9 }), P2({ x: MX - 2, y: PINION_Y + 9 })], PART, INK, 0.8);
+  g += circ(P2({ x: MX, y: PINION_Y }), PARTS.PINION_R * k, PAPER, INK, 1) + circ(P2({ x: MX, y: PINION_Y }), 0.9 * k, INK, 'none', 0);
   // 链节
   for (let i = 0; i < LINKS; i++) {
     const q = C.linkQuad(pins, i);
@@ -115,6 +124,7 @@ function section(e, ox, oy, k, labels) {
   if (cut > 0) g += pline(skin.slice(0, cut + 1).map(P2), GREEN, 2.6);
   g += pline(skin.slice(Math.max(0, cut)).map(P2), INK, 1.2);
   // 尺寸
+  if (opt.dims === false) return g;
   if (e > 0) {
     g += dim(P2({ x: X_EXIT, y: -H - 32 }), P2({ x: tipX, y: -H - 32 }), f(e), { below: true });
     g += dim(P2({ x: 0, y: -H - 56 }), P2({ x: tipX, y: -H - 56 }), f(tipX), { below: true });
@@ -126,12 +136,12 @@ function section(e, ox, oy, k, labels) {
   if (labels) {
     const lab = (at, to, s, anchor = 'start') => line(P2(at), P2(to), MUTE, 0.6) + t(X(to.x) + (anchor === 'end' ? -3 : 3), Y(to.y) + 4, s, { size: 11, fill: MUTE, anchor });
     g += lab({ x: CORE_R * 0.5, y: 420 }, { x: -60, y: 470 }, '吊杆');
-    g += lab({ x: CORE_R + 8, y: BEND_R + 90 }, { x: -60, y: 220 }, '电机');
-    g += lab({ x: R_IN - 8, y: BEND_R + 20 }, { x: -60, y: 120 }, '齿轮');
+    g += lab({ x: MOTOR_X - 3, y: PINION_Y + 25 }, { x: -60, y: 220 }, '电机');
+    g += lab({ x: MOTOR_X - 3, y: PINION_Y }, { x: -60, y: 120 }, '齿轮');
     g += lab({ x: R_OUT - 20, y: 330 }, { x: 230, y: 380 }, '链子');
     g += lab({ x: R_OUT + 2, y: 280 }, { x: 230, y: 300 }, '布');
     g += lab({ x: X_BEND - 30, y: -20 }, { x: 260, y: 150 }, '弯道');
-    g += lab({ x: X_EXIT - 8, y: 8 }, { x: 290, y: 80 }, '出口');
+    g += lab({ x: X_EXIT + 4, y: 2 * RR + 3 }, { x: 290, y: 80 }, '出口');
   }
   return g;
 }
@@ -306,14 +316,14 @@ function sheetLink() {
       const a = (i * 2 * Math.PI) / COUNT;
       const trap = [{ x: R_IN, y: -W_IN / 2 }, { x: R_OUT, y: -W_OUT / 2 }, { x: R_OUT, y: W_OUT / 2 }, { x: R_IN, y: W_IN / 2 }].map((p) => S(rot(p, a)));
       body += poly(trap, PAPER, INK, 0.8);
-      const m = [{ x: CORE_R + 3, y: -5 }, { x: R_IN - 6, y: -5 }, { x: R_IN - 6, y: 5 }, { x: CORE_R + 3, y: 5 }].map((p) => S(rot(p, a + Math.PI / COUNT)));
+      const m = [{ x: MOTOR_X - 5, y: -6 }, { x: MOTOR_X + 5, y: -6 }, { x: MOTOR_X + 5, y: 6 }, { x: MOTOR_X - 5, y: 6 }].map((p) => S(rot(p, a)));
       body += poly(m, PART, INK, 0.6);
     }
     body += circ(c, (R_OUT + 2.4) * kk, 'none', GREEN, 2.2);
     body += dim(S({ x: -R_OUT, y: -R_OUT - 22 }), S({ x: R_OUT, y: -R_OUT - 22 }), `⌀${f(2 * R_OUT)}`, { below: true });
     body += t(c.x, c.y + 4, `⌀${2 * CORE_R}`, { size: 11, fill: MUTE, anchor: 'middle' });
     body += t(c.x + R_OUT * kk + 10, c.y - 52, '电机', { size: 12, fill: MUTE });
-    body += line(S(rot({ x: R_IN - 12, y: 0 }, Math.PI / 4 + Math.PI / COUNT)), { x: c.x + R_OUT * kk + 8, y: c.y - 56 }, MUTE, 0.6);
+    body += line(S(rot({ x: MOTOR_X, y: 0 }, (4 * 2 * Math.PI) / COUNT)), { x: c.x + R_OUT * kk + 8, y: c.y - 56 }, MUTE, 0.6);
   }
   // F 受力：猫站在最远的外端
   const fy = 486;
@@ -329,11 +339,11 @@ function sheetLink() {
     body += poly([S({ x: X_BEND, y: 0 }), S({ x: X_EXIT, y: 0 }), S({ x: X_EXIT, y: -H }), S({ x: X_BEND, y: -H })], PAPER, INK, 1);
     body += poly([S({ x: X_EXIT, y: 0 }), S({ x: tip, y: 0 }), S({ x: tip, y: -H }), S({ x: X_EXIT, y: -H })], GFILL, GREEN, 1.2);
     for (let s = X_EXIT; s < tip - 1; s += P) body += line(S({ x: s, y: -H }), S({ x: s, y: -H + 10 }), KEY, 1.6);
-    body += circ(S({ x: X_BEND + 5, y: 6.5 }), 4.2 * kk, PAPER, INK, 1);
-    body += circ(S({ x: X_EXIT - 5, y: -H - 6.5 }), 4.2 * kk, PAPER, INK, 1);
+    body += circ(S(ROLLER_TOP), RR * kk, PAPER, INK, 1);
+    body += circ(S(ROLLER_BOTTOM), RR * kk, PAPER, INK, 1);
     const L = CHECK.loads;
-    body += arrow(S({ x: X_BEND + 5, y: 60 }), S({ x: X_BEND + 5, y: 14 }), INK, 1.6) + t(X(X_BEND + 5) - 8, Y(52), `上滚轮 ${(L.topRoller / 1000).toFixed(2)} kN`, { size: 12, anchor: 'end' });
-    body += arrow(S({ x: X_EXIT - 5, y: -H - 60 }), S({ x: X_EXIT - 5, y: -H - 14 }), INK, 1.6) + t(X(X_EXIT - 5) - 8, Y(-H - 52), `下滚轮 ${(L.bottomRoller / 1000).toFixed(2)} kN`, { size: 12, anchor: 'end' });
+    body += arrow(S({ x: X_BEND, y: 66 }), S({ x: X_BEND, y: 2 * RR + 2 }), INK, 1.6) + t(X(X_BEND) - 8, Y(58), `上滚轮 ${(L.topRoller / 1000).toFixed(2)} kN`, { size: 12, anchor: 'end' });
+    body += arrow(S({ x: X_EXIT, y: -H - 70 }), S({ x: X_EXIT, y: -H - 2 * RR - 2 }), INK, 1.6) + t(X(X_EXIT) - 8, Y(-H - 62), `下滚轮 ${(L.bottomRoller / 1000).toFixed(2)} kN`, { size: 12, anchor: 'end' });
     body += arrow(S({ x: tip - 8, y: 55 }), S({ x: tip - 8, y: 2 }), GREEN, 1.8) + t(X(tip - 8) + 8, Y(44), `${CHAIN.CAT} N`, { size: 12, fill: GREEN });
     // 出口外第一个关节：上面销子受拉、下面抵住受压
     const jx = X_EXIT + P;
@@ -469,11 +479,282 @@ function sheetForms() {
   return { svg: wrap(body, W, HGT), W, HGT };
 }
 
+// ── 零件图：一节链节三视图 · 为什么不垂下来 · 出口与驱动 · 用什么做 ──────────────
+// （2026-12-16 作者「它有可行性吗？具体应该用什么材料或者是什么结构？」）
+const PD = PARTS.KNUCKLE_D / 2; // 销子中心在顶面下面多深（= 套筒半径）
+/** 一节链节侧面的外轮廓（局部：x 沿带 0..P，y 朝上，顶面 y = 0，销子在 (0, −PD) 与 (P, −PD)） */
+function linkOutline() {
+  const pts = [];
+  const arc = (cx, a0, a1, n = 10) => {
+    for (let i = 0; i <= n; i++) {
+      const a = a0 + ((a1 - a0) * i) / n;
+      pts.push({ x: cx + PD * Math.cos(a), y: -PD + PD * Math.sin(a) });
+    }
+  };
+  pts.push({ x: 0, y: 0 });
+  arc(P, Math.PI / 2, -Math.PI / 2);
+  pts.push({ x: P, y: -H }, { x: 0, y: -H });
+  arc(0, -Math.PI / 2, -1.5 * Math.PI);
+  return pts;
+}
+const OUTLINE_PTS = linkOutline();
+/** 把一串链节摆好：angles[i] = 第 i 节相对水平转了多少度（正 = 往上），返回每节的局部 → 世界变换 */
+function chainPose(angles) {
+  let pin = { x: 0, y: -PD };
+  let a = 0;
+  return angles.map((da) => {
+    a += (da * Math.PI) / 180;
+    const here = { pin, a };
+    pin = { x: pin.x + P * Math.cos(a), y: pin.y + P * Math.sin(a) };
+    return (q) => {
+      const r = rot({ x: q.x, y: q.y + PD }, here.a);
+      return { x: here.pin.x + r.x, y: here.pin.y + r.y };
+    };
+  });
+}
+/** 画一串真形状的链节（侧面）；S 把局部毫米换成屏幕 */
+function realLinks(angles, S, fills) {
+  const pose = chainPose(angles);
+  let g = '';
+  pose.forEach((tf, i) => {
+    g += poly(OUTLINE_PTS.map((q) => S(tf(q))), fills?.[i] ?? PAPER, INK, 1);
+    g += line(S(tf({ x: 0, y: -H + PARTS.STOP })), S(tf({ x: 0, y: -H })), KEY, 2.6) + line(S(tf({ x: P, y: -H + PARTS.STOP })), S(tf({ x: P, y: -H })), KEY, 2.6);
+  });
+  pose.forEach((tf) => (g += circ(S(tf({ x: 0, y: -PD })), 2.2, INK, 'none', 0) + circ(S(tf({ x: P, y: -PD })), 2.2, INK, 'none', 0)));
+  return { g, pose };
+}
+const halfW = (y) => W_IN / 2 + ((W_OUT - W_IN) / 2) * (1 + y / H); // 横截面上高度 y 处的半宽
+const WALL_N = PARTS.WALL / Math.cos(Math.atan((W_OUT - W_IN) / 2 / H)); // 斜壁的水平厚
+
+function sheetParts() {
+  const W = 1560;
+  const HGT = 1330;
+  let body = '';
+  const lab = (pt, at, s, o = {}) => line(pt, { x: at.x + (o.anchor === 'end' ? 3 : -3), y: at.y - 4 }, MUTE, 0.6) + t(at.x, at.y, s, { size: 12, fill: o.fill ?? INK, anchor: o.anchor ?? 'start' });
+
+  // ── A 一节链节：侧面、剖面 A–A、顶面，三视图对位 ──
+  body += t(30, 36, 'A 一节链节', { size: 16, bold: true });
+  const k = 4;
+  const ax = 190, ay = 128;
+  const S = (q) => ({ x: ax + q.x * k, y: ay - q.y * k });
+  {
+    body += t(S({ x: 10, y: 0 }).x, ay - 52, '侧面', { size: 12, fill: MUTE, anchor: 'middle' });
+    // 前后两节只画一截虚线
+    for (const [x0, x1] of [[-10, 0], [P, P + 10]]) {
+      body += line(S({ x: x0, y: 0 }), S({ x: x1, y: 0 }), MUTE, 0.8, ' stroke-dasharray="3 3"');
+      body += line(S({ x: x0, y: -H }), S({ x: x1, y: -H }), MUTE, 0.8, ' stroke-dasharray="3 3"');
+    }
+    body += poly(OUTLINE_PTS.map(S), PAPER, INK, 1.3);
+    // 空心：顶板 3、底板 4
+    body += line(S({ x: 0, y: -PARTS.TOP }), S({ x: P, y: -PARTS.TOP }), MUTE, 0.8, ' stroke-dasharray="4 3"');
+    body += line(S({ x: 0, y: -H + PARTS.BOTTOM }), S({ x: P, y: -H + PARTS.BOTTOM }), MUTE, 0.8, ' stroke-dasharray="4 3"');
+    // 抵住面
+    for (const x of [0, P]) body += line(S({ x, y: -H + PARTS.STOP }), S({ x, y: -H }), KEY, 3.2);
+    // 销子
+    for (const x of [0, P]) body += circ(S({ x, y: -PD }), (PARTS.PIN_D / 2) * k, INK, 'none', 0);
+    // 齿（和链节一体，在底板下面）
+    const teeth = [];
+    for (let i = 0; i <= 12; i++) teeth.push(S({ x: (P * i) / 12, y: i % 2 ? -H - 1.6 : -H }));
+    body += pline(teeth, INK, 1);
+    // 布与压条
+    body += line(S({ x: -10, y: 0.4 }), S({ x: P + 10, y: 0.4 }), GREEN, 2.6);
+    body += poly([S({ x: 3, y: 0.9 }), S({ x: 17, y: 0.9 }), S({ x: 17, y: 2.4 }), S({ x: 3, y: 2.4 })], PART, INK, 0.8);
+    body += line(S({ x: 10, y: 2.4 }), S({ x: 10, y: -3.5 }), INK, 0.8, ' stroke-dasharray="2 1.5"');
+    // 剖切位置
+    body += line(S({ x: 10, y: 9 }), S({ x: 10, y: -H - 8 }), MUTE, 0.8, ' stroke-dasharray="10 3 2 3"');
+    body += t(S({ x: 10, y: 9 }).x + 4, S({ x: 0, y: 9 }).y + 4, 'A', { size: 11, fill: MUTE });
+    body += t(S({ x: 10, y: -H - 8 }).x + 4, S({ x: 0, y: -H - 8 }).y + 4, 'A', { size: 11, fill: MUTE });
+    body += dim(S({ x: -17, y: 0 }), S({ x: -17, y: -H }), String(H), { side: -6 });
+    // 名字
+    body += lab(S({ x: 4, y: 2 }), { x: 40, y: ay - 18 }, '压条');
+    body += lab(S({ x: -6, y: 0.4 }), { x: 40, y: ay + 6 }, '布', { fill: GREEN });
+    body += lab(S({ x: 0, y: -PD }), { x: 40, y: ay + 36 }, `销子 Ø${PARTS.PIN_D}`);
+    body += lab(S({ x: -1, y: -PD - 3 }), { x: 40, y: ay + 64 }, '套筒');
+    body += lab(S({ x: 0, y: -H + 8 }), { x: 40, y: ay + 228 }, '抵住面', { fill: KEY });
+    body += lab(S({ x: 4, y: -H - 1 }), { x: 40, y: ay + 286 }, '齿');
+  }
+  {
+    // 剖面 A–A：和侧面同高
+    const cx = 470;
+    const T = (z, y) => ({ x: cx + z * k, y: ay - y * k });
+    body += t(cx, ay - 52, '剖面 A–A', { size: 12, fill: MUTE, anchor: 'middle' });
+    body += line(T(-W_OUT / 2 - 8, 0.4), T(W_OUT / 2 + 8, 0.4), GREEN, 2.6);
+    const outer = [T(-W_OUT / 2, 0), T(W_OUT / 2, 0), T(W_IN / 2, -H), T(-W_IN / 2, -H)];
+    const yi0 = -PARTS.TOP, yi1 = -H + PARTS.BOTTOM;
+    const inner = [T(-(halfW(yi0) - WALL_N), yi0), T(halfW(yi0) - WALL_N, yi0), T(halfW(yi1) - WALL_N, yi1), T(-(halfW(yi1) - WALL_N), yi1)];
+    body += `<path d="M${outer.map((p) => `${f(p.x)},${f(p.y)}`).join('L')}Z M${inner.map((p) => `${f(p.x)},${f(p.y)}`).join('L')}Z" fill="#e7e3da" fill-rule="evenodd" stroke="${INK}" stroke-width="1.3"/>`;
+    body += poly([T(-6.5, -H), T(6.5, -H), T(6.5, -H - 1.6), T(-6.5, -H - 1.6)], PAPER, INK, 1);
+    body += poly([T(-6, 0.9), T(6, 0.9), T(6, 2.4), T(-6, 2.4)], PART, INK, 0.8);
+    body += line(T(0, 2.4), T(0, -3.5), INK, 0.8, ' stroke-dasharray="2 1.5"');
+    body += dim(T(-W_OUT / 2, 9), T(W_OUT / 2, 9), f(W_OUT));
+    body += dim(T(-W_IN / 2, -H - 9), T(W_IN / 2, -H - 9), f(W_IN), { below: true });
+    body += lab(T(W_OUT / 2 - 3.5, -24), { x: cx + 110, y: ay + 110 }, `侧壁 ${PARTS.WALL}`);
+    body += lab(T(6, -1.5), { x: cx + 110, y: ay + 22 }, `顶板 ${PARTS.TOP}`);
+    body += lab(T(5, -H + 2), { x: cx + 110, y: ay + 248 }, `底板 ${PARTS.BOTTOM}`);
+    body += lab(T(0, -32), { x: cx + 110, y: ay + 170 }, '空心');
+  }
+  {
+    // 顶面：和侧面左右对位；套筒像门合页那样和前后两节交错
+    const py = 548;
+    const U = (x, z) => ({ x: ax + x * k, y: py + z * k });
+    body += t(U(-PD, 0).x - 8, py - (W_OUT / 2) * k - 14, '顶面', { size: 12, fill: MUTE, anchor: 'end' });
+    const hw = W_OUT / 2, c = 6.25;
+    const ghost = (pts) => poly(pts.map(([x, z]) => U(x, z)), 'none', MUTE, 0.8, ' stroke-dasharray="3 3"');
+    body += ghost([[-PD, -c], [PD, -c], [PD, c], [-PD, c]]); // 前一节的中间套筒
+    body += ghost([[P - PD, -hw], [P + PD, -hw], [P + PD, -c], [P - PD, -c]]) + ghost([[P - PD, c], [P + PD, c], [P + PD, hw], [P - PD, hw]]); // 后一节的两侧套筒
+    const pl = [[-PD, -hw], [-PD, -c], [PD, -c], [PD, c], [-PD, c], [-PD, hw], [P - PD, hw], [P - PD, c], [P + PD, c], [P + PD, -c], [P - PD, -c], [P - PD, -hw]];
+    body += poly(pl.map(([x, z]) => U(x, z)), PAPER, INK, 1.3);
+    body += poly([U(3, -6), U(17, -6), U(17, 6), U(3, 6)], PART, INK, 0.8);
+    for (const x of [0, P]) body += line(U(x, -hw - 4), U(x, hw + 4), INK, 0.9, ' stroke-dasharray="10 3 2 3"');
+    body += line(U(10, -hw - 8), U(10, hw + 8), MUTE, 0.8, ' stroke-dasharray="10 3 2 3"');
+    body += dim(U(0, hw + 10), U(P, hw + 10), String(P), { below: true });
+    body += lab(U(-PD + 0.5, -12), { x: 40, y: py - 40 }, '本节的两侧套筒');
+    body += lab(U(-1, 0), { x: 40, y: py + 6 }, '前一节的中间套筒', { fill: MUTE });
+    body += lab(U(P + 1, 0), { x: U(P, 0).x + 60, y: py + 6 }, '本节的中间套筒');
+    body += t(U(P, 0).x + 60, py - 40, '节距', { size: 12, fill: MUTE });
+    body += line(U(P, -hw - 4), { x: U(P, 0).x + 57, y: py - 44 }, MUTE, 0.6);
+  }
+
+  // ── B 为什么伸出去不会垂下来 ──
+  body += t(720, 36, 'B 为什么伸出去不会垂下来', { size: 16, bold: true });
+  {
+    const kb = 3.2, bx = 800, by = 140;
+    const SB = (q) => ({ x: bx + q.x * kb, y: by - q.y * kb });
+    const n = 5;
+    const { g, pose } = realLinks(Array(n).fill(0), SB, [PART, GFILL, GFILL, GFILL, GFILL]);
+    body += g;
+    body += circ(SB({ x: 0, y: RR }), RR * kb, PAPER, INK, 1) + circ(SB({ x: P, y: -H - RR }), RR * kb, PAPER, INK, 1);
+    body += t(SB({ x: 0, y: 0 }).x - RR * kb - 6, SB({ x: 0, y: RR }).y + 4, '出口', { size: 12, fill: MUTE, anchor: 'end' });
+    const tip = SB({ x: n * P, y: 0 });
+    body += arrow({ x: tip.x - 10, y: tip.y - 64 }, { x: tip.x - 10, y: tip.y - 4 }, GREEN, 1.8) + t(tip.x - 2, tip.y - 52, '猫', { size: 12, fill: GREEN });
+    for (let j = 2; j <= n - 1; j++) {
+      const pt = SB({ x: j * P, y: -PD });
+      body += arrow({ x: pt.x - 4, y: pt.y - 16 }, { x: pt.x - 17, y: pt.y - 16 }, INK, 1.1) + arrow({ x: pt.x + 4, y: pt.y - 16 }, { x: pt.x + 17, y: pt.y - 16 }, INK, 1.1);
+      const bt = SB({ x: j * P, y: -H + 4 });
+      body += arrow({ x: bt.x - 19, y: bt.y + 24 }, { x: bt.x - 4, y: bt.y + 24 }, KEY, 1.3) + arrow({ x: bt.x + 19, y: bt.y + 24 }, { x: bt.x + 4, y: bt.y + 24 }, KEY, 1.3);
+    }
+    body += t(SB({ x: 3 * P, y: 0 }).x, SB({ x: 0, y: -PD }).y - 30, '上面：销子拉住', { size: 12, anchor: 'middle' });
+    body += t(SB({ x: 3 * P, y: 0 }).x, SB({ x: 0, y: -H + 4 }).y + 50, '下面：端面顶住', { size: 12, fill: KEY, anchor: 'middle' });
+    void pose;
+  }
+  {
+    const kb = 2.1, bx = 780, by = 560;
+    const SB = (q) => ({ x: bx + q.x * kb, y: by - q.y * kb });
+    const { g } = realLinks([0, 22.5, 22.5, 22.5, 22.5], SB);
+    body += g;
+    body += t(bx - 10, by + 172, '往上：下面张开，能弯（弯道里就是这样）', { size: 12, fill: MUTE });
+  }
+  {
+    const kb = 2.1, bx = 1230, by = 560;
+    const SB = (q) => ({ x: bx + q.x * kb, y: by - q.y * kb });
+    const { g, pose } = realLinks([0, -10], SB);
+    body += g;
+    const a = pose[0]({ x: P, y: -H });
+    const b = pose[1]({ x: 0, y: -H });
+    const pin = pose[0]({ x: P, y: -PD });
+    body += poly([SB(pin), SB(a), SB(b)], KEY, KEY, 0.8, ' fill-opacity="0.45"');
+    const m = SB({ x: (a.x + b.x) / 2 - 3, y: a.y + 10 });
+    body += line({ x: m.x - 9, y: m.y - 9 }, { x: m.x + 9, y: m.y + 9 }, INK, 2.2) + line({ x: m.x - 9, y: m.y + 9 }, { x: m.x + 9, y: m.y - 9 }, INK, 2.2);
+    body += t(bx - 10, by + 172, '往下：下面先撞上，弯不过直线', { size: 12, fill: MUTE });
+  }
+
+  // ── C 出口与驱动（剖面放大） ──
+  const cy0 = 800;
+  body += t(30, cy0, 'C 出口与驱动', { size: 16, bold: true });
+  {
+    const kc = 2.1;
+    const win = { x0: 20, x1: 216, y0: -H - 28, y1: 112 };
+    const sx = 200, sy = cy0 + 30;
+    const ox = sx - (win.x0 + SX.left) * kc;
+    const oy = sy - (SX.top - win.y1) * kc;
+    const X = (x) => ox + (x + SX.left) * kc;
+    const Y = (y) => oy + (SX.top - y) * kc;
+    const P2 = (q) => ({ x: X(q.x), y: Y(q.y) });
+    const wpx = (win.x1 - win.x0) * kc, hpx = (win.y1 - win.y0) * kc;
+    body += `<clipPath id="cwin"><rect x="${f(sx)}" y="${f(sy)}" width="${f(wpx)}" height="${f(hpx)}"/></clipPath>`;
+    const e = E_MAX / 2;
+    let g = section(e, ox, oy, kc, false, { dims: false });
+    // 竖着那段链节朝芯那面的齿，小齿轮咬在这里
+    const tz = [];
+    for (let y = BEND_R + 1, i = 0; y < C.tailHeight(e) - 1; y += P / 12, i++) tz.push(P2({ x: i % 2 ? R_IN - 1.6 : R_IN, y }));
+    g += pline(tz, INK, 0.7);
+    body += `<g clip-path="url(#cwin)">${g}</g>`;
+    // 右边那截链子打断
+    const bk = X(win.x1) - 2;
+    body += pline([{ x: bk, y: Y(6) }, { x: bk - 6, y: Y(-20) }, { x: bk + 6, y: Y(-40) }, { x: bk, y: Y(-H - 6) }], INK, 1);
+    // 名字：左边一列、右边一列，按部件的高度排，挤了就往下让
+    const place = (items, side) => {
+      const xs = side === 'left' ? sx - 14 : sx + wpx + 22;
+      const arr = items.map((it) => ({ ...it, p: P2(it.pt) })).map((it) => ({ ...it, y: it.p.y + 4 })).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < arr.length; i++) arr[i].y = Math.max(arr[i].y, arr[i - 1].y + 26);
+      let g2 = '';
+      for (const it of arr) {
+        const ex = side === 'left' ? xs + 4 : xs - 4;
+        for (const p of [it.p, ...(it.also ?? []).map(P2)]) g2 += line(p, { x: ex, y: it.y - 4 }, MUTE, 0.6);
+        g2 += t(xs, it.y, it.s, { size: 12, fill: it.fill ?? INK, anchor: side === 'left' ? 'end' : 'start' });
+      }
+      return g2;
+    };
+    body += place([
+      { pt: { x: 31, y: 60 }, s: '吊杆' },
+      { pt: { x: MOTOR_X - 4, y: PINION_Y + 24 }, s: `电机 ${PARTS.MOTOR_SIZE[0]} × ${PARTS.MOTOR_SIZE[1]}` },
+      { pt: { x: MOTOR_X - 2, y: PINION_Y + 7.5 }, s: '锥齿轮，拐 90°' },
+      { pt: { x: MOTOR_X - 4, y: PINION_Y - 2 }, s: '小齿轮' },
+      { pt: { x: R_IN - 0.8, y: PINION_Y - 9 }, s: '链节上的齿' },
+      { pt: { x: X_BEND - 66.5, y: BEND_R - 66.5 }, s: '弯道导槽' },
+    ], 'left');
+    body += place([
+      { pt: { x: R_OUT - 25, y: 95 }, s: '链节，竖着收在芯外' },
+      { pt: { x: COLLAR - 1, y: 12 }, s: '出口外壳' },
+      { pt: { x: ROLLER_TOP.x + 4, y: ROLLER_TOP.y + 4 }, s: `滚轮 ×2（外径 ${ROLLER_D}）`, also: [{ x: ROLLER_BOTTOM.x + 4, y: ROLLER_BOTTOM.y - 4 }] },
+      { pt: { x: 205, y: 0.6 }, s: '布', fill: GREEN },
+      { pt: { x: 205, y: -30 }, s: '伸出去的链节', fill: GREEN },
+      { pt: { x: 120, y: -H - 20 }, s: '底板' },
+    ], 'right');
+  }
+
+  // ── D 用什么做 ──
+  body += t(880, cy0, 'D 用什么做', { size: 16, bold: true });
+  {
+    const x0 = 880, c1 = 990, c2 = 1240, y0 = cy0 + 40, rh = 34;
+    body += t(c1, y0, '先做一条带的样件', { size: 12, fill: MUTE }) + t(c2, y0, '做成装置', { size: 12, fill: MUTE });
+    body += line({ x: x0, y: y0 + 12 }, { x: W - 40, y: y0 + 12 }, HAIR, 1);
+    const rows = [
+      ['链节', '尼龙 PA12，3D 打印', '玻纤增强尼龙，注塑'],
+      ['销子', `Ø${PARTS.PIN_D} 钢圆柱销`, '同左，销孔里加衬套'],
+      ['布', '弹力布，压条压住', '同左'],
+      ['弯道导槽', '聚甲醛板，切出来', '同左'],
+      ['出口滚轮', '螺栓型滚轮 KR 16', '同左'],
+      ['电机', `${PARTS.MOTOR_SIZE[0]} × ${PARTS.MOTOR_SIZE[1]} 微型减速电机`, '同左，停住时要锁住'],
+      ['外壳、底板', '铝板', '同左'],
+    ];
+    rows.forEach((r, i) => {
+      const y = y0 + 12 + (i + 1) * rh - 10;
+      body += t(x0, y, r[0], { size: 13, bold: true }) + t(c1, y, r[1], { size: 13 }) + t(c2, y, r[2], { size: 13, fill: r[2].startsWith('同左') ? MUTE : INK });
+      body += line({ x: x0, y: y + 12 }, { x: W - 40, y: y + 12 }, HAIR, 0.6);
+    });
+    // 一间房的链子多重
+    const yw = y0 + 12 + (rows.length + 1) * rh + 24;
+    body += t(x0, yw, '链子多重（一台一层 20 根 · 一间房 64 台）', { size: 13, bold: true });
+    const mats = CHECK.parts.mass;
+    const maxT = Math.max(...mats.map((m) => m.room));
+    mats.forEach((m, i) => {
+      const y = yw + 30 + i * 30;
+      const len = ((W - 40 - c1 - 200) * m.room) / maxT;
+      body += t(x0, y + 4, m.zh, { size: 12, fill: i === 2 ? MUTE : INK });
+      body += line({ x: c1 + 60, y }, { x: c1 + 60 + len, y }, i === 2 ? MUTE : INK, 7, ' stroke-linecap="butt"');
+      body += t(c1 + 68 + len, y + 4, `${m.unit} kg · ${m.room} kg`, { size: 12, fill: MUTE });
+    });
+  }
+  body += t(30, HGT - 18, '示意 · 尺寸按 Lab 2-15 · 单位 mm · 滚轮和电机是查到的现成件，其余尺寸与重量是估的 · 没有做过样件', { size: 12, fill: MUTE });
+  return { svg: wrap(body, W, HGT), W, HGT };
+}
+
 function wrap(body, W, HGT) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${r0(W)}" height="${r0(HGT)}" viewBox="0 0 ${r0(W)} ${r0(HGT)}"><rect width="100%" height="100%" fill="${PAPER}"/>${body}</svg>`;
 }
 
-const sheets = { 'chain-section': sheetSection(), 'chain-link': sheetLink(), 'chain-forms': sheetForms() };
+const sheets = { 'chain-section': sheetSection(), 'chain-link': sheetLink(), 'chain-forms': sheetForms(), 'chain-parts': sheetParts() };
 for (const [name, s] of Object.entries(sheets)) writeFileSync(join(OUT, `${name}.svg`), s.svg);
 
 const require = createRequire(import.meta.url);

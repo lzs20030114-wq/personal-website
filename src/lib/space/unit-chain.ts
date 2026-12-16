@@ -34,8 +34,10 @@ export const CHAIN = {
   MOTOR: 22,
   /** 弯道后面被上下夹住的直链节数（少于 1 节就挡不住往下垂，见 loads） */
   GUIDE: 1,
-  /** 出口外壳的厚 */
-  CAP: 5,
+  /** 出口的两只滚轮外径（螺栓型滚轮轴承 KR 16，见 PARTS） */
+  ROLLER_D: 16,
+  /** 出口外壳包住下滚轮以后再多出的厚 */
+  CAP: 2,
   /** 外端最远离单元中心多远（引擎里最长的台 492.6 + 带子站位 121.875） */
   TIP_MAX: 615,
   /** 竖段里始终留着、给齿轮咬住的链节数 */
@@ -50,7 +52,7 @@ export const CHAIN = {
   BODY: 220,
 } as const;
 
-const { COUNT, H, P, BEND, GAP, CORE_R, MOTOR, GUIDE, CAP, TIP_MAX, DRIVE } = CHAIN;
+const { COUNT, H, P, BEND, GAP, CORE_R, MOTOR, GUIDE, ROLLER_D, CAP, TIP_MAX, DRIVE } = CHAIN;
 const rad = (d: number) => (d * Math.PI) / 180;
 
 /** 收起时链节下沿离中心多远（朝芯那一面） */
@@ -67,8 +69,14 @@ export const BEND_LINKS = Math.round(90 / BEND);
 export const X_BEND = R_OUT + BEND_R;
 /** 出口：被夹住的那一节的外端 */
 export const X_EXIT = X_BEND + GUIDE * P;
-/** 全部收回时，这台单元在台面那一高度上最远到哪（出口外壳） */
-export const COLLAR = X_EXIT + CAP;
+/**
+ * 出口两只滚轮的中心：上面那只压在弯道末端的销子上，下面那只托在出口那一端的下沿下面
+ * （两只相隔一节，受力按这个距离算，见 loads）
+ */
+export const ROLLER_TOP = { x: X_BEND, y: ROLLER_D / 2 };
+export const ROLLER_BOTTOM = { x: X_EXIT, y: -H - ROLLER_D / 2 };
+/** 全部收回时，这台单元在台面那一高度上最远到哪（出口外壳包住下滚轮） */
+export const COLLAR = X_EXIT + ROLLER_D / 2 + CAP;
 /** 最多伸出多长（从出口量，取节距的整数倍，够到 TIP_MAX） */
 export const E_MAX = Math.ceil((TIP_MAX - X_EXIT) / P) * P;
 /** 一条链子几节 */
@@ -183,3 +191,89 @@ export const passClearance = () => CHAIN.HALF_PITCH - COLLAR - CHAIN.BODY;
 
 /** 一台、一层要几个电机，一间房 64 台要几个 */
 export const MOTORS = { unit: COUNT, room: COUNT * 64 } as const;
+
+// ── 零件与材料（估算；2026-12-16 作者问「具体用什么材料、什么结构」） ─────────────
+
+/**
+ * 一节链节按真的零件来定：一段梯形截面的空心短管（两侧壁 + 顶板 + 底板），
+ * 两端顶上各有套筒，像门合页那样和前后两节交错，穿一根钢销；
+ * 两个端面下面那一截是抵住面；底板下面一排齿，和链节做成一体；顶板上一根压条把布压住。
+ * 滚轮与电机是查到的现成件，数从样本抄（出处写在研究稿第九节）；其余是估的。
+ */
+export const PARTS = {
+  /** 侧壁、顶板、底板厚 */
+  WALL: 2,
+  TOP: 3,
+  BOTTOM: 4,
+  /** 销子直径（钢的圆柱销），套筒外径 */
+  PIN_D: 3,
+  KNUCKLE_D: 8,
+  /** 端面下面这一截做抵住面，上面那截退开一点，只让下面碰 */
+  STOP: 16,
+  /** 钢销抗剪（MPa），取保守值 */
+  PIN_TAU: 300,
+  /** 出口滚轮：SKF KR 16（外径 16、宽 11），额定静载 3.1 kN */
+  ROLLER_C0: 3100,
+  /** 电机：截面 10 × 12 mm 的微型金属减速电机（Pololu 100:1 HPCB，6 V）：空载 330 rpm，堵转 1.6 kg·cm，最大输出 1.3 W */
+  MOTOR_SIZE: [10, 12, 26] as const,
+  MOTOR_FREE_RPM: 330,
+  MOTOR_STALL: 0.157,
+  MOTOR_POWER: 1.3,
+  /** 咬链节齿的小齿轮半径 */
+  PINION_R: 6,
+} as const;
+
+/** 几种做链节的料（g/cm³） */
+export const MATERIALS = [
+  { key: 'pa12', zh: '尼龙 PA12（打印）', rho: 1.01 },
+  { key: 'pa-gf', zh: '玻纤增强尼龙（注塑）', rho: 1.36 },
+  { key: 'al', zh: '铝合金', rho: 2.7 },
+] as const;
+
+/** 一节链节本体的体积（mm³）：两侧壁 + 顶板 + 底板 + 套筒的一半 + 齿 */
+export function linkVolume(): number {
+  const { WALL, TOP, BOTTOM, PIN_D, KNUCKLE_D } = PARTS;
+  const slant = Math.hypot(H, (W_OUT - W_IN) / 2);
+  const walls = 2 * slant * WALL * P;
+  const top = (W_OUT - 2 * WALL) * TOP * P;
+  const bottom = (W_IN - 2 * WALL) * BOTTOM * P;
+  const knuckle = 0.5 * (Math.PI / 4) * (KNUCKLE_D ** 2 - PIN_D ** 2) * W_OUT;
+  const teeth = 0.5 * 1.5 * W_IN * P;
+  return walls + top + bottom + knuckle + teeth;
+}
+
+/** 一根销子的质量（g，钢 7.85） */
+export const pinMass = () => (((Math.PI / 4) * PARTS.PIN_D ** 2 * (W_OUT - 2)) / 1000) * 7.85;
+
+/** 用某种料时一节（含销子）、一根链子、一台一层二十根、一间房六十四台各多重（kg，一节是 g） */
+export function chainMass(rho: number) {
+  const link = (linkVolume() / 1000) * rho + pinMass();
+  const chain = (link * LINKS) / 1000;
+  return { link, chain, unit: chain * COUNT, room: chain * COUNT * 64 };
+}
+
+/** 销孔比销子大 c（mm）时，一个关节能晃多少度（绕下面抵住的那条边转） */
+export const playDeg = (c: number) => (Math.atan(c / H) * 180) / Math.PI;
+
+/** 一只猫站在最远外端时，几处零件的余量（倍）与压强（MPa） */
+export function partChecks(w: number = CHAIN.CAT) {
+  const L = loads(E_MAX, w);
+  const pinCap = 2 * (Math.PI / 4) * PARTS.PIN_D ** 2 * PARTS.PIN_TAU; // 双剪
+  return {
+    pinSafety: pinCap / L.pin,
+    stopPressure: L.pin / (W_IN * PARTS.BOTTOM),
+    pinBearing: L.pin / (PARTS.PIN_D * (W_OUT - 4)),
+    rollerSafety: PARTS.ROLLER_C0 / L.bottom,
+  };
+}
+
+/** 电机经小齿轮推链子：最大功率那一点的推力与速度、空载速度、堵转推力（N、mm/s） */
+export function drive(r: number = PARTS.PINION_R) {
+  const w = (rpm: number) => (rpm * 2 * Math.PI) / 60;
+  return {
+    force: PARTS.MOTOR_STALL / 2 / (r / 1000),
+    speed: w(PARTS.MOTOR_FREE_RPM / 2) * r,
+    free: w(PARTS.MOTOR_FREE_RPM) * r,
+    stall: PARTS.MOTOR_STALL / (r / 1000),
+  };
+}

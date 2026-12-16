@@ -6,7 +6,11 @@ import {
   COLLAR,
   E_MAX,
   LINKS,
+  MATERIALS,
+  PARTS,
   R_IN,
+  ROLLER_BOTTOM,
+  ROLLER_TOP,
   R_OUT,
   TIP_FAR,
   W_IN,
@@ -14,13 +18,18 @@ import {
   X_BEND,
   X_EXIT,
   bandGap,
+  chainMass,
   chainPins,
+  drive,
   droop,
+  linkVolume,
   linkQuad,
   loads,
   midlineTip,
   outlineFit,
+  partChecks,
   passClearance,
+  playDeg,
   tailHeight,
 } from './unit-chain';
 import { OUTLINE } from './unit-forms-atlas';
@@ -74,7 +83,9 @@ describe('链子做法（方案）', () => {
 
   it('全部收回时这台在台面高度上不超过半个格距减去人的身体：人从两台中间走得过去', () => {
     expect(COLLAR).toBeLessThan(CHAIN.HALF_PITCH - CHAIN.BODY);
-    expect(passClearance()).toBeCloseTo(14.9, 1);
+    // 出口外壳包住外径 16 的下滚轮
+    expect(COLLAR).toBeCloseTo(ROLLER_BOTTOM.x + CHAIN.ROLLER_D / 2 + CHAIN.CAP, 9);
+    expect(passClearance()).toBeCloseTo(9.9, 1);
   });
 
   it('伸到最远够到引擎里最长的台；十三种轮廓都做得出', () => {
@@ -103,5 +114,36 @@ describe('链子做法（方案）', () => {
   it('带与带之间空出多宽', () => {
     expect(bandGap(349)).toBeCloseTo(72.1, 1);
     expect(bandGap(TIP_FAR)).toBeGreaterThan(150);
+  });
+
+  it('出口两只滚轮相隔一节、贴着链子：上面压弯道末端的销子，下面托出口那一端的下沿', () => {
+    expect(ROLLER_BOTTOM.x - ROLLER_TOP.x).toBeCloseTo(CHAIN.GUIDE * P, 9);
+    expect(ROLLER_TOP.y - CHAIN.ROLLER_D / 2).toBeCloseTo(0, 9);
+    expect(ROLLER_BOTTOM.y + CHAIN.ROLLER_D / 2).toBeCloseTo(-H, 9);
+  });
+
+  it('零件与材料（估算）：重量、余量、间隙、电机', () => {
+    // 一节空心链节约 9 cm³；尼龙打印的一根链子约 0.3 kg，铝的两倍多
+    expect(linkVolume()).toBeGreaterThan(8000);
+    expect(linkVolume()).toBeLessThan(11000);
+    const [pa, gf, al] = MATERIALS.map((m) => chainMass(m.rho));
+    expect(pa.chain).toBeCloseTo(0.31, 2);
+    expect(gf.room).toBeCloseTo(510, -1);
+    expect(al.chain / pa.chain).toBeGreaterThan(2);
+    // 猫站最远外端：销子双剪余量十倍以上，滚轮（KR 16 静载 3.1 kN）两倍半以上
+    const c = partChecks();
+    expect(c.pinSafety).toBeGreaterThan(10);
+    expect(c.rollerSafety).toBeGreaterThan(2.5);
+    expect(c.stopPressure).toBeLessThan(10);
+    // 销孔比销子大 0.1 mm ≈ 每个关节晃 0.09°，外端垂约 8 mm；大到 0.3 mm 垂 23 mm
+    expect(playDeg(0.1)).toBeCloseTo(0.088, 3);
+    expect(droop(E_MAX, playDeg(0.1))).toBeCloseTo(7.8, 1);
+    expect(droop(E_MAX, playDeg(0.3))).toBeCloseTo(23.4, 1);
+    // 电机 1.3 W：小齿轮半径 6 时最大功率那一点推 13 N、走 104 mm/s，收回 440 约 4 秒
+    const d = drive();
+    // 按堵转一半、空载一半估的功率和样本给的最大输出功率对得上
+    expect(Math.abs((d.force * d.speed) / 1000 - PARTS.MOTOR_POWER)).toBeLessThan(0.1);
+    expect(d.force).toBeCloseTo(13.1, 1);
+    expect(E_MAX / d.speed).toBeCloseTo(4.2, 1);
   });
 });
