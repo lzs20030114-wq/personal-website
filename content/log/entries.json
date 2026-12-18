@@ -1,5 +1,673 @@
 [
   {
+    "id": "log-2026-12-18-1357524277862749",
+    "date": "2026-12-18",
+    "lead": {
+      "en": "Began a complete Blender model of the bed, keeping the designed mechanism and giving it an upholstered exterior.",
+      "zh": "开始在 Blender 里做床的完整模型，机构沿用已有的设计，外面换成软包。"
+    },
+    "body": {
+      "en": "- After seeing the 3D trial, the author found plain boards and right angles too crude and asked for a proper model with real detail, dimensions and materials, and no human figure.\n- The frame, actuators and rollers are exported from the same geometry the website uses, with no change in size. New parts are the headboard, lights, side panels, mattress cover and bedding.\n- Three directions were compared for the exterior. The chosen one is upholstered with rounded corners and no exposed board edges.\n- Three positions are done: flat, waking and turned. Three AI models criticised the first round from the angles of appearance, fabrication and the author’s brief; the second round is adjusting the height of the bed and the clearance of the side panels.",
+      "zh": "- 作者看过试做的立体页后，认为木板加直角太简陋，要求按正式的建模来做，细节、尺寸和质感都要到位，人不用建模。\n- 床架、推杆、滚轮由网站上同一份几何导出，尺寸没有改。新做的是床头板、灯、围板、床垫外套和被子枕头。\n- 外形比较了三个方向，选软包加圆角，板边不外露。\n- 已经做出放平、唤醒、翻身三个姿态。第一轮让三个 AI 模型分别从美术、制作和作者的要求三个角度挑毛病，第二轮正在改床的高度和围板的间隙。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "3D", "zh": "立体" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-12-17-4367739858042324",
+    "date": "2026-12-17",
+    "lead": {
+      "en": "Gave the chains a continuous rail, and worked out how the fabric returns and how to make thick platforms and two levels in one unit.",
+      "zh": "给链子加上贯通的导轨，补齐布怎样收回、厚台面和一台两层怎样做。"
+    },
+    "body": {
+      "en": "- Looking at the drawings, the author asked whether a chain held on one side only would fall. A force check says it would: the lowest link would hang inwards by about 70 degrees. Each strip now has a rail from top to bottom that every link rides on, and the bend is a separate piece that slides in and out.\n- The fabric is one piece. It runs from the top of the column over the platform, around the outer end and flat back underneath, onto a spring-loaded roller that needs no motor.\n- A vertical plate at the outer end is as long as the platform is thick. Two levels are simply the same section stacked twice.\n- The cost: the column grows from 258 to 334 mm, and one level takes 41 small motors, two levels 81. Whether the chain jams in the bend is still being checked.",
+      "zh": "- 作者看图后问，链子只有一边连着，会不会掉下来。按受力算确实会，最下面一节会往里垂约 70 度。改为每条带后面一根从顶到底的导轨，链节全程套在上面，弯道做成能进出的一块。\n- 布是同一条：从柱顶盖过台面，绕过外端，从底下平着回来，卷在弹簧卷轴上，不用再加电机。\n- 台面多厚，外端就挂一块多长的竖板。一台两层就是把同样的一段上下接两份。\n- 代价是柱子从 258 加粗到 334 mm，一层台要 41 只小电机，两层 81 只。过弯会不会卡住还在验证。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Mechanical", "zh": "机械" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-12-17-rail-section.webp",
+        "alt": {
+          "en": "Section of one unit, stored on the left and extended on the right, with details of the links, rail, bend and motors.",
+          "zh": "一台单元的剖面：左半收着，右半伸出，旁边是链节、导轨、弯道和电机的放大图。"
+        },
+        "caption": {
+          "en": "Section of one unit, stored on the left and extended on the right, with details of the links, rail, bend and motors.",
+          "zh": "一台单元的剖面：左半收着，右半伸出，旁边是链节、导轨、弯道和电机的放大图。"
+        },
+        "width": 2000,
+        "height": 1618
+      },
+      {
+        "kind": "image",
+        "src": "/log/2026-12-17-rail-two-levels.webp",
+        "alt": {
+          "en": "Two levels in one unit; each can extend on its own.",
+          "zh": "一台里的两层台，上下两层可以各出各的。"
+        },
+        "caption": {
+          "en": "Two levels in one unit; each can extend on its own.",
+          "zh": "一台里的两层台，上下两层可以各出各的。"
+        },
+        "width": 1800,
+        "height": 1284
+      }
+    ]
+  },
+  {
+    "id": "log-2026-12-16-2915681921783136",
+    "date": "2026-12-16",
+    "lead": {
+      "en": "Worked out the headboard light, the speaker and the bed’s outer shell, starting from why each part exists.",
+      "zh": "从每个部件为什么存在入手，试做床头灯、扬声器和床的外壳。"
+    },
+    "body": {
+      "en": "- Each part first got a written purpose, the problems it must solve and the trouble it must avoid. Dimensions came after.\n- The light is split in two with separate dimming. A strip projecting 200 mm from the top of the headboard shines down on someone lying on their back; a vertical panel lights someone on their side. The reason is that light from behind the head is mostly blocked by the brow when lying face up, which is an inference.\n- The speaker was meant to sit at pillow height, but the numbers showed the mattress would block it once the backrest passed 20 degrees. It moved into the projecting strip.\n- Between the base and the headboard the gap narrows to 9 mm, enough to trap a finger, so the lower headboard steps back. A 25 mm gap runs all round between the side panels and the base.",
+      "zh": "- 先给每件写清核心作用、要解决的问题和要避开的麻烦，再定尺寸。\n- 灯拆成两块分开调光。床头板顶上探出 200 mm 的一条，底面发光，照仰卧的人。竖着的一块照侧卧的人。原因是仰卧时，从头顶方向来的光多半会被眉骨挡住，这一点是推断。\n- 扬声器原想装在枕头高度，算出背板抬过 20 度后会被床垫挡住，改放进探出的那一条里。\n- 床板和床头板之间最窄只剩 9 mm，会夹手指，所以床头板下段往后让。围板顶面和床板之间留出一圈 25 mm 的缝。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Design", "zh": "设计" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-12-16-headboard.webp",
+        "alt": {
+          "en": "Elevation and section of the headboard: the projecting light, the vertical light panel, the speaker and the buttons.",
+          "zh": "床头板的正立面和剖面：顶上探出的灯、竖的灯面、扬声器和按键。"
+        },
+        "caption": {
+          "en": "Elevation and section of the headboard: the projecting light, the vertical light panel, the speaker and the buttons.",
+          "zh": "床头板的正立面和剖面：顶上探出的灯、竖的灯面、扬声器和按键。"
+        },
+        "width": 1600,
+        "height": 912
+      }
+    ]
+  },
+  {
+    "id": "log-2026-12-16-3027617499718407",
+    "date": "2026-12-16",
+    "lead": {
+      "en": "Reorganised the app’s information levels, made the wake time and the night’s record draggable, and fixed the simulator’s lag.",
+      "zh": "重新安排 App 的信息层级，唤醒时间和夜间记录都能直接拖，并解决模拟器的卡顿。"
+    },
+    "body": {
+      "en": "- The author asked to settle first what belongs on each level. The home screen keeps three entries, waking, records and the bed; settings are one tap in and details one further.\n- Wake times differ for workdays and rest days, and the next one can be cancelled. The time to get up and how early to begin are now one span, dragged along a ruler.\n- The record screen can be dragged through a whole night. For anything the bed did by itself you can choose the same next time, half as much, or off, and the bed follows the next night.\n- The author found the phone slow and unresponsive. The 3D bed was redrawn constantly even when still, keeping the processor busy. It is now drawn only when something moves, which cut the load from 100% to 6%, and screens change with transitions that can be caught halfway.",
+      "zh": "- 作者要求先定每一层放什么。主页只留唤醒、记录、床三个入口，点进去是设置，再点进去是细节。\n- 起床时间分工作日和休息日，也能取消下一次唤醒。起床时间和提前多久合成一段，在尺子上拖。\n- 记录一屏可以拖过一整晚。点开床自己做的动作，能选下次照常、减半或停用，床下一晚就照着做。\n- 作者感觉手机屏又卡又不跟手。原因是床的立体模型不动时也在一遍遍重画，占满了处理器。改为不动就不画，占用从 100% 降到 6%，屏与屏之间也加了能中途接住的过渡。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Design", "zh": "设计" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-12-16-lab-3-2.webp",
+        "alt": {
+          "en": "Experiment 3-2 on the website: the phone on the left, the bed on the right and the night’s timeline below.",
+          "zh": "网站上的实验 3-2：左边是手机屏，右边是床，下面是一整晚的时间。"
+        },
+        "caption": {
+          "en": "Experiment 3-2 on the website: the phone on the left, the bed on the right and the night’s timeline below.",
+          "zh": "网站上的实验 3-2：左边是手机屏，右边是床，下面是一整晚的时间。"
+        },
+        "width": 1160,
+        "height": 1160
+      }
+    ]
+  },
+  {
+    "id": "log-2026-12-16-2282605872712149",
+    "date": "2026-12-16",
+    "lead": {
+      "en": "Dropped the umbrella structure. Units now extend with chains that bend only one way, so how far a platform reaches is free again.",
+      "zh": "放弃伞式结构，单元改用只能往一边弯的链子伸出去，台面伸多远重新变得自由。"
+    },
+    "body": {
+      "en": "- After seeing the umbrella demonstration, the author pointed out that the reach of each platform would be fixed when it is made, which goes against free form. Telescopic ribs were tried but gave a range of only 1.4 times, a compromise the author did not accept.\n- An umbrella is stiff because of three sides of fixed length, so it cannot extend. The new approach hides a chain in each strip: stored upright in the column, it turns a corner and becomes a load-bearing horizontal bar, the same principle as industrial cable chains.\n- It fits the size of the room. Twenty stored chains form a column 258 mm across, the longest reach is 3.2 times the shortest, and all thirteen outlines studied earlier are possible.\n- Joint clearance is the hard part. By estimate, holes 0.1 mm larger than their pins let the far end sag about 8 mm. No sample has been made.",
+      "zh": "- 作者看过伞式的演示后指出，台子伸多远在制造时就写死了，不符合自由形态的要求。试过把伞骨做成可伸缩的，范围只有 1.4 倍，作者认为这种妥协不理想。\n- 伞的硬度来自三条定长的边，所以伸不了。新做法是每条布带里藏一根链子：竖着收在柱子里，拐过弯就变成能承重的横杆，原理和工业拖链相同。\n- 按房间的尺寸放得下，二十根链子收起时拼成一根直径 258 mm 的柱子，外缘最远是最近的 3.2 倍，之前研究过的十三种轮廓都做得出来。\n- 最难的是关节间隙。按估算，销孔比销子大 0.1 mm，最外端就会垂下约 8 mm。没有做过样件。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Mechanical", "zh": "机械" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-12-16-chain-section.webp",
+        "alt": {
+          "en": "Three moments of the chain approach: fully stored, half extended and fully extended, sections above and quarter plans below.",
+          "zh": "链子做法的三个时刻：全部收回、伸出一半、伸到最远，上排剖面，下排四分之一平面。"
+        },
+        "caption": {
+          "en": "Three moments of the chain approach: fully stored, half extended and fully extended, sections above and quarter plans below.",
+          "zh": "链子做法的三个时刻：全部收回、伸出一半、伸到最远，上排剖面，下排四分之一平面。"
+        },
+        "width": 1800,
+        "height": 1227
+      }
+    ]
+  },
+  {
+    "id": "log-2026-12-15-96732257835829",
+    "date": "2026-12-15",
+    "lead": {
+      "en": "Designed the app’s screens and built a simulator on the website: a phone on one side, a bed that responds on the other (experiment 3-2).",
+      "zh": "画出 App 的界面稿，并做成网页上的模拟器：一边是手机，一边是跟着动的床（实验 3-2）。"
+    },
+    "body": {
+      "en": "- Eight screens follow the iPhone’s interface style. The author found the wording read like a story, so it was rewritten as interface text: nouns for titles and settings, verbs for buttons, for example “Wake methods” instead of “Which ones to wake you with”.\n- The simulator runs through a whole night. Only the device test moves the bed at once; other settings take effect at their time. The person can stir, press snooze, leave the bed or lie down again, and the bed responds by its rules.\n- The first version of the phone was laid out from memory, and the author saw at once that it was not the design. It was redone by copying every measurement and comparing it with the design pixel by pixel.",
+      "zh": "- 界面照苹果手机的风格画了八屏。作者指出屏上的字像在讲故事，于是按界面文案重写：标题和设置项用名词，按钮用动词，例如「唤醒用哪几样」改成「唤醒方式」。\n- 模拟器按一整晚来走。App 里只有设备检测会让床立刻动，其他设置到点才执行。人可以翻身、按推迟键、离床或者又躺回去，床按规则作出反应。\n- 手机屏第一版凭印象重排，作者一眼看出不是设计稿。重做时逐项照抄尺寸，再拿程序和设计稿逐像素比对。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Design", "zh": "设计" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-12-14-4181038722853817",
+    "date": "2026-12-14",
+    "lead": {
+      "en": "Tried five ways to explain how four cameras locate a point; the last one adds up lines of sight and went on the case page.",
+      "zh": "为「四台摄像头怎样定位」画了五种图解，最后一种把视线逐台相加，放上案例页。"
+    },
+    "body": {
+      "en": "- The principle: each view gives one line of sight for a point, and the point is where the lines meet.\n- A six-step process, a plain four-panel version, the four views laid out at one height and overlaid, and a drawing linking detection, matching and locating were all tried. The author found none of them direct enough.\n- What the author wanted was one line per view, stacked until they cross. The drawing became a sum: four plans, each with one camera’s line, add up to four lines meeting at a point.\n- A last panel blocks one camera, and the other three still find the point. On the page each camera can be switched off.",
+      "zh": "- 原理是每幅画面给一个点一条视线，几条视线相交的地方就是它的位置。\n- 先后画了六格流程、直白四格、把四幅画面铺到同一高度叠起来，以及检测、配对、求位置三步连起来的一张。作者看后觉得都不够直观。\n- 作者要的是一个视角一条线，叠在一起看见相交。于是画成一道加法：四台摄像头各一张只有自己那条线的平面，相加等于四条线交于一点。\n- 最后一格把一台挡住，另外三条照样求得出来。页面上每台摄像头都可以点掉来看。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Design", "zh": "设计" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-12-14-camera-rays.webp",
+        "alt": {
+          "en": "Each of four cameras gives one line of sight; stacked together they meet at a point. On the far right one camera is blocked.",
+          "zh": "四台摄像头各给一条视线，叠在一起交于一点，最右边一台被挡住。"
+        },
+        "caption": {
+          "en": "Each of four cameras gives one line of sight; stacked together they meet at a point. On the far right one camera is blocked.",
+          "zh": "四台摄像头各给一条视线，叠在一起交于一点，最右边一台被挡住。"
+        },
+        "width": 2000,
+        "height": 964
+      }
+    ]
+  },
+  {
+    "id": "log-2026-12-14-1968871783163280",
+    "date": "2026-12-14",
+    "lead": {
+      "en": "Connected nine small scenes of sensing and response to four cameras, to see whether the space can decide correctly from the images alone.",
+      "zh": "给九个感知与干预的小场景接上四台摄像头，看空间只凭画面能不能做对决定。"
+    },
+    "body": {
+      "en": "- Each scene has four parts: what the four cameras see, the positions and states worked out, the rule that applies, and how the unit moves.\n- Judging the rules only from camera readings mostly agrees with the script. The differences are recorded too: a person standing and watching a cat is recognised 0.6 seconds late.\n- Two problems turned up. With the scene in the middle of the room, the person, the cat and the only camera facing the person line up, and watching was never detected in 60 tries; moved off that line, it was detected 59 times. A slow walker can be read as standing.\n- The nine drawings became a switchable set on the case page.",
+      "zh": "- 每个场景画四段：四台摄像头拍到什么，算出的位置和状态，对上哪条规则，单元怎么动。\n- 只用摄像头的读数判规则，多数和脚本一致。有偏差的也记下来，比如站着看猫要晚 0.6 秒才认出来。\n- 发现两个问题。小场景放在房间正中时，人、猫和唯一拍得到他脸的那台摄像头排成一条线，60 次里一次都读不出他在看猫，挪开后读出 59 次。人走得慢时会被读成站着。\n- 九张图做成案例页上可以切换的一组。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Simulation", "zh": "仿真" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-12-14-camera-seat-guide.webp",
+        "alt": {
+          "en": "Scene eight: the four camera views, the positions worked out, the rule that applies and the unit that comes down next.",
+          "zh": "第八个场景：四幅画面、算出的位置、对上的规则，以及接下来要落的一台。"
+        },
+        "caption": {
+          "en": "Scene eight: the four camera views, the positions worked out, the rule that applies and the unit that comes down next.",
+          "zh": "第八个场景：四幅画面、算出的位置、对上的规则，以及接下来要落的一台。"
+        },
+        "width": 2400,
+        "height": 952
+      }
+    ]
+  },
+  {
+    "id": "log-2026-12-13-2760293906605804",
+    "date": "2026-12-13",
+    "lead": {
+      "en": "Reviewed existing smart beds and waking products and checked, point by point, how this bed differs.",
+      "zh": "整理现有的智能床和唤醒产品，逐条核对这张床和它们差在哪。"
+    },
+    "body": {
+      "en": "- Thirty-two products and precedents are listed by which of light, sound, vibration and bed movement they use to wake people, how they sense and how the alarm ends.\n- Two supposed differences turned out to have precedents: linking the bed to bedroom devices is already on the market, and sequencing several actions and cancelling the alarm only when the person leaves the bed appear in patents.\n- A discussion note written the same day sets out four ways to decide which side to turn to, the sensors each would need and what to do when a reading is wrong.",
+      "zh": "- 列出 32 种产品和先例，看各自用光、声音、振动、床体动作里的哪几样来叫醒，靠什么感知，怎样结束。\n- 有两条原以为不同的地方其实已有先例：床和卧室设备联动已经有产品在做，几种动作排先后、离床才取消闹钟也写进过专利。\n- 同日另写了一份讨论稿，列出翻身往哪边翻的四种定法，以及各自要加什么传感、读错了怎么办。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Research", "zh": "调研" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-12-13-971349465313916",
+    "date": "2026-12-13",
+    "lead": {
+      "en": "Planned the app: 58 older features were filtered against the current bed, leaving an app that only sets rules and shows records, with no phone needed at night or in the morning.",
+      "zh": "规划 App：把 58 项旧功能按现在的床筛一遍，只管定规则和看记录，夜里和早上都不用手机。"
+    },
+    "body": {
+      "en": "- The old list dates from when the app was meant to coordinate the whole bedroom. Going through it item by item, 11 features stay, 15 change, 18 are dropped and 14 wait for the author.\n- Rules are set during the day or before sleep and stored in the bed. Everything at night and in the morning happens on buttons beside the bed, and the record reaches the app only after the person has left. Once waking has begun, the phone cannot stop it either.\n- Eight screens in five groups were drawn as wireframes, and the fifteen combinations of the four ways of waking were put in a table. If neither sound nor vibration is chosen, the suggestion is that the bed adds a final alarm.",
+      "zh": "- 旧清单写于 App 还统筹整间卧室的时候。逐项核对后保留 11 项、修改 15 项、作废 18 项，其余 14 项等作者定。\n- 分工是：规则在白天和睡前定好、存在床里，夜里和早上的操作都在床边按键上，离床以后才把记录交给 App。唤醒开始以后，手机上也不能关掉它。\n- 画出五组八屏的线框，并把四样唤醒方式的十五种组合列成表。声音和振动都没选时，建议由床补上保底的铃声。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Concept", "zh": "概念" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-12-13-wake-combos.webp",
+        "alt": {
+          "en": "The fifteen combinations of four ways of waking: what is chosen, what the final alarm is, and whether there is data.",
+          "zh": "四样唤醒方式的十五种组合：选了哪几样、到点的保底是什么、有没有叫醒数据。"
+        },
+        "caption": {
+          "en": "The fifteen combinations of four ways of waking: what is chosen, what the final alarm is, and whether there is data.",
+          "zh": "四样唤醒方式的十五种组合：选了哪几样、到点的保底是什么、有没有叫醒数据。"
+        },
+        "width": 1600,
+        "height": 1159
+      }
+    ]
+  },
+  {
+    "id": "log-2026-12-13-1010806559325530",
+    "date": "2026-12-13",
+    "lead": {
+      "en": "Laid out where each piece of hardware sits in the bed and how it is wired, and found two panels that cannot take the vibration units chosen earlier.",
+      "zh": "把每件硬件在床里的位置和走线排出来，发现有两块床板装不下原先选的振动单元。"
+    },
+    "body": {
+      "en": "- Each item was placed on the frame plan: sensor strips, vibration units, lights, speaker, buttons, actuators and control box, with voltage, signal type and number of wires.\n- The middle panel has no room for a vibration unit, and the triangular panel fits only a small one, the opposite of what the parts study had concluded.\n- Thirty-four wires cross the hip joint. With well-chosen clamps their length changes by only 1 to 35 mm during the movement, which a little slack covers.\n- The control box sits between the cross beams of the frame.",
+      "zh": "- 在床架的平面上逐件摆放：传感条、振动单元、灯、扬声器、按键、推杆和控制箱。每件写明电压、信号和线的根数。\n- 中间那块板底下装不下振动单元，三角板只放得下小号的，和之前选型的结论相反。\n- 过髋部的线有 34 根。挑好固定点以后，动作中每处线长只变化 1 到 35 mm，留一点余量就够。\n- 控制箱放在床架横梁之间。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Electronics", "zh": "电子" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-12-13-hardware-plan.webp",
+        "alt": {
+          "en": "Plan of the hardware: vibration units in blue, sensor strips as thick black lines, three actuators and the control box in the middle.",
+          "zh": "硬件位置的平面：蓝色是振动单元，黑色粗线是传感条，中间是三根推杆和控制箱。"
+        },
+        "caption": {
+          "en": "Plan of the hardware: vibration units in blue, sensor strips as thick black lines, three actuators and the control box in the middle.",
+          "zh": "硬件位置的平面：蓝色是振动单元，黑色粗线是传感条，中间是三根推杆和控制箱。"
+        },
+        "width": 1600,
+        "height": 1467
+      }
+    ]
+  },
+  {
+    "id": "log-2026-12-13-848208105066924",
+    "date": "2026-12-13",
+    "lead": {
+      "en": "Roughly calculated the loads on the frame for 60, 80 and 120 kg, and found overloaded rollers at the turn and actuators that are too slow.",
+      "zh": "按 60、80、120 公斤粗算床架受力，找出翻身处滚轮受力过大，以及推杆速度不够。"
+    },
+    "body": {
+      "en": "- Two methods were used and agree. All figures are estimates; no sample has been made.\n- At 120 kg a single roller at the turn carries 8 to 12 kN, 15 to 22 times the weight being lifted, because two curved slots sit too close together. One more roller station on each diagonal brings it down to about 1 kN.\n- The side panel that stays still during the turn carries the largest load, and this is not solved yet.\n- Back actuators strong enough for the job need 19 to 44 seconds to reach 30 degrees, while the movement is designed to take 7.",
+      "zh": "- 用两种算法各算一遍，结果一致。全部是估算，没有做过样件。\n- 120 公斤时，翻身处单只滚轮要受 8 到 12 千牛，是被翻起那部分重量的 15 到 22 倍。原因是两段弧形槽挨得太近。每条斜线上多加一站滚轮，能降到约 1 千牛。\n- 翻身时不动的那块侧板受力最大，还没有解决。\n- 力够大的背推杆走完 30 度要 19 到 44 秒，而设计的动作是 7 秒。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Mechanical", "zh": "机械" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-12-13-350372803145851",
+    "date": "2026-12-13",
+    "lead": {
+      "en": "Checked all 54 references and 11 questionnaires cited in Project I, and found 14 places where our notes did not match the source.",
+      "zh": "逐条核对项目一引用过的 54 条文献和 11 项量表，找出 14 处说法和原文对不上。"
+    },
+    "body": {
+      "en": "- Each entry states how far it was checked: bibliographic record only, abstract, or full text. What could not be found is marked as not found.\n- Most of the 14 mismatches were notes that overstated the source or applied it to a different subject.\n- For the 11 psychological scales, the originals and their published Chinese versions were looked up, in preparation for choosing scales for the experiment.\n- Sentences on the case page that need a source were listed, along with 11 candidate references for the author to decide on.",
+      "zh": "- 每一条都标明核对到哪一层：只确认了题录，读了摘要，还是读到全文。没查到的如实写没查到。\n- 对不上的 14 处，多数是内部笔记把原文说过了头，或者换了研究对象。\n- 11 项心理量表逐一查了原版和已经发表的中文版，为以后的实验选表做准备。\n- 另整理出案例页里需要出处的句子，和一份 11 条的候选参考文献，等作者定。"
+    },
+    "tags": [
+      { "label": { "en": "Machine", "zh": "机器" }, "variant": "outline" },
+      { "label": { "en": "Research", "zh": "调研" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-12-10-2741872186971716",
+    "date": "2026-12-10",
+    "lead": {
+      "en": "Designed a bed frame that can perform the movement, and checked in 3D, position by position, that no parts collide.",
+      "zh": "设计出能做这套动作的床架，并在三维里逐个姿态检查零件会不会相撞。"
+    },
+    "body": {
+      "en": "- The pivots lie inside the mattress, where no hinge can be fitted. Instead, curved slots sit under the base with their centres exactly on the pivot. Rollers run in the slots, and the panels turn about an axis that is not there.\n- Three electric actuators move the back, the legs and the turn; four tapered pins choose the side; camshafts raise the slats step by step. Nothing sticks out beside the bed, and the mechanism takes about 160 mm below the base.\n- It took seven versions. The author felt some movements did not add up, so a checking program was written. It found the turning rollers mounted on the wrong side of a gap and a pin blocking them. After the fix, none of 384 positions collide.\n- The author asked for less rigour and more of what each part looks like, so plain blocks became recognisable actuators, bearings and slotted plates.",
+      "zh": "- 转轴在床垫里，没法直接装铰。做法是在床板下面装圆弧形的槽，弧的圆心正好落在转轴上，滚轮沿着槽走，床板就绕着那条看不见的轴转。\n- 三根电动推杆分别管背、腿和翻身，四根锥形插销决定往哪边翻，两侧板条由凸轮轴逐级顶起。床的两边不伸出任何东西，床板往下占约 160 mm。\n- 从第一版改到第七版。作者觉得有些运动搭不上，于是写了检查程序，查出翻身那组滚轮装到了缝的另一边，插销也挡着滚轮。改完后 384 个姿态没有一处相撞。\n- 作者要求不用太严谨，重在看得出每个件长什么样，方块因此换成了推杆、轴承和槽板的样子。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Mechanical", "zh": "机械" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-12-10-bed-frame-hip.webp",
+        "alt": {
+          "en": "Section at the hips: the curved slot under the base is centred on the pivot inside the mattress.",
+          "zh": "髋部的剖面：床板下的圆弧槽，圆心落在床垫里的转轴上。"
+        },
+        "caption": {
+          "en": "Section at the hips: the curved slot under the base is centred on the pivot inside the mattress.",
+          "zh": "髋部的剖面：床板下的圆弧槽，圆心落在床垫里的转轴上。"
+        },
+        "width": 1600,
+        "height": 896
+      },
+      {
+        "kind": "image",
+        "src": "/log/2026-12-10-bed-frame-plan.webp",
+        "alt": {
+          "en": "The mechanism under the base seen from above: three actuators, curved slots, pins and the cams for the slats.",
+          "zh": "从上往下看床板下面的机构：三根推杆、弧形槽、插销和板条的凸轮。"
+        },
+        "caption": {
+          "en": "The mechanism under the base seen from above: three actuators, curved slots, pins and the cams for the slats.",
+          "zh": "从上往下看床板下面的机构：三根推杆、弧形槽、插销和板条的凸轮。"
+        },
+        "width": 1600,
+        "height": 1440
+      }
+    ]
+  },
+  {
+    "id": "log-2026-12-10-2453238337852578",
+    "date": "2026-12-10",
+    "lead": {
+      "en": "Put every step of the backrest’s movement into a table and found out where the 150 mm gap at the hips comes from.",
+      "zh": "把背板的每一步动作列成表，查清髋部那道 150 mm 的缝从哪来。"
+    },
+    "body": {
+      "en": "- Each step lists which panel turns about which axis, by how much, where key points end up and how many seconds it takes.\n- At the hips the base opens by about 150 mm. This comes from bending a thick mattress: at 220 mm thick and 40 degrees, the underside ends up that much longer than the top. The height of the pivot only decides whether the length shows up as a gap in the base or as squeezing at the surface.\n- Of three options, the chosen one puts the pivot inside the mattress, 195 mm above the base, with grooves across the underside at the hips, so the surface is hardly squeezed.\n- The foot of the bed slides 28 mm, and about 32 mm has to be left at the head.",
+      "zh": "- 每一步写明哪块板绕哪条轴转多少、关键点挪到哪、用几秒。\n- 髋部在床板上会张开约 150 mm。算下来是厚床垫弯折本身带来的：220 mm 厚的床垫弯 40 度，底面就比顶面长出这么多。转轴放高放低，只决定这段长度落在床板的缝里，还是落在床垫表面的挤压里。\n- 比较三种做法后，选把转轴抬到床垫里面、离床板 195 mm 的高度，床垫底面在髋部开横槽，表面几乎不被挤短。\n- 另算出床尾会滑动 28 mm，床头要留出约 32 mm。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Mechanical", "zh": "机械" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-12-10-backrest-motion.webp",
+        "alt": {
+          "en": "Moments of the movement from the side: legs, then back, then a turn to one side.",
+          "zh": "动作的几个时刻，从侧面看：先腿后背，最后往一侧翻。"
+        },
+        "caption": {
+          "en": "Moments of the movement from the side: legs, then back, then a turn to one side.",
+          "zh": "动作的几个时刻，从侧面看：先腿后背，最后往一侧翻。"
+        },
+        "width": 1600,
+        "height": 1138
+      }
+    ]
+  },
+  {
+    "id": "log-2026-12-09-2248556404106223",
+    "date": "2026-12-09",
+    "lead": {
+      "en": "Made the mattress in the 3D demonstration one piece, so it no longer splits along with the base.",
+      "zh": "把立体演示里的床垫改成一整块，不再跟着床板一块块裂开。"
+    },
+    "body": {
+      "en": "- The author noticed a section on the far side that did not lift and asked whether it was a mistake. Checking every position confirmed that this triangle does not need to move; lifting it would push it into the backrest.\n- The fault was in the mattress. It had been cut along the base, each piece following its own panel, so the part above the triangle stayed down.\n- It is now one continuous surface. Each point follows the panels around it in proportion to their area, and bends blend smoothly.\n- The mattress is drawn more solid by default, with the slats below still visible.",
+      "zh": "- 作者看演示时指出远侧有一段没起来，问是不是画错了。逐个姿态核对后确认，那块三角本来就不用动，抬起来反而会顶进背板。\n- 问题在床垫：它原来按床板的块切开，各自跟着自己那块，于是三角上面的床垫也留在原处。\n- 现在床垫是一张连续的面，每一点按周围各块床板所占的面积跟着走，弯折处自然过渡。\n- 床垫默认画得更实，下面的板条仍看得见。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "3D", "zh": "立体" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-12-09-lab-3-1.webp",
+        "alt": {
+          "en": "Experiment 3-1 as it looks now: the mattress is one continuous piece, and the frame below was added on 13 December.",
+          "zh": "实验 3-1 现在的样子：床垫是连续的一整块，下面的床架是 12 月 13 日补上的。"
+        },
+        "caption": {
+          "en": "Experiment 3-1 as it looks now: the mattress is one continuous piece, and the frame below was added on 13 December.",
+          "zh": "实验 3-1 现在的样子：床垫是连续的一整块，下面的床架是 12 月 13 日补上的。"
+        },
+        "width": 1160,
+        "height": 753
+      }
+    ]
+  },
+  {
+    "id": "log-2026-12-08-3825587263706648",
+    "date": "2026-12-08",
+    "lead": {
+      "en": "Checked whether light, sound, vibration and bed movement can be freely combined: only five of the fifteen combinations have data on waking people.",
+      "zh": "查证灯、声音、振动、床体动作四样能不能让用户自由组合：十五种组合里只有五种有叫醒数据。"
+    },
+    "body": {
+      "en": "- A teacher suggested letting users combine the ways of waking in the app.\n- Of the four, only sound has data showing that it wakes nearly all healthy adults. Vibration works for young people too but clearly less for those who have been drinking or are older. Light and bed movement alone have no data showing that they wake people.\n- Studies that compare them support adding a second channel to make waking more likely; nothing shows that people feel more awake afterwards.\n- The design that follows is free choice in the lead-up, but a final alarm that cannot have both sound and vibration turned off. This is an inference and is left for the author to decide.",
+      "zh": "- 老师建议在 App 里让用户自己组合唤醒方式。\n- 四样里只有声音在健康成年人身上有接近全部叫醒的数据。振动在年轻人身上也管用，在饮酒、年老的人身上明显下降。光和床体动作单独使用，没有「能叫醒」的数据。\n- 有比较的研究支持多加一样更容易叫醒，没有证据说醒后更清醒。\n- 由此推出的做法是前面一段让人自由选，到点的保底不能把声音和振动都关掉。这是推断，留给作者定。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Research", "zh": "调研" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-12-08-1245642034297862",
+    "date": "2026-12-08",
+    "lead": {
+      "en": "Found off-the-shelf parts for all nine pieces of hardware in the bed, and three places where the design has to change first.",
+      "zh": "给床的九件硬件逐一找到买得到的器件，查出三处要先改设计。"
+    },
+    "body": {
+      "en": "- The sensor strip is a piezoelectric film under the mattress that picks up heartbeat and breathing. The haptic layer uses vibration units fixed under the base, and the headboard light uses strips that dim down to candle-like warmth. Control boxes of ready-made electric beds do not fit, so the bed needs its own controller.\n- A single strip cannot tell whether the person is on the left or the right. It has to be split into three, or weight sensors added under the legs.\n- No data was found on how much vibration is left after passing through a 220 mm mattress.\n- The headboard light reaches someone lying on their side at only half the brightness it reaches someone on their back.",
+      "zh": "- 传感条用压电薄膜，放在床垫下面读心跳和呼吸。触觉层用固定在床板底面的振动单元，床头灯用色温能降到烛光程度的灯带。成品电动床的控制盒用不上，要自己做主控。\n- 只有一条传感条时，读不出人在床的左边还是右边。要分成三段，或在床脚加称重。\n- 振动隔着 220 mm 的床垫还剩多少，没有找到数据。\n- 床头灯照侧卧的人只有仰卧时一半亮。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Sourcing", "zh": "采购" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-12-08-3874014690763966",
+    "date": "2026-12-08",
+    "lead": {
+      "en": "Studied how a unit could be built for real: first checked in the engine which bonds carry load, then found an umbrella-like approach that needs no bonds.",
+      "zh": "研究单元怎样做成实物：先在引擎里查明哪些键真的受力，再找到一种不用逐颗扣键的伞式做法。"
+    },
+    "body": {
+      "en": "- A teacher considered forming a unit by locking bonds one after another too idealised.\n- Releasing the bonds one at a time in the engine showed that of ten, only the one nearest the core is in compression. With just three left, the shape changes by less than 1 mm. The flatness of the platform actually comes from a levelling rule in the engine.\n- Eleven families of existing techniques were reviewed. None showed soft fabric with fixed-length links alone carrying load as a cantilever.\n- The chosen approach works like an umbrella: slats on the platform part of the fabric, a strut below, and it opens as the core shortens. All bonds disappear. The cost is that one unit can no longer take another shape by switching bonds. No sample has been made.",
+      "zh": "- 老师认为靠一颗颗键依次扣上来成形太理想化。\n- 在引擎里逐颗松开检查，十颗键里只有最靠芯的一颗受压，只留三颗，形状差不到 1 mm。台面的平直其实来自引擎里的找平规则。\n- 查了十一类现成做法，没有找到只靠软布加定长连接就能悬挑承重的先例。\n- 挑出的做法像伞：台面那段布贴上板条，下面加一根撑杆，中间的芯缩短时就张开，键全部取消。代价是同一台单元不能再换一组键变成另一种形。没有做过样件。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Research", "zh": "调研" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-12-08-umbrella-mechanism.webp",
+        "alt": {
+          "en": "Section of the umbrella approach: as the core shortens, struts push the slatted fabric out into a platform.",
+          "zh": "伞式做法的剖面：芯缩短，撑杆把贴了板条的布顶成平台。"
+        },
+        "caption": {
+          "en": "Section of the umbrella approach: as the core shortens, struts push the slatted fabric out into a platform.",
+          "zh": "伞式做法的剖面：芯缩短，撑杆把贴了板条的布顶成平台。"
+        },
+        "width": 1600,
+        "height": 1162
+      }
+    ]
+  },
+  {
+    "id": "log-2026-12-08-3984763033753796",
+    "date": "2026-12-08",
+    "lead": {
+      "en": "Rewrote the case pages of all three main projects together, replacing screenshots with drawings made in the page and experiments you can operate.",
+      "zh": "三个主项目的案例页一起换了正文，配图从截图改成页面里画的图和能操作的实验。"
+    },
+    "body": {
+      "en": "- Headings became noun phrases as in an academic article, each paragraph covers one thing, and evidence is folded away.\n- Project I opens with how the experiment is run, Project II centres on sensing, interpreting and acting, and Project III describes a bed that wakes people.\n- The author asked for no more blunt screenshots. All of them were removed in favour of line drawings in plan, elevation and section, with the lines of the machine and the units computed from their 3D models.\n- Experiments mentioned in the text sit beside it and can be operated directly, for example two personalities of the machine reacting to the same hand.",
+      "zh": "- 标题改成学术文章那样的名词短语，一段只讲一件事，依据收进折叠块。\n- 项目一先讲实验怎么做，项目二以感知、理解、干预为中心，项目三讲一张把人唤醒的床。\n- 作者要求配图不要生硬的截图。原来的截图全部撤下，换成按平面、立面、剖面画的线稿，机器和单元的线条由三维模型直接算出。\n- 正文提到的实验就放在旁边，可以直接操作，例如让两种性格的机器对同一只手作出反应。"
+    },
+    "tags": [
+      { "label": { "en": "Site", "zh": "网站" }, "variant": "outline" },
+      { "label": { "en": "Writing", "zh": "写作" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-12-07-1150180704358779",
+    "date": "2026-12-07",
+    "lead": {
+      "en": "Decided that the bed’s morning movement is only there to wake the person, not to help them sit up.",
+      "zh": "定下床早上的动作只用来唤醒，不负责把人扶起来。"
+    },
+    "body": {
+      "en": "- Earlier plans and the demonstration were arranged around helping someone get up, with three small steps beforehand, a start button and the person leaving the bed.\n- The author settled on a single waking movement: legs to 10 degrees, upper body to 30, a 20-degree turn to one side, then flat again.\n- The case page and the order and captions of experiment 3-1 were changed to match.",
+      "zh": "- 之前的方案和演示按「帮人起身」来排，动作包括到点前的三小步、按键启动和人下床。\n- 作者定为只做一次唤醒动作：腿抬 10 度，上身抬到 30 度，往一侧翻 20 度，然后放平。\n- 案例页正文、实验 3-1 的播放顺序和说明都按这个改。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Concept", "zh": "概念" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-12-06-1441525100574340",
+    "date": "2026-12-06",
+    "lead": {
+      "en": "Turned the step into six slats that descend one by one, and built a 3D demonstration of the backrest on the website (experiment 3-1).",
+      "zh": "把台阶化成六根逐级降低的板条，并在网站上做出背板的立体演示（实验 3-1）。"
+    },
+    "body": {
+      "en": "- The author proposed cutting the far side of the seat panel into slats that step down from the backrest to nothing at the knee. Six slats share one long hinge, about 15 mm apart, and the step in the base disappears.\n- The demonstration lets you change the way the base is cut, the turning direction and the number of slats, and drag the leg, back and turn angles.\n- In the first version the whole foot of the bed swung up with the legs and formed a V with the backrest. The author spotted it. The calf section had been treated as part of the seat panel; now the knee arches up and the foot end rests on the frame.",
+      "zh": "- 作者提出把座板远侧切成板条，从背板往膝盖一级级降到零。六根板条共用一根长铰，每级差约 15 mm，床板这一层的台阶就没有了。\n- 立体演示可以换切法、换翻身方向、换板条数，也可以拖动腿、背、翻身三个角度。\n- 首版一抬腿，床尾整块翘起来，和背板成了 V 形。作者指出不对，查明是把小腿那块当成了座板的一部分，改为膝盖往上拱、床尾落回床架。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "3D", "zh": "立体" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-12-06-backrest-slats.webp",
+        "alt": {
+          "en": "Turning to 20 degrees: six slats step down from the backrest towards the knee.",
+          "zh": "翻身到 20 度的过程：六根板条从背板一侧往膝盖逐级降低。"
+        },
+        "caption": {
+          "en": "Turning to 20 degrees: six slats step down from the backrest towards the knee.",
+          "zh": "翻身到 20 度的过程：六根板条从背板一侧往膝盖逐级降低。"
+        },
+        "width": 1600,
+        "height": 1155
+      }
+    ]
+  },
+  {
+    "id": "log-2026-12-05-312555379823686",
+    "date": "2026-12-05",
+    "lead": {
+      "en": "Used the geometry of origami to explain where the step in the bed base comes from, and listed seven ways forward.",
+      "zh": "用折纸的几何弄清床板上那道台阶从哪来，列出七条可选的路。"
+    },
+    "body": {
+      "en": "- When the bed turns the person, the base next to the pelvis splits into a step. The author wanted to know whether another way of cutting would remove it.\n- Rigid origami has a proven rule: a point needs at least four creases for all of them to fold together. The point beside the pelvis has three, so a cut there is unavoidable and so is the step.\n- Following the actual order of movements, the surface at the far edge ends up about 76 mm too long. However the base is divided that length has to go somewhere, and in the end the top layer of the mattress must absorb it.\n- An existing patent was found that tilts crosswise sections by decreasing amounts. The earlier judgement that crosswise cuts are worse was too strong and has been corrected.",
+      "zh": "- 翻身时，骨盆外侧的床板会错开一道台阶。作者想知道换一种切法能不能消掉。\n- 硬板折纸里有一条已证明的规则：一个交点至少要有四条折痕才能一起折。骨盆外侧那一点只有三条，所以那里必须切开，台阶躲不掉。\n- 按实际的起身顺序算，远侧床边的表面会多出约 76 mm 的长度。床板怎么分都要有地方放它，最后得靠床垫上面那层来吸收。\n- 另查到一项已有专利在横向分段床板上做逐级递减的侧倾，之前「横向切更糟」的判断说过头了，予以更正。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Research", "zh": "调研" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-12-04-2857093883124242",
+    "date": "2026-12-04",
+    "lead": {
+      "en": "Settled how the backrest is divided: one triangular panel and two side panels, with diagonals passing under the shoulders and pins choosing the side it turns to.",
+      "zh": "定下背板的分法：一块三角板加两块侧板，斜线从肩膀下面经过，往哪边翻由插销选。"
+    },
+    "body": {
+      "en": "- The triangle has its tip at the middle of the hips and its base at the head of the bed. To turn the person, the panel lifts 20 degrees about one diagonal: shoulders go first, the waist follows and the pelvis turns least, the same order as when people roll over by themselves.\n- The previous day’s drawing had the triangle the wrong way round. By the dimensions the diagonals fell outside the shoulders and could not turn anyone, so it was reversed.\n- One actuator serves both directions. A bed width of 1200 mm is suggested: narrower leaves only a strip of side panel, wider puts the person too far from the edge.\n- A mattress is squeezed or stretched when it bends. Nursing beds solve this by moving the backrest back 9 to 12 cm. Here the pivot is moved back, with the top of the mattress continuous and the underside cut along the fold lines.",
+      "zh": "- 三角板的尖在髋部中点，底边在床头。翻身时绕一侧的斜线抬起 20 度，肩先转，腰跟着，骨盆转得最少，和人自己翻身的顺序一致。\n- 前一天的画法把三角板放反了，按尺寸算，斜线落在肩膀外面，人转不过去，于是倒过来。\n- 两个方向共用一根推杆。床宽建议 1200 mm，再窄侧板就只剩一条，再宽人离床边太远。\n- 床垫整块弯折时会被挤压或拉长。护理床的做法是让背板后退 9 到 12 cm。这里把转轴往后移，床垫上面保持连续，下面沿折线切开。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Mechanical", "zh": "机械" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-12-04-backrest-plan.webp",
+        "alt": {
+          "en": "Plan of the divided base: the triangle’s tip is at the middle of the hips and the diagonals pass under the shoulders. Below, the cuts in the underside of the mattress.",
+          "zh": "床板分块的平面：三角板的尖在髋部中点，两条斜线从肩下经过。下图是床垫底面的切缝。"
+        },
+        "caption": {
+          "en": "Plan of the divided base: the triangle’s tip is at the middle of the hips and the diagonals pass under the shoulders. Below, the cuts in the underside of the mattress.",
+          "zh": "床板分块的平面：三角板的尖在髋部中点，两条斜线从肩下经过。下图是床垫底面的切缝。"
+        },
+        "width": 1427,
+        "height": 1600
+      }
+    ]
+  },
+  {
+    "id": "log-2026-12-03-3684807434673250",
+    "date": "2026-12-03",
+    "lead": {
+      "en": "Looked into cutting the bed base into polygons and waking people by shifting their centre of gravity: the first can be drawn, the second has no evidence behind it.",
+      "zh": "调研能不能把床板切成多边形、靠移动重心把人叫醒：前一半画得出来，后一半没有依据。"
+    },
+    "body": {
+      "en": "- The idea was to replace the usual crosswise sections with triangles or hexagons, and to move the person’s weight to wake them.\n- No earlier example of a movable polygonal base or diagonal hinge lines was found. Patents were not searched by classification, so the claim stays at “none found”.\n- Only triangles can be hinged into one sheet that changes shape together. Pieces smaller than the mattress is thick are smoothed out by it; useful zones are 250 to 450 mm wide.\n- Nothing supports the claim that shifting weight wakes people better, and slow, smooth rocking actually helps sleep. The only bed movement tested for waking is raising the backrest.",
+      "zh": "- 想法是把横向分节的床板换成三角形或六边形，唤醒时让人的重心移动。\n- 没有查到可活动的多边形床板或斜向铰线的先例。检索没有按专利分类系统查，所以只能写「没查到」。\n- 只有三角形能铰成一片并一起变形。比床垫厚度还小的块会被床垫抹平，有意义的分区要 250 到 450 mm 宽。\n- 「移动重心更能叫醒人」没有找到依据，慢而平滑的摇晃在研究里反而助眠。测过的床体唤醒动作只有抬背板。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Research", "zh": "调研" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-12-03-2105649784015241",
+    "date": "2026-12-03",
+    "lead": {
+      "en": "Wrote the case page for Project III: a bed that gets people who struggle to get up out of bed.",
+      "zh": "写出项目三的案例页：一张帮起床困难的人起床的床。"
+    },
+    "body": {
+      "en": "- The first version was based on material from before October and described how the topic had been narrowed down. After reading everything, it was rewritten around the current concept design.\n- The author found the second version defensive: it gave reasons before explaining the design. The order changed to where the project comes from and who it is for, then one night through to morning, the hardware and the app. Evidence and references moved into a folded section at the end.\n- The page now states where the survey comes from: a sleep study the author joined as an intern, where the group with trouble getting up was found among 634 responses. The bed is not part of that study.\n- The bed is a concept design with no prototype and no tests on people, and the page says so.",
+      "zh": "- 第一版读到的是 10 月以前的旧材料，把项目写成「选题怎样收窄」。重新读全材料后，按现在的概念设计重写。\n- 作者看过第二版后指出，页面像在为自己辩护，还没讲明白设计就开始找理由。于是调换顺序：先讲项目从哪来、给谁用，再讲一晚到早上、硬件和 App，依据和文献收进最后的折叠块。\n- 问卷的来历也写清了：它出自作者实习时参与的一项睡眠研究，起床困难的那组人来自 634 份答卷。床的方案不属于那项研究。\n- 床是概念设计，没有原型，也没有做过人体实验，页面上照实写明。"
+    },
+    "tags": [
+      { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Writing", "zh": "写作" }, "variant": "neutral" }
+    ]
+  },
+  {
     "id": "log-2026-12-01-1212607006",
     "date": "2026-12-01",
     "lead": {
@@ -12,6 +680,22 @@
     },
     "tags": [
       { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Design", "zh": "设计" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-30-3347643953148341",
+    "date": "2026-11-30",
+    "lead": {
+      "en": "Put the rule drawings on the case page, drawn by the page itself instead of pasted in as screenshots.",
+      "zh": "把规则图放进案例页：不贴截图，由页面直接画出来。"
+    },
+    "body": {
+      "en": "- Three rows of the plate were first placed as images: a person walking, standing and sitting. The author felt cropped pictures did not fit and asked for them to be redrawn.\n- They are now drawn in the page: the line drawing is the base, while marks, plans and captions are the page’s own graphics, with text in both languages.\n- The plate and the page share the code that draws the marks, so they cannot drift apart. Paper and dark backgrounds were compared and the author chose dark.",
+      "zh": "- 先从图版里选了三行拼成图片放上去，分别是人走着、站着、坐着。作者看后认为硬截的图不合适，要求重新画。\n- 改为页面里现画：线稿作底，记号、平面图和说明都是网页自己的图形，中英文各一套字。\n- 画记号的代码和图版共用一份，两边不会走样。比较了纸色底和深色底，作者定深色。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
       { "label": { "en": "Design", "zh": "设计" }, "variant": "neutral" }
     ]
   },
@@ -32,6 +716,38 @@
     ]
   },
   {
+    "id": "log-2026-11-28-1249302966208656",
+    "date": "2026-11-28",
+    "lead": {
+      "en": "Added cats’ liking for covered spots to the simulation and compared where a covered platform does the most good.",
+      "zh": "把「猫喜欢有顶的地方」写进仿真，比较有顶的台放在哪里最有用。"
+    },
+    "body": {
+      "en": "- The author noted that a cat seeing a box wants to get in. Only one study gave numbers that could be converted: 30 cats used boxes 282 times and shelves 170 times, a ratio of 1.66. The chance of a cat walking to a covered platform was raised from 50% to 83% accordingly.\n- This is a given trait of cats, the same in every run. What is compared is where the space puts the covered platform.\n- Along the path that leads a cat, it added only 3% to time spent near each other, which is not significant. Beside a seated person it added 10%, and the simulation now does this.\n- A new record was added: a cat resting on the unit someone is using as a table, called a shared unit. With guiding on it happens about twice as often as with guiding off.",
+      "zh": "- 作者指出猫在外面看到盒子就想往里钻。查文献后只找到一项能换算的数据：30 只猫用箱子 282 次、用层板 170 次，比值 1.66。按它把猫走向有顶的台的几率从 50% 提到 83%。\n- 这是给定的猫的特性，各组相同，要比较的是空间把有顶的台放在哪。\n- 放在引猫的路上，近处停留只多 3%，不显著。放在坐着的人身边，多 10%。仿真按后一种定。\n- 另加一项记录：猫停在某个人正在用的桌子单元上，叫共用单元。引导打开时，它发生的次数约是关掉时的两倍。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Study", "zh": "实验设计" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-27-1750112135035424",
+    "date": "2026-11-27",
+    "lead": {
+      "en": "Stopped visitors from staring at cats all the time: they now look for a while, look away, and turn when a cat comes close.",
+      "zh": "改掉访客一直盯着猫看的写法：看一段，不看一段，猫走近时才转过去。"
+    },
+    "body": {
+      "en": "- The author pointed out that people should not watch cats 99% of the time. The old behaviour turned out to matter a lot: each cat was being watched about nine tenths of the time, which also disturbed its rhythm.\n- It was calibrated to an observation in a cat café, where a cat has someone’s attention about 52% of the time (Hirsch et al., 2025). Visitors now look for 20 to 60 seconds, look away for 70 to 200, and turn to a cat that comes within 1.5 m.\n- Guiding now adds 22% to time spent near each other, up from 12%. Five points of that come from the assumption that an approaching cat draws attention, for which the sources only give a direction, so both figures are reported.\n- Long rests for the cats were also tried. The author decided against them; the simulation assumes all cats are awake.",
+      "zh": "- 作者指出人不应该 99% 的时间都在看猫。查下来这条写法影响很大：一只猫约九成时间被人看着，猫的节奏也被它打乱。\n- 按一项猫咖观察的数据标定，一只猫约 52% 的时间有人理（Hirsch 等 2025）。现在看 20 到 60 秒、不看 70 到 200 秒，猫来到 1.5 m 以内会转去看它。\n- 改后引导带来的近处停留从多 12% 变成多 22%。其中 5 个百分点来自「猫走近会引人去看」这条设定，它只有方向上的依据，所以两个数并排报告。\n- 另试过给猫加长时间的休息，作者决定不加，模拟里假设猫都醒着。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Simulation", "zh": "仿真" }, "variant": "neutral" }
+    ]
+  },
+  {
     "id": "log-2026-11-27-1272607004",
     "date": "2026-11-27",
     "lead": {
@@ -45,6 +761,102 @@
     "tags": [
       { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
       { "label": { "en": "Concept", "zh": "概念" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-26-2688304198996072",
+    "date": "2026-11-26",
+    "lead": {
+      "en": "Drew how one unit goes from the ceiling to a formed platform, and set five principles for all later drawings.",
+      "zh": "画出一台单元从天花板下到成台的过程图，并定下以后出图的五条原则。"
+    },
+    "body": {
+      "en": "- One unit is shown at ten moments from left to right, plan above and section below, with start and end sizes taken from the engine.\n- In the engine the strips wrinkle along the way. The author agreed to draw the middle as a smooth change, and the drawing says it is schematic.\n- One version was drawn as a film strip with 3D views. The author explained that “like a film strip” was only a comparison, meaning time runs from left to right, and decided that later drawings should be flat.\n- The five principles: only plans, elevations and sections; mostly black and white, with colour only where the reader should look; few words; a process may be smoothed if labelled; take the meaning of a comparison, not its image.",
+      "zh": "- 同一台单元画成十个时刻，从左往右排，上排是平面、下排是剖面，起止尺寸取自引擎。\n- 引擎里布带中途会起褶皱。作者同意把中间过程画成平滑的变化，图上注明是示意。\n- 有一版画成胶卷加立体图，作者纠正「像胶卷」只是打比方，意思是时间从左往右，并定下以后只出平面的图。\n- 五条原则是：只画平面、立面、剖面；黑白为主，颜色只给要看的地方；少写字；过程可以美化但要注明；比方只取意思。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Design", "zh": "设计" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-11-26-unit-forming.webp",
+        "alt": {
+          "en": "Ten moments of one unit forming, plans above and sections below.",
+          "zh": "一台单元成形的十个时刻，上排平面，下排剖面。"
+        },
+        "caption": {
+          "en": "Ten moments of one unit forming, plans above and sections below.",
+          "zh": "一台单元成形的十个时刻，上排平面，下排剖面。"
+        },
+        "width": 2200,
+        "height": 720
+      }
+    ]
+  },
+  {
+    "id": "log-2026-11-26-4002268759467014",
+    "date": "2026-11-26",
+    "lead": {
+      "en": "Drew a plate that explains, in eight rows of small pictures, when a unit comes down.",
+      "zh": "画出一张图版，用八组小图说明单元在什么时候落下。"
+    },
+    "body": {
+      "en": "- The author pointed out that an important set of drawings was missing: static images that catch the decisive moment and explain the interaction. Each rule takes one row, split into sensing, action and effect.\n- The line drawings are taken from the geometry of the 3D demonstration at a chosen second, so every position in them was computed.\n- The author found the first version too much like a comic, so lines became thinner and arrows were removed. The author then asked for fewer words, and a set of marks took over: a vertical arrow for lowering or rising, a cross for a unit that stays up, a dashed line for a path about to be taken.\n- Some relations are hard to read in axonometric view, so those rows also have a plan drawn to scale, with people and cats as icons like those on public signs.",
+      "zh": "- 作者指出缺一组重要的图：像截取决定性的瞬间，用静态图讲清交互。每条规则一行，分成感知、干预、作用几格。\n- 线稿直接取自立体演示里某一秒的几何，先定时刻再画，所以图里的位置都是算出来的。\n- 第一版作者嫌像漫画，改细线、去掉箭头。之后作者又要求少写字，让图自己说明，于是换成一套记号：竖箭头是落下或收回，叉是不落，虚线是将要走的路。\n- 有几行的关系在轴测图里看不清，另配一张按真实尺寸画的平面图，人和猫换成公共标识那样的图标。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Design", "zh": "设计" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-11-26-moments-seat-guide.webp",
+        "alt": {
+          "en": "Row eight of the plate: a person is seated and the cat is on the floor; one step at a time comes down until the cat is in front of the person.",
+          "zh": "图版的第八行：人坐着、猫在地上，单元一次只落下猫的下一步，直到猫来到他面前。"
+        },
+        "caption": {
+          "en": "Row eight of the plate: a person is seated and the cat is on the floor; one step at a time comes down until the cat is in front of the person.",
+          "zh": "图版的第八行：人坐着、猫在地上，单元一次只落下猫的下一步，直到猫来到他面前。"
+        },
+        "width": 1800,
+        "height": 781
+      }
+    ]
+  },
+  {
+    "id": "log-2026-11-25-2351967649769972",
+    "date": "2026-11-25",
+    "lead": {
+      "en": "After two rounds of colour studies, settled the plates on black and white, with only a pale colour on the units.",
+      "zh": "图版的画法经过两轮配色，定为黑白为主，颜色只淡淡地给单元。"
+    },
+    "body": {
+      "en": "- Round four tried dozens of treatments: gradients, textures, halftone, cut-paper collage. The author ruled out realistic shadows, gradients running in a different direction on every piece, and schemes that were only light and dark versions of one hue.\n- In round five the author found the colours too dominant to lay out in a portfolio. The plates became black and white: each kind of object first gets its own grey, dots and lines add depth, and colour is limited to small areas on the units.\n- Unit outlines used to break up. They are now traced at the end, around the area each unit occupies in the picture.",
+      "zh": "- 第四轮试了渐变、纹理、网点、拼贴式剪纸等几十种上色。作者先后否掉了写实的影子、一块一个方向的渐变，以及同一种色相只分深浅的配色。\n- 第五轮作者认为颜色太抢，作品集不好排版。于是改成黑白：先给每类东西定一个灰度，再用点和线的疏密补出层次，颜色只给单元，而且面积小。\n- 单元的轮廓原来会断断续续，改为画完以后沿单元在画面上占的那一块描边。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Design", "zh": "设计" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-23-155052381738892",
+    "date": "2026-11-23",
+    "lead": {
+      "en": "Made the rules visible on screen: when a unit comes down, it shows which rule moved it and because of whom.",
+      "zh": "让规则在画面上看得见：单元落下时标出是哪条规则、因为谁。"
+    },
+    "body": {
+      "en": "- The side panel of the plan-view experiment (2-14) gained a page of live rules. Each rule is one line that lights up when it applies and names who is involved, while a thin line in the drawing joins the unit to the person or cat that caused it.\n- The author still could not see how a rule was triggered, so the three latest triggers were added at the top, each in three short steps, for example “Visitor 5 sits down, a table is needed, unit 19 lowers to table height”.\n- In the 3D demonstration (2-15), lowered units carry the same marks above them.",
+      "zh": "- 平面实验（2-14）的说明栏加了一页规则读数。每条规则一行，成立时亮起并写出是谁对谁，画面上同时用细线把单元连到引起它的人或猫。\n- 作者看后觉得还是看不出规则怎么被触发，于是在顶上加了最近三次触发，每次写成三句，例如「访客 5 坐下，需要桌子，第 19 台落到桌高」。\n- 立体演示（2-15）里，落下的单元头顶挂着同一套记号。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Design", "zh": "设计" }, "variant": "neutral" }
     ]
   },
   {
@@ -64,6 +876,22 @@
     ]
   },
   {
+    "id": "log-2026-11-20-2847724929499569",
+    "date": "2026-11-20",
+    "lead": {
+      "en": "Added a pause button to every moving experiment and made dragging work the same way in all 3D views.",
+      "zh": "给所有会动的实验加上暂停按钮，并统一三维视角的拖动方向。"
+    },
+    "body": {
+      "en": "- One press freezes the current frame and another continues. The view can still be rotated while paused.\n- The old “Run” checkbox did not stop everything: with it off, the tentacle on the full machine still slowly relaxed. The physics now stops as well.\n- The author noticed that dragging in experiment 2-17 was reversed. Two experiments with a vertical axis turned the opposite way from the rest; now dragging right turns every model to the right.",
+      "zh": "- 按一下停在当前这一帧，再按继续。停住时仍然可以转动视角。\n- 原来的「运转」勾选框停不干净。整机那台取消勾选后，触手还会慢慢松下来。现在连物理计算一起停。\n- 作者发现实验 2-17 的拖动是反的。查下来竖轴朝上的两台方向和其他几台相反，一起改成往右拖、模型跟着往右转。"
+    },
+    "tags": [
+      { "label": { "en": "Site", "zh": "网站" }, "variant": "outline" },
+      { "label": { "en": "Design", "zh": "设计" }, "variant": "neutral" }
+    ]
+  },
+  {
     "id": "log-2026-11-20-1202607002",
     "date": "2026-11-20",
     "lead": {
@@ -76,6 +904,70 @@
     },
     "tags": [
       { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
+      { "label": { "en": "Study", "zh": "实验设计" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-19-2786692907683779",
+    "date": "2026-11-19",
+    "lead": {
+      "en": "Rewrote the rules of the people-and-cats simulation in three parts: people, cats, and how the units sense, interpret and act.",
+      "zh": "把人猫仿真的规则整理成三部分：人、猫、单元怎么感知、理解和干预。"
+    },
+    "body": {
+      "en": "- A teacher found the output clear but could not see which rule made a unit do what. The rules had been scattered through code and several documents.\n- One version arranged them in seven layers and another listed 232 rows; the author found both too fragmented. The current one has a table of traits for people, one for cats, and five situations: passing by, standing and watching, sitting down, meeting, and a cat changing place. For each it states what the unit takes it to be and how it moves.\n- Eight runs of 30 minutes were checked step by step. Of 1,719 times a unit came down, every one had a reason in the document.\n- The work also showed what units cannot read, and this is now written down: for example, they cannot tell a cat avoiding a person from one approaching.",
+      "zh": "- 老师认为输出已经清楚，缺的是「什么规则引起单元做了什么」。规则此前散在代码和多份文档里。\n- 第一版按循环分七层，第二版列成 232 条的表，作者都觉得太碎。现行一版只留人和猫各一张属性表，加五种人猫关系：路过、站着注视、落座、相遇、猫换位置，每种写单元认定成什么、怎么动。\n- 逐帧核对了八场各 30 分钟的仿真：1,719 次单元落下，每一次都能从文档里找到理由。\n- 整理时发现单元读不到的事也该写明，例如它分不出猫是在躲人还是在靠近人。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Writing", "zh": "写作" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-19-302047200896738",
+    "date": "2026-11-19",
+    "lead": {
+      "en": "Built experiment 2-17: the views of four cameras on the left, and on the right the positions and actions of people and cats rebuilt from those views alone.",
+      "zh": "做出实验 2-17：左边是四台摄像头拍到的画面，右边只用这些画面重建人和猫的位置与动作。"
+    },
+    "body": {
+      "en": "- The views show only points and lines: 15 points for a person, 7 for a cat, hollow where something is in the way.\n- The first version simply drew the true position plus some error. The author asked whether the position could really be calculated, so it became an actual solution: each camera gives a line of sight for each point, and two or more lines fix a position. Standing, walking or sitting, and which cat a person is looking at, are then read from the points.\n- With all four corners, 91% of the points on a standing person can be located, to within 2 to 4 cm. Standing, walking and sitting are read correctly about 96% of the time, and the cat being watched about 82%.\n- Depth cameras locate more points when there are only two of them; with four or more there is little difference.",
+      "zh": "- 画面只画点和线。人用 15 个点、猫用 7 个点表示，被挡住的点画成空心。\n- 首版把真实位置加一点误差就画出来，作者追问位置能不能真算出来，于是改成真的求解：每台摄像头给每个点一条视线，两条以上相交就得到位置。再从这些点读出人在站、走还是坐，在看哪只猫。\n- 四个上角都装时，站着的人身上 91% 的点能定位，误差 2 到 4 cm。站、走、坐约 96% 读对，在看哪只猫约 82% 读对。\n- 换成能测远近的深度相机，只有两台时定得住的点更多，四台以上差不多。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Simulation", "zh": "仿真" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-11-19-camera-points.webp",
+        "alt": {
+          "en": "Experiment 2-17: the points seen by each of four cameras on the left, and the people and cats solved from them on the right.",
+          "zh": "实验 2-17：左列是四台摄像头各自看到的点，右边是由这些点求出的人和猫。"
+        },
+        "caption": {
+          "en": "Experiment 2-17: the points seen by each of four cameras on the left, and the people and cats solved from them on the right.",
+          "zh": "实验 2-17：左列是四台摄像头各自看到的点，右边是由这些点求出的人和猫。"
+        },
+        "width": 908,
+        "height": 674
+      }
+    ]
+  },
+  {
+    "id": "log-2026-11-18-1804113239828661",
+    "date": "2026-11-18",
+    "lead": {
+      "en": "Made the space read people and cats through sensors, comparing cameras with badges; the effect of guiding held up.",
+      "zh": "让空间改用传感器读人和猫，比较摄像头和胸牌两种方案，引导的效果基本不变。"
+    },
+    "body": {
+      "en": "- Until now the simulated space simply knew where everyone was and where they meant to go. A real room has no such information.\n- Option one uses cameras in the four upper corners plus weight sensors on the units and pressure sensors in the seats. Option two gives people badges and cats collars located by radio ranging, with the same weight and pressure sensors.\n- Intentions such as which platform a cat wants to jump to cannot be read, so they were replaced by something visible, for example which unit the cat has stopped under.\n- With two crossed cameras, a standing person is seen by both 76% to 88% of the time; with all four corners it is 96%. With sensors in place guiding still had a significant effect, and the options could not be told apart. All sensor errors are assumed values.",
+      "zh": "- 此前的仿真里，空间直接知道每个人和猫在哪、打算去哪。真实的房间里没有这样的信息。\n- 方案一：房间四个上角的摄像头，加单元称重和座位压力。方案二：人戴胸牌、猫戴项圈，用无线电测距定位，同样加称重和压力。\n- 猫想跳上哪台这类意图读不到，换成看得见的量，比如猫停在哪台单元下面。\n- 只装两台交叉的摄像头时，站着的人有 76% 到 88% 的时间被两台同时看见，四个角都装时是 96%。改用传感器后，引导的作用仍然显著，三种读法分不出高低。传感器的误差都是假设值。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
       { "label": { "en": "Study", "zh": "实验设计" }, "variant": "neutral" }
     ]
   },
@@ -93,6 +985,356 @@
     "tags": [
       { "label": { "en": "Sleep research", "zh": "睡眠研究" }, "variant": "outline" },
       { "label": { "en": "Concept", "zh": "概念" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-16-3515674731303285",
+    "date": "2026-11-16",
+    "lead": {
+      "en": "Connected the earlier form studies to the small scenes: the shape of each unit now follows from what it does and for whom.",
+      "zh": "把之前的形态研究接到小场景里：每台单元成什么形，由它替谁做什么决定。"
+    },
+    "body": {
+      "en": "- The rule first asks what a unit is for and then sets its shape. A table takes the height of the furniture. A step on the cat’s path slopes so its edges meet the units before and after. The unit in front of a seat forms two levels, the upper one covering the half that faces away from the seat.\n- Measured before and after: units in front of a seat formed two levels in all 25 cases instead of 17, and joints with a height gap of 0.6 m or more dropped from 6 to 0.\n- The seven scenes became six. Each unit carries a letter, and a legend below names the earlier studies its shape comes from.",
+      "zh": "- 规则先看一台单元落下时的用处，再定形。当桌子的按家具定高；引猫的路做成斜台，和前后两台接缝齐平；座位前方那台做成上下两层，上层盖住背向座位的半圈。\n- 实测改动前后：座位前方成两层的从 25 次里的 17 次变成全部，台与台接缝高差 0.6 m 以上的从 6 处降到 0。\n- 小场景从七个并成六个，画面上每台挂字母标签，下方写明它的形来自哪几项之前的研究。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Simulation", "zh": "仿真" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-16-2708125430905047",
+    "date": "2026-11-16",
+    "lead": {
+      "en": "Studied what shapes one unit can take on its own: letting its twenty strips differ gives forty-six.",
+      "zh": "研究一台单元自己能长成什么形：让二十条布带各自不同，得到四十六种。"
+    },
+    "body": {
+      "en": "- Until now all twenty strips of a unit did the same thing. Here each strip has its own reach, number of levels and height.\n- All 430 strips were computed with the same engine; every bond locked and none tangled. Outlines include circle, square, triangle, star and petals; sections include thick platforms, multi-level towers and spirals.\n- The measured pattern: total fabric length is a budget. Longer reach, more levels and bigger height differences all draw on it. The sharper the outline, the more fabric is needed between neighbouring strips.\n- The author felt this went too far. The same day the work turned back to use, keeping only shapes the cat café needs.",
+      "zh": "- 之前一台单元的二十条布带都做同一件事。这次给每条带单独设定伸多远、成几层台、停在多高。\n- 用同一个引擎全部现算，共 430 条带，键都扣上，没有打结。轮廓有圆、方、三角、五角星和花瓣，剖面有厚台、多层塔和螺旋。\n- 量到的规律：布的总长是一本总账，伸得越远、层数越多、落差越大，剩下的布越少。轮廓越尖，带与带之间的布要补得越多。\n- 作者看后认为这一步做过头了。同日改为从用途出发，只挑猫咖里用得上的形。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Concept", "zh": "概念" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-11-16-unit-sections.webp",
+        "alt": {
+          "en": "Twelve sections of one unit: thick platforms, overhangs, and two to four platforms stacked.",
+          "zh": "一台单元的十二种剖面：厚台、挑台、两块到四块台叠起来。"
+        },
+        "caption": {
+          "en": "Twelve sections of one unit: thick platforms, overhangs, and two to four platforms stacked.",
+          "zh": "一台单元的十二种剖面：厚台、挑台、两块到四块台叠起来。"
+        },
+        "width": 1611,
+        "height": 2000
+      }
+    ]
+  },
+  {
+    "id": "log-2026-11-16-961998676112951",
+    "date": "2026-11-16",
+    "lead": {
+      "en": "Looked at form alone and studied what kinds of space the units can make of a room, listing twenty-two arrangements.",
+      "zh": "只看形态，研究这套单元能把一间房排成哪些空间，列出二十二种排法。"
+    },
+    "body": {
+      "en": "- The author had pointed out that earlier work was all about people and cats and never asked what the form itself could do.\n- The first step was to measure where one unit can stop. Its platform can sit anywhere from 0.23 to 3.34 m above the floor, while the demonstrations had only used 0.42 to 1.48 m.\n- Flat platforms, sloped platforms, double levels and the strips hanging straight down were then arranged into twenty-two kinds of space, among them ramps, dividers, corridors, a room within a room and a low canopy to walk under, all read with the same measurements.\n- One limit emerged: the boundaries units make are horizontal surfaces, which stop people walking but do not block the view.",
+      "zh": "- 起因是作者指出，之前做的都是人和猫的关系，没有探究形态本身能展现多少。\n- 先量清一台单元能停在哪：台面离地 0.23 到 3.34 m 都可以，而之前的演示只用了 0.42 到 1.48 m。\n- 再用平台、斜平台、上下两层和直垂的布筒排出二十二种空间，包括坡道、隔断、走廊、房中房和人从下面走过的低顶，每种用同一套尺寸去读。\n- 读出的限制：单元做的边界都是水平的台面，挡得住走路，挡不住视线。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Concept", "zh": "概念" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-11-16-space-types.webp",
+        "alt": {
+          "en": "Twelve of the twenty-two arrangements, each with a plan and a section.",
+          "zh": "二十二种排法中的前十二种，每种一个平面和一个剖面。"
+        },
+        "caption": {
+          "en": "Twelve of the twenty-two arrangements, each with a plan and a section.",
+          "zh": "二十二种排法中的前十二种，每种一个平面和一个剖面。"
+        },
+        "width": 1289,
+        "height": 2200
+      }
+    ]
+  },
+  {
+    "id": "log-2026-11-10-2870071692409650",
+    "date": "2026-11-10",
+    "lead": {
+      "en": "Tried three rounds of illustration styles for the portfolio plates, moving from traced renders to lines computed from the geometry.",
+      "zh": "为作品集图版试画三轮插画风格，从渲染改成按几何直接算线。"
+    },
+    "body": {
+      "en": "- Round one followed references: black silhouettes, pencil cats and hatching. The author found too many people, one kind of line, and units that did not stand out.\n- Round two kept only the three people dealing with cats and gave the units the heaviest outline. The author found the people ugly and the line weights arbitrary.\n- Round three changed the method. Lines are no longer traced from pixels of a render but computed from the three-dimensional shapes. They come in five weights by type, hatching in three densities by distance, and people were redrawn as line figures with real proportions.\n- Fifteen colour schemes were tried alongside and left for the author to choose from.",
+      "zh": "- 第一轮照参考试了黑色小人、铅笔猫和排线。作者认为人太多、线型单一、单元不突出。\n- 第二轮只留跟猫打交道的三个人，单元用最粗的轮廓。作者认为人画得丑，线的粗细是随意排的。\n- 第三轮换了方法：不再从渲染图的像素里找线，直接从三维形体算出哪些边该画。线按性质分五档粗细，阴影线按远近分三档疏密，人按真人比例重画成线稿。\n- 同时试了十五套配色，留给作者挑。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Design", "zh": "设计" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-10-2328954400643743",
+    "date": "2026-11-10",
+    "lead": {
+      "en": "Built a set of small scenes (experiment 2-16) and fixed the live version, which opened with no people and no cats.",
+      "zh": "新做一组小场景演示（实验 2-16），并修好线上打开后「没有人也没有猫」的问题。"
+    },
+    "body": {
+      "en": "- A teacher suggested breaking the large room into small samples. Two-by-two or three-by-three units act out one thing from a script, such as leading a cat up from the floor, keeping a level for the cat under a standing table, or giving way to someone walking through.\n- Once online, the author found the scenes empty. Reproducing it in real time showed that the motion of the strips took over 30 seconds to compute in the visitor’s browser, during which only an empty room was shown. The earlier screenshot script used a simulated clock and could not measure the wait.\n- The motion is now computed when the site is built and stored as a file. The scene starts in 0.5 seconds instead of more than 30.\n- The author also pointed out that the unit serving as a table should come down before the person sits, and the order was corrected.",
+      "zh": "- 老师建议把大房间里的事拆成小样。2×2 或 3×3 台单元按脚本演一件事，比如把地上的猫引过来、站桌下给猫留一层、人走过时让路。\n- 上线后作者发现小样里没有人也没有猫。用真实时钟复现后查明，布带的运动要在访客的浏览器里先算 30 多秒，这段时间画面只有空房间。此前的截图脚本用假时钟，量不到等待。\n- 改为构建网站时就把轨迹算好存成文件，开演从 30 多秒降到 0.5 秒。\n- 作者另指出当桌子的那台应该先落好，人再坐下，顺序随之改正。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Simulation", "zh": "仿真" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-09-3007325247694883",
+    "date": "2026-11-09",
+    "lead": {
+      "en": "Moved one moment of the simulation into Blender and rendered six views of the cat café.",
+      "zh": "把仿真里的一刻搬进 Blender，渲染出六张猫咖效果图。"
+    },
+    "body": {
+      "en": "- The scene is not staged. The first 300 seconds of three runs were scanned and second 158 of a run with 12 people and 3 cats was chosen; the 8 lowered units, 7 seated people and 3 cats were exported at their exact positions.\n- The windows, wooden floor, daylight, wand toy and raised phone are set dressing, and the notes list them separately.\n- Realistic people and smooth mannequins were tried first and rejected by the author. People and cats ended up as the same blocky figures used on the website.\n- Six cameras: facing the window, the whole room, two over-the-shoulder shots, petting and photographing, and a cutaway from above.",
+      "zh": "- 画面不是摆出来的：扫了三组仿真的前 300 秒，挑出 12 人 3 猫、第 158 秒那一刻，落下的 8 台单元、坐着的 7 个人和 3 只猫的位置都逐一导出。\n- 落地窗、木地板、日光、逗猫棒和举手机的动作是另加的布景，文档里逐条分开写明。\n- 先试过写实的人和光滑的人偶，作者看后都不要，人和猫最后都用网页里那副方块形象。\n- 六个机位：正对窗、整间房、两张过肩、摸猫与拍照、从上往下的剖切。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "3D", "zh": "立体" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-11-09-cafe-render-window.webp",
+        "alt": {
+          "en": "Render facing the window in one-point perspective, with sofas, seated people and a cat on a platform.",
+          "zh": "效果图：正对窗的一点透视，前景是沙发、坐着的人和台上的猫。"
+        },
+        "caption": {
+          "en": "Render facing the window in one-point perspective, with sofas, seated people and a cat on a platform.",
+          "zh": "效果图：正对窗的一点透视，前景是沙发、坐着的人和台上的猫。"
+        },
+        "width": 1600,
+        "height": 900
+      },
+      {
+        "kind": "image",
+        "src": "/log/2026-11-09-cafe-render-axon.webp",
+        "alt": {
+          "en": "Cutaway from above showing the whole room, with units stored under the ceiling and units lowered.",
+          "zh": "效果图：从上往下剖开整间房，收在天花板下的单元与落下的单元同时可见。"
+        },
+        "caption": {
+          "en": "Cutaway from above showing the whole room, with units stored under the ceiling and units lowered.",
+          "zh": "效果图：从上往下剖开整间房，收在天花板下的单元与落下的单元同时可见。"
+        },
+        "width": 1600,
+        "height": 1200
+      }
+    ]
+  },
+  {
+    "id": "log-2026-11-09-3979183759180732",
+    "date": "2026-11-09",
+    "lead": {
+      "en": "Tested how robust the result is: eight numbers without measured sources were each raised and lowered by half, and guiding still made a difference every time.",
+      "zh": "检验结论靠不靠得住：把八个没有实测依据的数各调大、调小一半，引导的作用都还在。"
+    },
+    "body": {
+      "en": "- The rules were first sorted into three groups: what the study tests, behaviour borrowed from the literature, and constraints of the installation and the room. Only the first group counts as the project’s own claim.\n- Three numbers for the cats’ rhythm and five for the visitors’ are placeholder values. Each was moved up and down by half, giving sixteen settings of 32 seeds each.\n- In all sixteen, guiding increased the time people and cats rest near each other, by 7% to 18%, every one statistically significant. How long visitors sit matters most.\n- Contact close enough to touch changed in only two settings, so no conclusion is drawn from it.",
+      "zh": "- 先把规则分成三组：研究要检验的、从文献借来的人和猫的行为、装置与房间的约束。只有第一组算作自己的主张。\n- 猫的节奏三个数、访客的节奏五个数都是演示值。各上下调一半，共十六档，每档 32 个种子。\n- 人猫近处停留的时间，引导打开都比关掉多，从 7% 到 18%，十六档全部显著。影响最大的是访客一次坐多久。\n- 近到能摸到的接触只有两档看得出差别，这一项不下结论。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Study", "zh": "实验设计" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-09-3120950790921092",
+    "date": "2026-11-09",
+    "lead": {
+      "en": "Made the lab page open one experiment at a time and fold the others into single lines.",
+      "zh": "实验页改成一次只展开一台，其余收成一行。"
+    },
+    "body": {
+      "en": "- The author saw no need to show fifteen or sixteen experiments at once, since nobody can watch more than one.\n- Browsers also limit how many 3D canvases can be open, usually to 16. The page was already using 15, and adding more would have left some experiments blank.\n- Opening one experiment now folds the previous one and returns its canvas to the browser. Links and the index open the right one first.",
+      "zh": "- 作者指出十五六台实验一起铺开没有必要，人一次也只能看一台。\n- 浏览器同时能开的三维画布也有上限，一般是 16 个，当时这一页已经用到 15 个，再加就会有实验变成空白。\n- 现在打开一台会自动收起上一台，并把它占的画布还给浏览器。从目录或链接跳过来，也会先展开要看的那一台。"
+    },
+    "tags": [
+      { "label": { "en": "Site", "zh": "网站" }, "variant": "outline" },
+      { "label": { "en": "Performance", "zh": "性能" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-08-1282212606249685",
+    "date": "2026-11-08",
+    "lead": {
+      "en": "Read through every rule in the people-and-cats simulation, fixed five that were wrong or unfair, and reran the comparison one fix at a time.",
+      "zh": "通读人猫仿真的全部规则，改掉五处写错或不公平的地方，再分五步重跑对照。"
+    },
+    "body": {
+      "en": "- The worst one: for 16 of the 20 seats, the unit in front of the seat would hang over a neighbour. With the neighbour present it could not come down, yet it still held on to the cat being guided, and half of all guiding steps pointed at a unit that was blocked. Each step now picks a unit that covers nobody at that moment.\n- The other four: companions who found no seat stood for the whole visit; the check that nobody gets trapped wrongly blocked tables; in the fixed-shelf runs cats started stacked on each other; and people and cats shared one stream of random numbers, so runs with the same seed were not truly paired.\n- The fixes were switched on one by one, so the effect of each is visible. With all five, guiding raises time spent near each other by 12%, higher in 25 of 32 runs.",
+      "zh": "- 最严重的一处：座位前方那台单元在 20 个座位里有 16 个会盖到邻座头顶，邻座有人时它落不下来，引导却照样占着那只猫，坐着引猫的步骤有一半指向落不下来的台。改为每一步现挑一台此刻不盖人的。\n- 另外四处：结伴的人没坐上就一直站着；「不许把人困住」的检查会误拦桌子；固定层架那一组开场时猫会叠在一起；人和猫共用一串随机数，使同种子的对比没有真正配上。\n- 五处逐条打开重跑，每一步都能看到对结果的影响。全部改完后，近处停留的差值是 12%，32 场里 25 场更高。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Study", "zh": "实验设计" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-08-1592542244929675",
+    "date": "2026-11-08",
+    "lead": {
+      "en": "Changed the research question to how much difference it makes when the space guides cats, and let visitors stay seated for 10 to 30 minutes like real customers.",
+      "zh": "把研究问题改成「空间引猫和不引猫差多少」，并让访客像真实顾客一样坐 10 到 30 分钟。"
+    },
+    "body": {
+      "en": "- The standard scene is six people and four cats. The same random seed is run with guiding on, guiding off, fixed shelves and an empty room, and the differences are compared instead of raw counts.\n- Cats now start from scattered positions. They used to start in the upper half of the room, which had inflated the gap between two furniture layouts from 13% to 25%.\n- The author pointed out that café customers do not sit for only three minutes, so one sitting became 10 to 30 minutes. The only basis is the time limits set by cafés; no study of how long a visitor sits was found.\n- Over 32 seeds of 30 minutes each, guiding raised the time people and cats rest near each other by 13%, higher in 21 of the 32 runs.",
+      "zh": "- 标准场景定为六人四猫。同一个随机种子跑引导开、引导关、固定层架、空房间四种空间，比较差值，不再看绝对次数。\n- 猫的出发点改为随机散放。原来猫总从房间上半部出发，曾把两种家具布置的差距从 13% 放大到 25%。\n- 作者指出猫咖的顾客不会只坐三分钟，一坐改为 10 到 30 分钟。依据只有店家的计时规则，没有查到访客一次坐多久的研究。\n- 32 个种子、每场 30 分钟：引导打开后，人猫近处停留的时间多 13%，32 场里有 21 场更高。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Study", "zh": "实验设计" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-08-81357568812886",
+    "date": "2026-11-08",
+    "lead": {
+      "en": "Rearranged the furniture in the cat café simulation: seats grouped around tables and along the walls, the middle left to the cats, and seats raised from 10 to 20.",
+      "zh": "重排猫咖仿真里的家具：座位围着桌子成组、靠墙放，中间留给猫，座位从 10 个加到 20 个。"
+    },
+    "body": {
+      "en": "- The author found the old layout too scattered for a real cat café and asked for more seats at more varied angles.\n- Three sources guided the change: people talk more when chairs form small groups (Sommer and Ross, 1958), existing cat cafés keep seating along the walls with an open middle, and people walk around seating groups. The room now has two corner sofa groups, two groups with an angled armchair, two wall tables for two and two single seats facing the middle.\n- The cost: with six people and two cats, the time people and cats spend resting near each other (0.5 to 1.5 m apart) fell by about a quarter. There are more seats, further apart, and the space leads only one cat at a time to one seated person. The trade-off is left to the author.",
+      "zh": "- 作者指出原来的布置太散，不像真实的猫咖，要求多放座椅、角度也多样一些。\n- 依据是三件事：座椅围成小组后交谈变多（Sommer 与 Ross 1958），现有猫咖把会客组靠墙、中间留空，以及人绕着座位组走。现在是两组转角沙发、两组斜放的单人沙发、两张靠墙二人桌和两个朝中间的单人座。\n- 代价是六人两猫时，人和猫近处停留（相距 0.5 到 1.5 m）的时间少了约四分之一。座位变多变散，而空间一次只把一只猫引向一位坐着的人。取舍留给作者。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Simulation", "zh": "仿真" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-08-2882725796560471",
+    "date": "2026-11-08",
+    "lead": {
+      "en": "Redesigned the 404 page for missing addresses and gave the site an icon.",
+      "zh": "重做找不到页面时的 404 页，并给网站做了图标。"
+    },
+    "body": {
+      "en": "- The old page was a single line that flashed white after the dark loading screen. It now uses the same dark frame as the other pages, shows the address the visitor was looking for and offers three ways on: work, lab and log.\n- The icon comes from the field of squares on the homepage: four small cells in a dark rounded square, two filled with the colours of two projects. Small sizes were drawn pixel by pixel and stay clear at 16 pixels.",
+      "zh": "- 原来的 404 只有一行字，深色的载入页之后突然变白。现在和其他内页用同一套深色外壳，写出访客要找的地址，并给出作品、实验室、日志三个去处。\n- 图标取自首页的方块场：深色圆角方块里四个小格，两个填上两个项目的颜色。小尺寸逐像素画过，缩到 16 像素仍然清楚。"
+    },
+    "tags": [
+      { "label": { "en": "Site", "zh": "网站" }, "variant": "outline" },
+      { "label": { "en": "Design", "zh": "设计" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-08-2481209950874617",
+    "date": "2026-11-08",
+    "lead": {
+      "en": "Shortened the wait when entering the site and opening a project, and added a loading screen that shows up only when things are really slow.",
+      "zh": "缩短进站和点进项目时的等待，并加了一个只在真的慢时才出现的载入页。"
+    },
+    "body": {
+      "en": "- The author reported a pause on entering the site and another on opening a project. On a simulated slow network the first screen took about 3.7 seconds, and the main image of Project I stayed empty for about 11.\n- The causes were on the site itself. The homepage was fetching images for later screens and code for the lab, while the 2.6 MB 3D model started downloading only after the click.\n- The first screen now loads first and the rest waits until it is visible. Project pages are fetched ahead when the browser is idle, and the 3D model is compressed to 1.5 MB. The first screen takes 2.6 seconds and the main image about 1.7.\n- The loading screen shows its counter only after 0.7 seconds, so on a normal connection nobody sees it.",
+      "zh": "- 作者反映进站要先卡一会儿，点进项目又要卡一会儿。在模拟的慢速网络下量，首页首屏要等约 3.7 秒，点进项目一，主图要空约 11 秒。\n- 根源在站内。首页抢着加载后几屏的图和实验室的代码，而 2.6 MB 的三维模型要等点进去才开始下载。\n- 改为首屏先加载，其余等它亮出来再说。空闲时预先取好项目页，三维模型压缩到 1.5 MB。现在首屏 2.6 秒，主图约 1.7 秒。\n- 载入页的读数 0.7 秒后才露面，网络正常时看不到。"
+    },
+    "tags": [
+      { "label": { "en": "Site", "zh": "网站" }, "variant": "outline" },
+      { "label": { "en": "Performance", "zh": "性能" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-07-2419586665920680",
+    "date": "2026-11-07",
+    "lead": {
+      "en": "Named Project II Letting Agent, in both languages.",
+      "zh": "给项目二定名 Letting Agent，中英文都用这个名字。"
+    },
+    "body": {
+      "en": "- A letting agent rents out property in British English, an agent is the unit of an agent-based simulation, and to let is also to allow, which matches the rule that the space only changes costs and never gives orders.\n- Three criteria were used: the name must not claim more than what was built, must not tie the project to one scene, and must avoid student-like poetic words.\n- The earlier descriptive name, Cross-species space, was removed from the homepage, the lab and the log filter, and the old address redirects to the new one. Older log entries keep the old name.",
+      "zh": "- letting agent 是英式英语里的租赁中介，agent 又是基于智能体的仿真里的「智能体」，let 还有「允许」的意思，对应空间只改变代价、不下命令这条规则。\n- 选名字用了三条标准：不能比做出来的东西大，不能局限在一个场景，不要学生气的诗意词。\n- 原来的描述名「跨物种空间」从首页、实验室和日志筛选里撤掉，旧网址自动跳到新网址。历史日志里的旧名不改。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Concept", "zh": "概念" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-06-823296969454301",
+    "date": "2026-11-06",
+    "lead": {
+      "en": "Added The Slice to other works and corrected awards and publications to match the author’s later CV.",
+      "zh": "在其他作品里补上 The Slice，并按作者后来的简历更正获奖和论文信息。"
+    },
+    "body": {
+      "en": "- Twenty-four images were prepared from the course presentation and laid out as a page in both languages, in the same format as the other works.\n- The awards for The Slice were corrected to a bronze in the Xinzhidian Design Award and a first prize in the Hong Kong Digital Art & Design Competition, and Under-Cane gained its Xinzhidian silver.\n- The co-authored paper changed from “conference draft” to “accepted”, with the official name of the conference.",
+      "zh": "- 从课程演示文稿里整理出 24 张图，按其他作品的版式做成中英两份的详情页。\n- The Slice 的奖项更正为新质点设计奖铜奖和香港数字艺术设计大赛一等奖，Under-Cane 补上新质点银奖。\n- 合著论文从「会议论文稿」改为「已录用」，写明会议的正式名称。"
+    },
+    "tags": [
+      { "label": { "en": "Site", "zh": "网站" }, "variant": "outline" },
+      { "label": { "en": "Design", "zh": "设计" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-06-3260388347325421",
+    "date": "2026-11-06",
+    "lead": {
+      "en": "Read the whole site from start to finish, corrected outdated and contradictory statements, and stopped publishing placeholders.",
+      "zh": "把全站从头看了一遍，改掉过时、互相矛盾的说法，没填的占位不再上线。"
+    },
+    "body": {
+      "en": "- Frames without images and notes such as “to be added” or “to shoot” now appear only on the local version, so visitors no longer see empty boxes.\n- Different versions of the same fact were brought into line. One life of the machine was eight minutes on the homepage and eight to nine on the case page; they now agree.\n- Overstatements were toned down. The firmware for Project I has not been written, so “Electronics & firmware” in the role became “Sensing & electronics planning”.",
+      "zh": "- 没有素材的图框、「待补」「待拍摄」这类占位，改为只在本地显示，访客看不到空框。\n- 统一了同一件事的不同说法。机器的一世在首页写八分钟、在案例页写八到九分钟，现在一致。\n- 改掉说过头的地方。项目一的固件还没有写，角色里的「电子与固件」改为「传感与电子方案」。"
+    },
+    "tags": [
+      { "label": { "en": "Site", "zh": "网站" }, "variant": "outline" },
+      { "label": { "en": "Writing", "zh": "写作" }, "variant": "neutral" }
+    ]
+  },
+  {
+    "id": "log-2026-11-01-3242946668203584",
+    "date": "2026-11-01",
+    "lead": {
+      "en": "Drew the plans for a physical model of a ring of six units, a static demonstration piece in laser-cut board and skin.",
+      "zh": "画出六单元环的实物模型图纸，用激光切割的木板和表皮做一件静态演示件。"
+    },
+    "body": {
+      "en": "- Six box-shaped platforms stand in a ring, scaled to 0.7, with an outer diameter of 226 mm. The boards fit on one 880 × 450 sheet and the skin on one 600 × 400 sheet.\n- The first version put a rib behind each unit, cut to the inside profile of the box. The author pointed out that this was a mould and would look faked. The second used a rod and diagonal wires, which the author judged impractical. The current version uses a small bracket that reaches into the box along the wall, holding up the platform and pressing against its underside.\n- Laser cutting has tolerances, so every joint has an allowance: slots are 3.1 mm for 3 mm board, and 2 mm is left under each box to absorb folding error.\n- Silicone skin cannot be engraved, so parts are numbered by small notches cut in their edges. The rest of the board is filled with spare parts. The plans have not been tested by building one.",
+      "zh": "- 六个方箱挑台竖着围成一圈，按 0.7 倍缩小，外径 226 mm。木板排在一张 880 × 450 的板上，表皮一张 600 × 400。\n- 第一版在每个单元背后放一片照着箱子内腔切的定型肋，作者指出这等于做模子，看上去像造假。第二版改用立杆和斜拉线，作者认为拉线做不出来。现行的第三种做法是一片小托，沿墙内侧伸进箱子，托住台面、贴住底面。\n- 激光切割有误差，配合处都留了余量：板厚 3 mm，插槽开 3.1 mm，箱子底下留 2 mm 吃掉折叠误差。\n- 表皮如果用硅胶片就不能刻字，改在边上切小缺口当编号。余下的板材排满备件。图纸还没有做出实物验证。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Mechanical", "zh": "机械" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-11-01-six-unit-model.webp",
+        "alt": {
+          "en": "Axonometric view from the plans: six units stand in a ring, their middle sections folded out into box platforms, bound to a wooden core by two straps.",
+          "zh": "图纸里的轴测图：六个单元竖着围成一圈，中段翻成方箱挑台，两道箍带把它们绑在木芯上。"
+        },
+        "caption": {
+          "en": "Axonometric view from the plans: six units stand in a ring, their middle sections folded out into box platforms, bound to a wooden core by two straps.",
+          "zh": "图纸里的轴测图：六个单元竖着围成一圈，中段翻成方箱挑台，两道箍带把它们绑在木芯上。"
+        },
+        "width": 1015,
+        "height": 960
+      }
     ]
   },
   {
