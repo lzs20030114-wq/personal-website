@@ -32,6 +32,14 @@ const data = exportAll(F, S, [
 ], 9);
 // 试做的外壳尺寸：Blender 端照这些摆床头板、灯、扬声器、按键、围板
 data.shell = { A: S.A, floor: S.floor, head: { recessTop: S.head.recessTop, recessY: S.head.recessY }, skirt: { inner: S.skirt.inner, top: S.skirt.top, bottom: S.skirt.bottom }, lamp: { z0: S.lamp.z0, z1: S.lamp.z1, can: S.lamp.can }, spk: { at: S.spk.at, hbTop: S.spk.hbTop }, keys: { at: S.keys.at } };
+// 第二轮（2026-12-18 作者）：整张床往下放 100 mm——床板以上一个数不改，只把床架的腿截短、地面抬到 z −300。
+// 床架横梁底在 z −175，腿与调平脚在它下面；z < −175 的点一律上移 DROP（腿 −372 → −272，脚底 −400 → −300）。
+const DROP = 100;
+const BEAM_BOTTOM = -175;
+for (const p of data.poses) for (const pt of p.parts) if (pt.id === 0 && pt.body === 'world')
+  for (const pc of pt.pieces) for (const v of pc.V) if (v[2] < BEAM_BOTTOM - 0.5) v[2] = Math.round((v[2] + DROP) * 1000) / 1000;
+data.shell.floor = S.floor + DROP;
+data.layout = { drop: DROP, floor: S.floor + DROP };
 rmSync(tmp, { recursive: true, force: true });
 writeFileSync(out, JSON.stringify(data));
 console.log(`写出 ${out}：${(JSON.stringify(data).length / 1e6).toFixed(1)} MB，姿态 ${data.poses.map((p) => p.key).join(' / ')}`);
