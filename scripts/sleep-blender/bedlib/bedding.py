@@ -29,10 +29,10 @@ RB = 22.0                   # 布底面绕的半径
 ZC = SUP - RB               # 弯的圆心高度
 CC_X, CC_Y = 560.0, 1960.0  # 床尾两角的圆心
 CC_R = BX - CC_X            # 31
-Z_LOW = 46.0                # 床尾两角的下摆最低压到这里（放平坐标；起身时小腿板往床尾斜下去，还要再低十几毫米）
+Z_LOW = 30.0                # 床尾两角的下摆最低压到这里（放平坐标；起身时小腿板往床尾斜下去，还要再低十几毫米）
 
 # ---------------------------------------------------------------- 尺寸
-DUVET_W, DUVET_L, LOFT = 1600.0, 2100.0, 45.0
+DUVET_W, DUVET_L, LOFT = 1600.0, 2100.0, 72.0   # 2026-12-18 评审：45 读成一张薄膜，加到 72
 PILLOW_W, PILLOW_D, GUSSET = 600.0, 400.0, 60.0
 THROW_L, THROW_W, THROW_T = 1300.0, 650.0, 6.5
 HEM_MIN = 20.0
@@ -246,10 +246,12 @@ def drape(X, Y, H, fin=True):
         tilt = 0.28 * vc * s2[cm]
         bump = (0.30 * vc * ((1 + np.cos(np.pi * psi)) / 2) ** 1.6) if fin else 0.0
         # 角上布最长，按这条线挂下去会低过 z 20：低到 Z_LOW 附近就不再往下，多的布往斜外甩（折耳翘出去一点）
+        # 2026-12-18 评审：原来角上压到 Z_LOW 以后把多的布往斜外甩，读成翘起的纸翼；羽绒被的角是往下垂的。
+        # 角上多出来的长度照样往下挂（比两侧低一些），只保留一点点外鼓
+        # 下摆最低压在 Z_LOW 附近（软压，不再往外甩）：真被子角上多的那段会在床尾板边上折一下，这里画成下垂到一个高度为止
         zr = zz[cm]
-        zs = Z_LOW + 9.0 * np.logaddexp(0.0, (zr - Z_LOW) / 9.0)
-        zz[cm] = zs
-        r = CC_R + hw[cm] + tilt + bump + 0.8 * (zs - zr)
+        zz[cm] = Z_LOW + 9.0 * np.logaddexp(0.0, (zr - Z_LOW) / 9.0)
+        r = CC_R + hw[cm] + 0.35 * bump
         px[cm] = sx[cm] * (CC_X + r * np.cos(thc))
         py[cm] = CC_Y + r * np.sin(thc)
     P[out, 0] = px[out]
@@ -455,9 +457,9 @@ def _make(name, V_mm, F, col, mat, uv=None, sub=1, recalc=True):
 # 褶头 B（朝床尾，约 y 1915）→ 第三层 → 褶头 C（朝床头，约 y 1500）→ 最上一层往床尾铺，布用完为止。
 # 褶头的位置、蓬松程度沿 x 慢慢变；每列布长的差挪到床尾挂着的那段，床头那条边落在一条顺的曲线上。
 DUVET_PLAN = {
-    'flat': dict(c=1.0, shift=0.0, flap=350.0, nose=492.0),     # 褶头中面在 492，看得见的外沿在 y 470 上下
-    'wake': dict(c=0.93, shift=0.0, e_foot=135.0, noseA=1432.0, noseB=1915.0, noseC=1500.0, free=1750.0),
-    'tip': dict(c=0.93, shift=62.0, e_foot=135.0, noseA=1432.0, noseB=1915.0, noseC=1500.0, free=1750.0),
+    'flat': dict(c=1.0, shift=0.0, flap=350.0, nose=552.0),     # 翻边往床尾退 60，让枕头露出来     # 褶头中面在 492，看得见的外沿在 y 470 上下
+    'wake': dict(c=0.93, shift=0.0, e_foot=135.0, noseA=1440.0, noseB=1930.0, noseC=1500.0, free=1470.0),
+    'tip': dict(c=0.93, shift=0.0, e_foot=135.0, noseA=1440.0, noseB=1930.0, noseC=1500.0, free=1470.0),   # 被子下面的小腿板翻身时不斜，不往低侧滑
 }
 SPACING = LOFT + 3.0      # 叠着的两层中面之间的基本距离
 
@@ -472,14 +474,14 @@ def _duvet_t(u, s):
     fv = (s - 50.0) / pv
     du = np.abs(fu - np.round(fu)) * pu
     dv = np.abs(fv - np.round(fv)) * pv
-    pinch = np.maximum(np.exp(-(du / 24.0) ** 2), np.exp(-(dv / 24.0) ** 2))
+    pinch = np.maximum(np.exp(-(du / 16.0) ** 2), np.exp(-(dv / 16.0) ** 2))
     dome = (np.abs(np.sin(np.pi * fu)) * np.abs(np.sin(np.pi * fv))) ** 0.6
     # 每格羽绒多少不一样：±2.5
     rng = np.random.default_rng(5)
     jit = rng.uniform(-1, 1, (12, 12))
     iu = np.clip(np.floor(fu).astype(int) + 2, 0, 11)
     iv = np.clip(np.floor(fv).astype(int) + 2, 0, 11)
-    t_box = LOFT * (0.86 + 0.14 * dome) + 2.5 * jit[iv, iu] * dome - 7.5 * pinch
+    t_box = LOFT * (0.86 + 0.14 * dome) + 2.5 * jit[iv, iu] * dome - 17.0 * pinch
     rise = _ss(48.0, 95.0, de)
     t = border * (1 - rise) + t_box * rise
     return t
@@ -506,9 +508,9 @@ def _duvet_layers(key, X):
         y = np.asarray(y, float)
         # 推挤出来的一团一团：只往上加，层与层之间不会穿
         # 顺着推的方向挤出来的横褶：沿 y 起伏快、沿 x 变得慢
-        a = 14.0 + 11.0 * lump(X * 0.32 + 173 * k, y * 1.1 + 91 * k)
-        a += 5.0 * np.maximum(lump2(X * 0.6 + 61 * k, y), 0) ** 1.5
-        return np.maximum(a, 3.0)
+        a = 3.0 + 6.0 * lump(X * 0.32 + 173 * k, y * 1.1 + 91 * k)
+        a += 3.0 * np.maximum(lump2(X * 0.6 + 61 * k, y), 0) ** 1.5
+        return np.maximum(a, 1.0)
 
     def H_of(k, y):
         y = np.asarray(y, float)
@@ -550,20 +552,18 @@ def _duvet_column(key, X, s, ext=None):
     yC = p['noseC'] + 30.0 * slow(X + 2600) - 0.02 * X
     Ye = BY + p['e_foot']
     hA = _fold_at(H_of, 1, yA, True)
-    arcA, ycA = _fold(yA, hA[0], hA[1], True, 1, 2, going_up=True, ex=1.28 + 0.12 * slow(X + 3100))
+    arcA, ycA = _fold(yA, hA[0], hA[1], True, 1, 2, going_up=True, ex=1.0)
     hB = _fold_at(H_of, 2, yB, False)
-    arcB, ycB = _fold(yB, hB[0], hB[1], False, 2, 3, going_up=True, ex=1.22 + 0.12 * slow(X + 4700))
-    hC = _fold_at(H_of, 3, yC, True)
-    arcC, ycC = _fold(yC, hC[0], hC[1], True, 3, 4, going_up=True, ex=1.35 + 0.15 * slow(X + 6100))
+    arcB, ycB = _fold(yB, hB[0], hB[1], False, 2, 3, going_up=True, ex=1.0)
+    # 2026-12-18 评审：四层叠成一卷 350 高、褶头是空心的管；改成三层，褶头按实际厚度压扁
     if ext is None:
         # 第一遍：最上一层正好铺到 free 那条顺的曲线，算出床尾还差多少布
         y_free = p['free'] + 25.0 * slow(X + 5200)
-        pieces = [('line', Ye, ycA, 1), arcA, ('line', ycA, ycB, 2), arcB, ('line', ycB, ycC, 3), arcC, ('line', ycC, y_free, 4)]
+        pieces = [('line', Ye, ycA, 1), arcA, ('line', ycA, ycB, 2), arcB, ('line', ycB, y_free, 3)]
         _, _, _, total = _path_eval(pieces, np.array([0.0]), H_of)
         return DUVET_L - total
     # 第二遍：床尾按磨顺的 ext 挂，最上一层铺到布用完（不越过褶头 B）
-    pieces = [('line', Ye + float(ext), ycA, 1), arcA, ('line', ycA, ycB, 2), arcB, ('line', ycB, ycC, 3), arcC,
-              ('line', ycC, ycB - 25.0, 4)]
+    pieces = [('line', Ye + float(ext), ycA, 1), arcA, ('line', ycA, ycB, 2), arcB, ('line', ycB, ycA + 25.0, 3)]
     Y, H, Lam, total = _path_eval(pieces, DUVET_L - s, H_of)
     return Y, H, Lam
 
@@ -743,7 +743,7 @@ def _pillow_local(nx=101, ny=69, nw=15, seed=4):
     z_bs, z_ts = 9.0, 57.0
     px, py = plan(X0, Y0)
     # 上片：鼓起 + 四角的放射小褶 + 两道浅折痕 + 一点使用过的凹
-    dome = 51.0 * F_(X0 / W2) ** 0.8 * F_(Y0 / D2)
+    dome = 92.0 * F_(X0 / W2) ** 0.8 * F_(Y0 / D2) ** 1.1   # 2026-12-18：枕顶加高，读成枕头而不是垫子
     ztop = z_ts + dome
     for cxs in (-1, 1):
         for cys in (-1, 1):
@@ -788,7 +788,7 @@ def _pillow_local(nx=101, ny=69, nw=15, seed=4):
     zt_ring = ztop[J, I]
     zb_ring = zbot[J, I]
     for wi in w[1:-1]:
-        bul = (5.0 + 16.0 * g) * np.sin(np.pi * wi) ** 0.75
+        bul = (12.0 + 24.0 * g) * np.sin(np.pi * wi) ** 0.75
         # 靠角的竖向小褶
         cw = np.exp(-((1 - g) * 0 + 0)) * (1 - g) ** 2
         bul += 3.6 * cw * np.sin(2 * np.pi * (wi * 1.2 + perim / 42.0)) * np.sin(np.pi * wi)

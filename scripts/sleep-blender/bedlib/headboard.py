@@ -451,6 +451,13 @@ def build_lamp(ctx, c):
         P += [(xh, y) for y in np.linspace(yf[k] - RF, -81.0, 5)]
         rings.append([(x, y, z[k]) for x, y in P])
     R = np.array(rings)
+    # 2026-12-18 评审：灯面关着时读成一块刷了漆的板。绷在铝框上的针织布中间会微微鼓出 2.5 mm
+    # （只动正面那一片，四周包边处为 0；鼓起后最前到 y −46.5，仍在 −45 之后）
+    zz = R[:, :, 2]
+    front = np.abs(R[:, :, 1] - np.asarray(yf)[:, None]) < 1e-6
+    ux = np.clip(1 - (np.abs(R[:, :, 0]) / (XH - 20.0)) ** 4, 0, 1)
+    uz = np.clip(1 - ((zz - 495.0) / 140.0) ** 4, 0, 1)
+    R[:, :, 1] += np.where(front, 2.5 * ux * uz, 0.0)
     nr, npt = R.shape[:2]
     F = loft_faces(nr, npt, closed_ring=False)
     knit = make_obj('床头板·竖灯面', R.reshape(-1, 3), F, c, [ctx.mats['knit_light']], smooth=50.0, recalc=False)
@@ -750,6 +757,14 @@ def build_brow(ctx, c):
     v, f = lathe_y([(0, 0.0), (25.8, 0.0), (26.5, 0.35), (26.5, 0.9), (0, 0.9)], 0.0, 0.0, 96)
     v = [(x, z + 125.0, 800.05 + y) for x, y, z in v]
     grille = make_obj('灯檐·扬声器网罩', v, f, c, [grille_material(ctx)], smooth=30.0)
+    # 2026-12-18 评审：灯檐悬在 6 mm 阴影缝上、看不到是什么托着它。SPEC §3：两片 10 mm 钢支撑板在 x ±420，
+    # 插进型材的 T 槽、往下螺栓固定在骨架上（空心，灯线和扬声器线从里面走）。看得见的只是缝里那一截和背面的两颗沉头螺钉
+    sv, sf = [], []
+    for sx in (-1, 1):
+        x0 = sx * 420.0 - 5.0
+        v_, f_ = box(x0, x0 + 10.0, -118.0, -84.0, 786.0, 803.0)
+        o = len(sv); sv += v_; sf += [[o + i for i in q] for q in f_]
+    make_obj('灯檐·支撑板', sv, sf, c, [ctx.mats['charcoal']], smooth=30.0)
     return ob, dif, grille
 
 

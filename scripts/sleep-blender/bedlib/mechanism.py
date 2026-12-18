@@ -9,16 +9,37 @@ PART_DEFAULT = {
     3: 'steel', 4: 'steel',  # 推杆两端耳环
     6: 'steel', 7: 'zinc', 9: 'zinc', 11: 'zinc', 12: 'zinc', 13: 'zinc',
 }
-BEVEL = {'powder': 1.2, 'zinc': 0.5, 'steel': 0.4, 'alu': 0.8, 'housing': 1.5, 'motor': 0.8, 'rubber': 1.0, 'ply': 1.2}
+BEVEL = {'powder': 1.2, 'zinc': 0.5, 'zinc_dark': 0.5, 'steel': 0.4, 'alu': 0.8, 'housing': 1.5, 'motor': 0.8, 'rubber': 1.0, 'ply': 1.2}
+
+
+# 看得见的地方换成暗色镀锌（只换材质，几何不动；2026-12-17 评审）：
+# 床脚下面的调平螺杆与螺母（件 0 上标了 zinc 的块，站着就看得见，亮银读成办公桌五金）、
+# 膝铰的铰页（件 12，在板面上，剖视里读成四道白光）、床尾滚轮和导轨（件 13，就在床尾那道深色缝里）。
+DARK_PARTS = {12, 13}
+
+
+def _zinc_dark(mats):
+    """暗色镀锌（黑色钝化的镀锌钢，缎面）；材料表里没有这一项，第一次用时建"""
+    if 'zinc_dark' not in mats:
+        from .materials import metal
+        mats['zinc_dark'] = metal('镀锌钢·暗色钝化', (0.085, 0.085, 0.09), 0.42, bump=0.03)
+    return mats['zinc_dark']
+
+
+def material_key(pt, pc):
+    key = pc.get('m') or PART_DEFAULT.get(pt['id'], 'zinc')
+    if key == 'zinc' and (pt['id'] in DARK_PARTS or pt['id'] == 0):
+        return 'zinc_dark'
+    return key
 
 
 def build_mechanism(pose, mats, parent, name='机构'):
     c = coll(name, parent)
+    _zinc_dark(mats)
     groups = defaultdict(list)
     for pt in pose['parts']:
         for pc in pt['pieces']:
-            key = pc.get('m') or PART_DEFAULT.get(pt['id'], 'zinc')
-            groups[key].append(pc)
+            groups[material_key(pt, pc)].append(pc)
     obs = []
     for key, pcs in sorted(groups.items()):
         V, F = merge_pieces(pcs)

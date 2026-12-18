@@ -988,6 +988,49 @@ def _settle(tops, P, R, radius=40.0, reach=12.0):
 
 
 # ---------------------------------------------------------------- 建 Blender 物体
+def _cover_board_edges(pose, rest, posed, reach=45.0, clear=2.0):
+    """2026-12-18 评审：翻身时板条、侧板绕斜线转出床宽（|x| 到 637–646），床垫侧面停在 ±613–630，
+    侧面下面露出一排深色板端，像一排牙。真床垫的侧边是软的、跟着压在下面的板走：
+    侧边上的点（放平时 |x| ≥ 585、z ≤ 150）离某块板的外沿不到 reach 时，往外挪到那条外沿再外 clear。
+    挪的量按 z 往上渐消（z 150 处为 0），顶上的包边与绗缝不动。"""
+    from mathutils.kdtree import KDTree
+    samp = []
+    for bd in pose['boards']:
+        V = np.asarray(bd['V'], float)
+        for f in bd['F']:
+            for i in range(len(f)):
+                p0, p1 = V[f[i]], V[f[(i + 1) % len(f)]]
+                n = max(1, int(np.linalg.norm(p1 - p0) / 15.0))
+                for t in np.linspace(0, 1, n + 1):
+                    samp.append(p0 + (p1 - p0) * t)
+    samp = np.array(samp)
+    samp = samp[np.abs(samp[:, 0]) > 500.0]
+    if not len(samp):
+        return 0
+    kd = KDTree(len(samp))
+    for i, q in enumerate(samp):
+        kd.insert(q, i)
+    kd.balance()
+    R = np.asarray(rest['side'].V, float)
+    P = posed['side']
+    cnt = 0
+    for i in np.where((np.abs(R[:, 0]) >= 585.0) & (R[:, 2] <= 150.0))[0]:
+        sg = 1.0 if R[i, 0] > 0 else -1.0
+        hits = kd.find_range(P[i], reach)
+        if not hits:
+            continue
+        xo = max(sg * samp[h[1]][0] for h in hits if samp[h[1]][0] * sg > 0) if any(samp[h[1]][0] * sg > 0 for h in hits) else None
+        if xo is None:
+            continue
+        need = xo + clear - sg * P[i, 0]
+        if need > 0:
+            w = float(np.clip((150.0 - R[i, 2]) / 80.0, 0, 1))
+            P[i, 0] += sg * need * w
+            cnt += 1
+    posed['side'] = P
+    return cnt
+
+
 def _mesh_object(name, V_mm, F, mat_idx, mats, collection, uv=None, attrs=None):
     me = bpy.data.meshes.new(name)
     V = np.asarray(V_mm, dtype=np.float64) * MM
@@ -1059,6 +1102,10 @@ def build(ctx):
         posed[k] = Pall[o2:o2 + len(rest[k].V)]; o2 += len(rest[k].V)
     if n_push:
         print(f'[mattress] {ctx.key}: 底面陷进床板 / 机构件的 {n_push} 个点推了出来')
+    if ctx.key != 'flat':
+        n_out = _cover_board_edges(ctx.pose, rest, posed)
+        if n_out:
+            print(f'[mattress] {ctx.key}: 侧边往外让过转出去的板边 {n_out} 个点')
     side_posed = posed['side']
     for key in ('top', 'side', 'bottom', 'liner', 'label'):
         pt = rest[key]

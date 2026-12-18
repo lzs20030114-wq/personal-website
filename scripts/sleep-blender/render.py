@@ -1,15 +1,23 @@
-"""出六张图（SPEC §17 灯光与渲染设定、§18 六个视角）。
+"""出图（SPEC §17 灯光与渲染设定、§18 视角；2026-12-17 按三份评审改过灯光与视角）。
 
 blender -b <bed.blend> --python scripts/sleep-blender/render.py -- <输出目录> [视角] [采样] [比例%]
-  视角：逗号分隔的编号（1–6）或名字（main / wake / tip / cutaway / headboard / night），省略 = 全部六张
-  采样：默认 128（试图可以用 16–32）；比例：默认 100（试图可以用 50）
+  视角：逗号分隔的编号或名字，省略 = 全部：
+    01 main · 02 wake · 03 tip · 04 cutaway · 04b cutaway-under · 05 headboard · 06 night ·
+    07 flat / 08 wake / 09 tip（同一机位、同一套灯的三联；名字也可以写 triptych 一次出三张）· 10 elevation
+  采样：默认 128（试图可以用 16–32）；比例：默认 100（试图可以用 50–75）
   环境变量 BED_THREADS = 渲染线程数（不给 = 自动）
 
-每张图：切到对应场景（flat / wake / tip）→ 当场建一套灯（白天 / 清晨 / 夜里 / 床头特写），用完删掉 →
-床上的灯（床头板模块的「床头板·灯控」、起夜灯）按这套灯开关 → 剖视图隐藏床垫、床品、围板，打开硬件集合 →
-相机、镜头、景深 → Cycles 设定 → 写 <输出目录>/NN-名字.png。每张图前后把改过的东西复原，几张图连着出不会互相串。
+每张图：切到对应场景（flat / wake / tip）→ 当场建一套灯（主光、补光、轮廓光、反光板……），用完删掉 →
+床上的灯（床头板模块的「床头板·灯控」、起夜灯）按这套灯开关，床头的灯不照地面（光链接，兜住从底座漏到地上的光）→
+剖视图隐藏床垫、床品、围板、起夜灯、挡条，把挡视线的床板换成半透明 → 相机、镜头、景深 → Cycles 设定 →
+写 <输出目录>/NN-名字.png。每张图前后把改过的东西复原，几张图连着出不会互相串。
 
-灯的位置按「床中心 (0, 1.0, 0.1)」取方位：方位角从 +Y（床尾方向）量起，往 −X（主图相机那一侧，床尾左角）为正。"""
+物体和集合一律按名字片段找，找不到就跳过：外壳、床品、机构各模块改了件以后这里不用跟着改。
+
+灯的方位：
+- 绝对方位：按「床中心 (0, 1.0, 0.1)」取，方位角从 +Y（床尾方向）量起，往 −X 为正；
+- 相对方位（('cam', 偏角)）：从相机的方位角起量，正 = 往相机右手边转。主光一律放在相机右手边 55–70°，
+  这样受光面和背光面分得开（原来主光离相机方向只有 18°，等于正面打光，什么形都出不来）。"""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
@@ -29,57 +37,115 @@ except Exception:          # 单独拿出去用时的后备
 
 BED_C = Vector((0.0, 1.0, 0.1))   # 灯的方位都按这个点取
 
-# ---------------------------------------------------------------- 六个视角（米；Z 以床板面为 0，地面 −0.4）
-# cam / tgt 以 §18 为起点，按实际取景调过（见各条注释）
+# ---------------------------------------------------------------- 视角（米；Z 以床板面为 0，地面 −0.4）
+# fit：整床取景，保持视线方向，前后推拉到四边留这个比例的空；bias：床在画面里的偏移
+# hide_props：不要床头柜和地毯；ghost：换成半透明的床板（后缀）；wb：白平衡色温
+TRI_CAM = dict(cam=(3.0, 2.85, 0.55), tgt=(0.0, 0.9, 0.17), lens=45, fit=0.06, bias=(0.0, -0.01))
 VIEWS = [
-    # fit：整床取景，保持 §18 给的视线方向，前后推拉到四边留这个比例的空
-    dict(n=1, name='main', scene='flat', rig='day', lens=50, res=(1800, 1200),
-         cam=(-2.3, 3.7, 0.70), tgt=(0.0, 0.85, 0.10), fit=0.07, bias=(0.0, -0.02)),
-    dict(n=2, name='wake', scene='wake', rig='morning', lens=40, res=(1800, 1200),
-         cam=(2.6, 1.7, 0.50), tgt=(0.0, 0.8, 0.20), fit=0.06),
-    dict(n=3, name='tip', scene='tip', rig='morning', lens=35, res=(1800, 1200),
-         cam=(2.4, 2.9, 1.2), tgt=(0.0, 0.9, 0.15), mirror_by_tip=True, fit=0.06),
-    dict(n=4, name='cutaway', scene='wake', rig='cutaway', lens=35, res=(1800, 1200),
-         cam=(2.0, 3.0, 0.10), tgt=(0.0, 0.9, -0.14), cutaway=True, fit=0.04),
-    dict(n=5, name='headboard', scene='flat', rig='closeup', lens=85, res=(1200, 1200),
-         cam=(1.12, 1.42, 0.31), tgt=(0.21, 0.0, 0.565), fstop=8.0),
-    dict(n=6, name='night', scene='flat', rig='night', lens=85, res=(1200, 1200),
-         cam=(1.40, 2.72, -0.30), tgt=(0.60, 2.04, -0.20), fstop=5.6),
+    dict(n='01', name='main', scene='flat', rig='day', lens=50, res=(1800, 1200),
+         cam=(-2.3, 3.7, 0.70), tgt=(0.0, 0.85, 0.10), fit=0.07, bias=(0.03, -0.02)),
+    # 清晨：机位抬到离地 1.25 m、往床尾挪，床垫面上的绗缝和铰线看得见，床垫侧面挡住背板床头端下面的件
+    dict(n='02', name='wake', scene='wake', rig='morning', lens=40, res=(1800, 1200),
+         cam=(2.45, 2.2, 0.85), tgt=(0.0, 0.78, 0.16), fit=0.06, hide_props=True),
+    dict(n='03', name='tip', scene='tip', rig='morning', lens=35, res=(1800, 1200),
+         cam=(2.4, 2.9, 1.2), tgt=(0.0, 0.9, 0.15), mirror_by_tip=True, fit=0.06, hide_props=True),
+    # 剖视：从高处斜看下去，背板底面、髋部圆弧槽板和推杆都是 30–40° 斜看，不再贴着板面看成一张薄片；
+    # 小腿板、座板、远侧板条换成半透明，膝和髋的圆弧露出来
+    dict(n='04', name='cutaway', scene='wake', rig='cutaway', lens=32, res=(1800, 1200),
+         cam=(2.1, 1.3, 1.0), tgt=(0.0, 0.75, -0.05), cutaway=True, fit=0.05, hide_props=True,
+         ghost=('leg', 'seat', 'lip', 'far')),
+    # 剖视二：低机位往上看背板底面，看到三块换能器和推杆
+    dict(n='04b', name='cutaway-under', scene='wake', rig='cutaway_under', lens=28, res=(1800, 1200),
+         cam=(1.25, 1.65, -0.27), tgt=(0.0, 0.45, 0.12), cutaway=True, hide_props=True,
+         ghost=('leg', 'seat', 'lip', 'far'), exposure=0.3),
+    # 床头特写：取床头板 +X 前角，斜着、略往上看灯檐底面；侧向掠射光让绗线和 17 mm 台阶出影子
+    dict(n='05', name='headboard', scene='flat', rig='closeup', lens=85, res=(1200, 1200),
+         cam=(1.30, 0.95, 0.40), tgt=(0.47, -0.05, 0.55), fstop=11.0, wb=3600.0),
+    # 夜里：整床、低机位（离地 0.5 m）、床尾 +X 斜侧；机位高过围板下沿，透镜被围板挡住，只看到地上的光带
+    dict(n='06', name='night', scene='flat', rig='night', lens=35, res=(1800, 1200),
+         cam=(2.3, 3.6, 0.10), tgt=(0.25, 1.0, -0.12), fit=0.08, bias=(0.0, 0.04), wb=4300.0),
+    # 三联：同一机位、同一套灯，只换姿态
+    dict(n='07', name='flat', scene='flat', rig='tri', group='tri', **TRI_CAM, res=(1800, 1200)),
+    dict(n='08', name='wake', scene='wake', rig='tri', group='tri', **TRI_CAM, res=(1800, 1200)),
+    dict(n='09', name='tip', scene='tip', rig='tri', group='tri', **TRI_CAM, res=(1800, 1200)),
+    # X 向正交侧立面：放平在上、唤醒在下，拼成一张
+    dict(n='10', name='elevation', scene=('flat', 'wake'), rig='elev', res=(1800, 1000),
+         cam=(4.5, 1.0, 0.17), tgt=(0.0, 1.0, 0.17), ortho=2.6, hide_props=True),
 ]
+ALIASES = {'triptych': ('07', '08', '09'), 'cutaway_under': ('04b',)}
 
 # ---------------------------------------------------------------- 灯光
-# 每盏：名字、方位角（度，0 = +Y，正 = 往 −X）、仰角（度）、距离（米）、尺寸 (a, b)、功率 W、色温 K、对准点
+# 每盏：名字、方位（度；数 = 绝对，('cam', d) = 相对相机）、仰角（度）、距离（米）、尺寸 (a, b)、功率 W、色温 K、对准点
+# 方位为 None 时，仰角那一格直接给位置 (x, y, z)
 KEY_W = 520.0
+# 背景光：从相机这边高处照背墙（只照墙），墙从床头板后面的亮往两边暗下去
+WALL = ('背景光', ('cam', -40.0), 35.0, 3.2, (3.0, 2.0), KEY_W * 0.45, 5000.0, 'wall')
+RIM = ('轮廓光', 180.0, 50.0, 2.2, (1.8, 0.5), KEY_W * 0.55, 5200.0, (0.0, -0.02, 0.80))
+# 反光板：只在光泽反射里出现（相机、漫射、阴影都看不到），给古铜灯檐、按键、镀锌件一道干净的高光
+# 每块：相对相机的方位偏角、仰角、距离、尺寸、亮度
+CARDS = [(-25.0, 38.0, 3.2, (1.6, 1.0), 2.5), (35.0, 55.0, 3.0, (1.4, 1.4), 2.0), (175.0, 30.0, 3.0, (2.0, 0.8), 1.5)]
 RIGS = {
-    # 白天：主光 2 × 1.2、4500 K、前左上（45°、40°、3 m）；补光 2 × 2、主光 25%、前右；轮廓光在床头板后上方、30%
-    'day': dict(world=0.15, exposure=-1.1, bed=dict(), lights=[
-        ('主光', 58.0, 42.0, 3.0, (2.0, 1.2), KEY_W, 4500.0, None),
-        ('补光', -60.0, 25.0, 3.2, (2.0, 2.0), KEY_W * 0.25, 5000.0, None),
-        ('轮廓光', 180.0, 48.0, 2.2, (1.6, 0.6), KEY_W * 0.30, 4800.0, (0.0, -0.02, 0.80)),
+    # 白天：主光在相机右手边 65°、仰角 38°，2 × 1.5 柔光箱；补光贴着相机、低、15%；轮廓光在床头板后上方 55%，
+    # 勾灯檐鼻端和上段软包的顶卷。灯 5000 K，白平衡 5000 K：白的是白的，米色就是米色。
+    # 灯檐开 25%：主图里看得出床头那盏灯是这张床的一部分
+    'day': dict(world=0.10, exposure=-1.05, wb=5000.0, cards=CARDS, bed=dict(brow=0.25, cct=2700.0), lights=[
+        ('主光', ('cam', 65.0), 38.0, 3.2, (2.0, 1.5), KEY_W * 1.15, 5000.0, None),
+        ('补光', ('cam', -18.0), 15.0, 3.6, (2.4, 1.6), KEY_W * 0.15, 5600.0, None),
+        RIM,
+        WALL,
     ]),
-    # 剖视：白天这套 + 一盏从下方打上来的补光（贴着地面，朝床底）
-    'cutaway': dict(world=0.15, exposure=-1.1, bed=dict(), lights=[
-        ('主光', 58.0, 42.0, 3.0, (2.0, 1.2), KEY_W, 4500.0, None),
-        ('补光', -60.0, 25.0, 3.2, (2.0, 2.0), KEY_W * 0.25, 5000.0, None),
-        ('轮廓光', 180.0, 48.0, 2.2, (1.6, 0.6), KEY_W * 0.30, 4800.0, (0.0, -0.02, 0.80)),
-        ('底光', None, (1.15, 1.6, -0.385), None, (0.6, 1.6), 60.0, 5000.0, (0.1, 1.0, -0.10)),
+    # 剖视：白天这套（主光换到相机左手边上方，照进板底），加一盏从下方打上来的补光
+    'cutaway': dict(world=0.10, exposure=-0.9, wb=5000.0, cards=CARDS, bed=dict(), lights=[
+        ('主光', ('cam', 55.0), 42.0, 3.2, (2.0, 1.5), KEY_W * 1.0, 5000.0, None),
+        ('补光', ('cam', -30.0), 20.0, 3.6, (2.4, 1.6), KEY_W * 0.22, 5600.0, None),
+        RIM,
+        ('底光', None, (1.2, 1.4, -0.385), None, (0.8, 1.6), 90.0, 5200.0, (0.0, 0.8, -0.10)),
     ]),
-    # 清晨：房间主光降到 10%，世界 0.03；灯檐 2700 K 与竖灯面亮
-    'morning': dict(world=0.03, exposure=0.0, bed=dict(brow=1.0, band=0.8, cct=2700.0), lights=[
-        ('主光', 45.0, 40.0, 3.0, (2.0, 1.2), KEY_W * 0.10, 5200.0, None),
-        ('补光', -60.0, 25.0, 3.2, (2.0, 2.0), KEY_W * 0.10 * 0.25, 5500.0, None),
+    # 剖视二（往上看）：地面上两块朝上的面光照板底，一盏侧光勾轮廓
+    'cutaway_under': dict(world=0.10, exposure=-0.9, wb=5000.0, cards=CARDS[:2], bed=dict(), lights=[
+        ('底光', None, (0.35, 0.9, -0.39), None, (1.0, 1.4), 110.0, 5000.0, (0.0, 0.6, 0.3)),
+        ('底光二', None, (-0.6, 0.5, -0.39), None, (0.8, 1.0), 60.0, 5200.0, (0.0, 0.4, 0.3)),
+        ('主光', ('cam', 70.0), 30.0, 3.0, (2.0, 1.5), KEY_W * 0.5, 5000.0, None),
+        RIM,
     ]),
-    # 床头特写：灯檐 70%、竖灯面 40%，房间 15%
-    'closeup': dict(world=0.15 * 0.15, exposure=-1.4, bed=dict(brow=0.7, band=0.4, cct=2700.0), lights=[
-        ('主光', 45.0, 40.0, 3.0, (2.0, 1.2), KEY_W * 0.15, 4500.0, None),
-        ('补光', -60.0, 25.0, 3.2, (2.0, 2.0), KEY_W * 0.15 * 0.25, 5000.0, None),
+    # 清晨：一扇冷色的窗光从床尾 +X 侧斜照进来（6300 K、柔），房间别处很暗；灯檐 2700 K 与竖灯面亮。
+    # 白平衡 4400 K：窗光偏冷、床头灯偏暖，冷暖分开
+    'morning': dict(world=0.03, world_color=(0.42, 0.46, 0.54), exposure=-0.2, wb=4900.0, cards=CARDS[:2],
+                    bed=dict(brow=1.0, band=0.8, cct=2700.0), lights=[
+        ('窗光', 5.0, 24.0, 3.6, (2.2, 1.8), KEY_W * 0.12, 6300.0, (0.0, 1.0, 0.15)),
+        ('补光', ('cam', -15.0), 12.0, 3.6, (2.4, 1.6), KEY_W * 0.03, 6000.0, None),
+        ('轮廓光', 180.0, 50.0, 2.2, (1.8, 0.5), KEY_W * 0.10, 6000.0, (0.0, -0.02, 0.80)),
     ]),
-    # 夜里：只开两侧起夜灯；世界 0.002、偏月光蓝
-    # 世界那点光太暗，读不出形，另加一盏很弱的「窗外月光」（冷色、大面积、从 +X 前上方来）
-    'night': dict(world=0.002, world_color=(0.30, 0.38, 0.55), exposure=0.3, bed=dict(night=2.0), lights=[
-        ('月光', -55.0, 30.0, 4.0, (2.0, 1.5), 30.0, 9000.0, None),
+    # 床头特写：侧向的掠射光从 +X 贴着床头板正面扫过来（光到正面的夹角约 15°），绗线、包边、台阶都出影子；
+    # 灯檐 35%（看得出扩散板从根到鼻端的明暗）、竖灯面 70%；房间光很低
+    'closeup': dict(world=0.02, exposure=-0.3, wb=3600.0, cards=CARDS[:2], bed=dict(brow=0.35, band=0.7, cct=2700.0), lights=[
+        ('掠射光', None, (1.9, 0.28, 0.95), None, (0.6, 0.9), 140.0, 4800.0, (0.0, -0.05, 0.50)),
+        ('补光', ('cam', -20.0), 15.0, 3.0, (2.0, 1.5), KEY_W * 0.04, 5000.0, None),
+        ('轮廓光', 180.0, 55.0, 2.0, (1.8, 0.5), KEY_W * 0.15, 5000.0, (0.0, -0.02, 0.80)),
+    ]),
+    # 夜里：只开两侧起夜灯；世界 0.002 偏月光蓝；一盏很弱的窗外月光从 +X 前上方来，一盏冷的轮廓光从床头后上方
+    # 勾出床头板和床垫的轮廓（夜里也读得出整张床）
+    'night': dict(world=0.002, world_color=(0.30, 0.38, 0.55), exposure=0.9, wb=4300.0, bed=dict(night=2.0), lights=[
+        ('月光', -55.0, 30.0, 4.0, (2.0, 1.5), 22.0, 9000.0, None),
+        ('轮廓光', 175.0, 40.0, 2.4, (2.0, 0.6), 30.0, 9000.0, (0.3, 0.6, 0.2)),
+    ]),
+    # 三联：白天的灯降一点，床头灯低亮度开着（三张一样）
+    'tri': dict(world=0.08, exposure=-0.85, wb=4800.0, cards=CARDS, bed=dict(brow=0.35, band=0.25, cct=2700.0), lights=[
+        ('主光', ('cam', 60.0), 38.0, 3.2, (2.0, 1.5), KEY_W * 1.0, 5000.0, None),
+        ('补光', ('cam', -18.0), 15.0, 3.6, (2.4, 1.6), KEY_W * 0.15, 5600.0, None),
+        RIM,
+        WALL,
+    ]),
+    # 正交侧立面：柔、平，主光从相机右上方，读高度关系，不要戏剧性
+    'elev': dict(world=0.15, exposure=-1.0, wb=5000.0, bed=dict(), lights=[
+        ('主光', ('cam', 40.0), 45.0, 3.4, (2.4, 2.0), KEY_W * 0.9, 5000.0, None),
+        ('补光', ('cam', -40.0), 25.0, 3.4, (2.4, 2.0), KEY_W * 0.35, 5400.0, None),
+        RIM,
     ]),
 }
+
+FLOOR_NAMES = ('布景·地面', '布景·地毯')
+ROOM_NAMES = ('布景·地面', '布景·背墙', '布景·墙脚凹缝', '布景·地毯')
 
 
 def _aim(ob, tgt):
@@ -93,9 +159,59 @@ def _light_pos(az, el, dist, center=BED_C):
     return center + Vector((-h * math.sin(a), h * math.cos(a), dist * math.sin(e)))
 
 
-def build_rig(sc, rig):
+def cam_az(cam):
+    """相机相对床中心的方位角（同灯的约定：从 +Y 量起，往 −X 为正）"""
+    d = Vector(cam) - BED_C
+    return math.degrees(math.atan2(-d.x, d.y))
+
+
+def _resolve_az(az, caz):
+    if isinstance(az, tuple):
+        return caz + az[1]
+    return az
+
+
+def _wall_point(cam, wall_y=-0.725, z=0.9, side=0.9):
+    """相机看过床中心、落在背墙上的那一点，再往画面左边挪 side 米（主光从右边来，左边那半面墙要补）"""
+    c = Vector(cam)
+    d = BED_C - c
+    t = (wall_y - c.y) / d.y if abs(d.y) > 1e-6 else 1.0
+    p = c + d * t
+    f = Vector((d.x, d.y, 0.0)).normalized()
+    left = Vector((-f.y, f.x, 0.0))          # 相机左手边（水平）
+    p += left * side
+    return Vector((p.x, wall_y, z))
+
+
+def _receiver(name, names):
+    """光链接：建一个集合，里面这些物体对这盏灯设为不受光"""
+    rc = bpy.data.collections.new(name)
+    for nm in names:
+        r = bpy.data.objects.get(nm)
+        if r is not None:
+            rc.objects.link(r)
+    for it in rc.collection_objects:
+        it.light_linking.link_state = 'EXCLUDE'
+    return rc
+
+
+def _card_material():
+    m = bpy.data.materials.get('布景·反光板')
+    if m is None:
+        m = bpy.data.materials.new('布景·反光板')
+        m.use_nodes = True
+        nt = m.node_tree
+        nt.nodes.clear()
+        e = nt.nodes.new('ShaderNodeEmission')
+        o = nt.nodes.new('ShaderNodeOutputMaterial')
+        nt.links.new(e.outputs[0], o.inputs['Surface'])
+    return m
+
+
+def build_rig(sc, rig, cam):
     col = bpy.data.collections.new('布景·灯光·临时')
     sc.collection.children.link(col)
+    caz = cam_az(cam)
     for nm, az, el, dist, size, w, k, tgt in rig['lights']:
         L = bpy.data.lights.new(f'布景·{nm}', 'AREA')
         L.shape = 'RECTANGLE'
@@ -106,43 +222,62 @@ def build_rig(sc, rig):
         L.temperature = k
         o = bpy.data.objects.new(L.name, L)
         col.objects.link(o)
-        o.location = Vector(el) if az is None else _light_pos(az, el, dist)
-        _aim(o, tgt if tgt is not None else BED_C)
+        o.location = Vector(el) if az is None else _light_pos(_resolve_az(az, caz), el, dist)
+        _aim(o, _wall_point(cam) if tgt == 'wall' else (tgt if tgt is not None else BED_C))
         o.visible_camera = False
-        o.visible_glossy = nm in ('主光', '补光', '轮廓光')   # 主光在古铜、铝上留一道高光
-        if nm in NO_FLOOR:
-            _exclude_room(o)
+        o.visible_glossy = nm in ('主光', '补光', '轮廓光', '窗光', '掠射光')
+        if nm.startswith('底光'):          # 贴地打上去的补光不照地面和墙（否则地上一道硬边）
+            o.light_linking.receiver_collection = _receiver('布景·不受此灯', ROOM_NAMES)
+        elif nm.startswith('背景光'):      # 只照背墙：给墙一道从亮到暗的过渡，墙不再半边黑成一片
+            rc = _receiver('布景·不受此灯·只照墙', ('布景·背墙',))
+            for it in rc.collection_objects:
+                it.light_linking.link_state = 'INCLUDE'
+            o.light_linking.receiver_collection = rc
+    # 反光板
+    for i, (daz, el, dist, size, s) in enumerate(rig.get('cards', ())):
+        me = bpy.data.meshes.new(f'布景·反光板{i}')
+        a, b = size[0] / 2, size[1] / 2
+        me.from_pydata([(-a, -b, 0), (a, -b, 0), (a, b, 0), (-a, b, 0)], [], [(0, 1, 2, 3)])
+        mat = _card_material().copy()
+        mat.name = f'布景·反光板{i}·临时'
+        mat.node_tree.nodes['Emission'].inputs['Strength'].default_value = s
+        me.materials.append(mat)
+        o = bpy.data.objects.new(me.name, me)
+        col.objects.link(o)
+        # 放在相机背后上方：以相机位置为中心，方位从相机方位量起
+        c = Vector(cam)
+        o.location = _light_pos(caz + daz, el, dist, center=c)
+        _aim(o, BED_C)
+        o.visible_camera = False
+        o.visible_diffuse = False
+        o.visible_shadow = False
+        o.visible_transmission = False
+        o.visible_volume_scatter = False
+        o.visible_glossy = True
+        o['临时材质'] = mat.name
     return col
-
-
-NO_FLOOR = ('底光',)   # 贴地打上去的补光不照地面和墙（否则地上一道硬边）
-
-
-def _exclude_room(o):
-    rc = bpy.data.collections.new('布景·不受此灯')
-    for nm in ('布景·地面', '布景·背墙', '布景·墙脚凹缝'):
-        r = bpy.data.objects.get(nm)
-        if r is not None:
-            rc.objects.link(r)
-    o.light_linking.receiver_collection = rc
-    for it in rc.collection_objects:
-        it.light_linking.link_state = 'EXCLUDE'
 
 
 def drop_rig(col):
     for o in list(col.objects):
         rc = o.light_linking.receiver_collection
-        if rc is not None and rc.name.startswith('布景·不受此灯'):
+        if rc is not None and rc.name.startswith('布景·不受'):
             o.light_linking.receiver_collection = None
             bpy.data.collections.remove(rc)
-        L = o.data
+        data = o.data
+        tm = o.get('临时材质')
         bpy.data.objects.remove(o)
-        if L is not None and L.users == 0:
-            bpy.data.lights.remove(L)
+        if data is not None and data.users == 0:
+            if isinstance(data, bpy.types.Light):
+                bpy.data.lights.remove(data)
+            elif isinstance(data, bpy.types.Mesh):
+                bpy.data.meshes.remove(data)
+        if tm and bpy.data.materials.get(tm) is not None:
+            bpy.data.materials.remove(bpy.data.materials[tm])
     bpy.data.collections.remove(col)
 
 
-# ---------------------------------------------------------------- 世界
+# ---------------------------------------------------------------- 世界与白平衡
 def set_world(sc, rig):
     w = sc.world
     if w is None:
@@ -151,15 +286,31 @@ def set_world(sc, rig):
         sc.world = w
     bg = w.node_tree.nodes.get('Background')
     old = (tuple(bg.inputs['Color'].default_value), bg.inputs['Strength'].default_value)
-    col = rig.get('world_color') or tuple(w.get('颜色', (0.60, 0.565, 0.52)))
+    col = rig.get('world_color') or (0.5, 0.5, 0.5)
     bg.inputs['Color'].default_value = (*col, 1.0)
     bg.inputs['Strength'].default_value = rig['world']
     return lambda: (bg.inputs['Color'].__setattr__('default_value', old[0]), bg.inputs['Strength'].__setattr__('default_value', old[1]))
 
 
+def set_white_balance(sc, k):
+    vs = sc.view_settings
+    try:
+        old = (vs.use_white_balance, vs.white_balance_temperature, vs.white_balance_tint)
+    except Exception:
+        return lambda: None
+    vs.use_white_balance = k is not None
+    if k is not None:
+        vs.white_balance_temperature = float(k)
+        vs.white_balance_tint = 0.0
+
+    def undo():
+        vs.use_white_balance, vs.white_balance_temperature, vs.white_balance_tint = old
+    return undo
+
+
 # ---------------------------------------------------------------- 床上的灯
 def _mat_by_key(key):
-    return bpy.data.materials.get(EMIT[key][0])
+    return bpy.data.materials.get(EMIT[key][0]) if key in EMIT else None
 
 
 def _set_emit(key, strength, cct=None):
@@ -172,6 +323,36 @@ def _set_emit(key, strength, cct=None):
     b.inputs['Emission Strength'].default_value = float(strength)
     if cct is not None:
         b.inputs['Emission Color'].default_value = (*blackbody_rgb(cct), 1.0)
+
+
+def _bed_lamp_objects():
+    """床头的灯：灯檐、竖灯面的面光，和挂着这两种发光材质的网格（扩散板、背光面）"""
+    emit = {EMIT[k][0] for k in ('brow_light', 'band_light') if k in EMIT}
+    out = []
+    for o in bpy.data.objects:
+        if o.type == 'LIGHT':
+            if any(t in o.name for t in ('灯檐', '竖灯面')):
+                out.append(o)
+        elif o.type == 'MESH':
+            if any(s.material is not None and s.material.name in emit for s in o.material_slots):
+                out.append(o)
+    return out
+
+
+def link_bed_lamps():
+    """床头的灯不照地面和地毯：抬起的背板下面是敞开的底座，否则地上会漏出一块暖光（兜底，正经的改法是底座的防尘布）"""
+    objs = [o for o in _bed_lamp_objects() if o.light_linking.receiver_collection is None]
+    if not objs:
+        return lambda: None
+    rc = _receiver('布景·不受床灯', FLOOR_NAMES)
+    for o in objs:
+        o.light_linking.receiver_collection = rc
+
+    def undo():
+        for o in objs:
+            o.light_linking.receiver_collection = None
+        bpy.data.collections.remove(rc)
+    return undo
 
 
 def bed_lights(sc, bed):
@@ -194,9 +375,9 @@ def bed_lights(sc, bed):
         for o in bpy.data.objects:
             if o.type != 'LIGHT':
                 continue
-            if o.name.startswith('灯·灯檐'):
+            if o.name.startswith('灯·灯檐') or o.name.startswith('灯檐'):
                 o.data.energy = 30.0 * brow
-            elif o.name.startswith('灯·竖灯面'):
+            elif o.name.startswith('灯·竖灯面') or o.name.startswith('竖灯面'):
                 o.data.energy = 25.0 * band
     # 起夜灯：enclosure 建的面光默认 hide_render；材质 amber 不挂驱动，直接写
     for o in bpy.data.objects:
@@ -210,46 +391,149 @@ def bed_lights(sc, bed):
         old = s.default_value
         undo.append(lambda s=s, old=old: setattr(s, 'default_value', old))
         s.default_value = night
+    if brow > 0 or band > 0:
+        undo.append(link_bed_lamps())
     # 驱动在换帧时求值：写完属性重设一次当前帧
     sc.frame_set(sc.frame_current)
     return lambda: [u() for u in reversed(undo)]
 
 
-# ---------------------------------------------------------------- 剖视：隐藏床垫、床品、围板，打开硬件
-def cutaway(on):
-    undo = []
+# ---------------------------------------------------------------- 显隐
+class Undo(list):
+    def hide(self, x, v=True):
+        old = x.hide_render
+        self.append(lambda x=x, old=old: setattr(x, 'hide_render', old))
+        x.hide_render = v
+
+    def run(self):
+        for u in reversed(self):
+            u()
+
+
+def _scene_objects(sc):
+    return [o for o in sc.objects if o is not None]
+
+
+def _coll_objects(c):
+    """集合（连子集合）里的物体。不用 all_objects：前面删过物体以后它的缓存里会留 None"""
+    out = [o for o in c.objects if o is not None]
+    for ch in c.children:
+        out += _coll_objects(ch)
+    return out
+
+
+def props(sc, show):
+    """床头柜、地毯（「布景·道具」集合与「布景·」开头的道具件）"""
+    u = Undo()
+    if not show:
+        for c in bpy.data.collections:
+            if c.name.startswith('布景·道具'):
+                u.hide(c)
+    return u.run
+
+
+CUT_HIDE_COLL = ('床垫', '床品', '围板', '起夜灯', '挡条', '防尘', '布景·道具')
+CUT_HIDE_OBJ = ('围板', '转角', '布带·', '起夜灯', '挡条', '防尘', '垂边', '毛刷', '刷条', '回边', '底布')
+CUT_KEEP_OBJ = ('床脚', '隔振', '脚杯')
+
+
+def cutaway(sc, on):
+    """剖视：隐藏床垫、床品、两侧和床尾围板、起夜灯、挡条（与防尘布、垂边之类挂在外壳上的件），打开硬件集合，床头板保留"""
+    u = Undo()
     if not on:
         # 平常的图：硬件集合（换能器、走线）在床板下面看不见，关掉省算
         for c in bpy.data.collections:
             if c.name.startswith('硬件'):
-                old = c.hide_render
-                undo.append(lambda c=c, old=old: setattr(c, 'hide_render', old))
-                c.hide_render = True
-        return lambda: [u() for u in reversed(undo)]
-    for c in bpy.data.collections:
-        hide = any(t in c.name for t in ('床垫', '床品', '围板'))
-        show = c.name.startswith('硬件')
-        if hide or show:
-            old = c.hide_render
-            undo.append(lambda c=c, old=old: setattr(c, 'hide_render', old))
-            c.hide_render = hide and not show
-    # 围板与床脚在同一个集合时：上面已整个隐掉，床脚与隔振垫要露出来 → 集合改为不隐，只隐围板物体
-    for c in bpy.data.collections:
-        if '围板' in c.name and '床脚' in c.name:
-            c.hide_render = False
-            for o in c.all_objects:
-                if '围板' in o.name or '转角' in o.name or '布带' in o.name:
-                    h = o.hide_render
-                    undo.append(lambda o=o, h=h: setattr(o, 'hide_render', h))
-                    o.hide_render = True
-    # 硬件集合里的物体自己若被隐了，也打开
+                u.hide(c)
+        return u.run
     for c in bpy.data.collections:
         if c.name.startswith('硬件'):
-            for o in c.all_objects:
-                if o.hide_render and o.type != 'LIGHT':
-                    undo.append(lambda o=o: setattr(o, 'hide_render', True))
-                    o.hide_render = False
-    return lambda: [u() for u in reversed(undo)]
+            u.hide(c, False)
+            for o in _coll_objects(c):
+                if o.type != 'LIGHT':
+                    u.hide(o, False)
+        elif any(t in c.name for t in CUT_HIDE_COLL):
+            # 围板与床脚在同一个集合：集合不隐，只隐床脚以外的件
+            if any(k in c.name for k in ('床脚',)):
+                u.hide(c, False)
+                for o in _coll_objects(c):
+                    if not any(k in o.name for k in CUT_KEEP_OBJ):
+                        u.hide(o)
+            else:
+                u.hide(c)
+    # 散在别的集合里的外壳件（按名字）
+    for o in _scene_objects(sc):
+        if o.name.startswith('床头板') or o.name.startswith('灯檐'):
+            continue
+        if any(t in o.name for t in CUT_HIDE_OBJ) and not any(k in o.name for k in CUT_KEEP_OBJ):
+            u.hide(o)
+    return u.run
+
+
+# ---------------------------------------------------------------- 剖视里半透明的床板
+def _ghost_material():
+    m = bpy.data.materials.get('剖视·半透明板')
+    if m is not None:
+        return m
+    m = bpy.data.materials.new('剖视·半透明板')
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    o = nt.nodes.new('ShaderNodeOutputMaterial')
+    b = nt.nodes.new('ShaderNodeBsdfPrincipled')
+    b.inputs['Base Color'].default_value = (0.62, 0.58, 0.50, 1.0)
+    b.inputs['Roughness'].default_value = 0.6
+    t = nt.nodes.new('ShaderNodeBsdfTransparent')
+    lw = nt.nodes.new('ShaderNodeLayerWeight')
+    lw.inputs['Blend'].default_value = 0.35
+    # 正对的面 20% 不透明，斜看的边（板的侧面、轮廓）更实一点，读得出板的边界
+    mr = nt.nodes.new('ShaderNodeMapRange')
+    mr.inputs['To Min'].default_value, mr.inputs['To Max'].default_value = 0.18, 0.65
+    nt.links.new(lw.outputs['Facing'], mr.inputs['Value'])
+    mx = nt.nodes.new('ShaderNodeMixShader')
+    nt.links.new(mr.outputs['Result'], mx.inputs['Fac'])
+    nt.links.new(t.outputs[0], mx.inputs[1])
+    nt.links.new(b.outputs[0], mx.inputs[2])
+    nt.links.new(mx.outputs[0], o.inputs['Surface'])
+    try:
+        m.blend_method = 'BLEND'
+    except Exception:
+        pass
+    return m
+
+
+def ghost_boards(sc, which, cam):
+    """which：后缀片段 'leg' / 'seat' / 'lip' / 'T' …，'far' = 离相机远的那一侧的板条"""
+    u = []
+    if not which:
+        return lambda: None
+    gm = _ghost_material()
+    far_neg = cam[0] > 0          # 相机在 +X：远侧是 −X 的板条（s-11…）
+    pre = f'床板·{sc.name}·'
+    for o in _scene_objects(sc):
+        if o.type != 'MESH' or not o.name.startswith(pre):
+            continue
+        suf = o.name[len(pre):].split('.')[0]
+        hit = False
+        for w in which:
+            if w == 'far':
+                if suf.startswith('s') and len(suf) > 1 and suf[1] in '-0123456789' and (suf[1] == '-') == far_neg:
+                    hit = True
+            elif suf == w or (w in ('lip', 'leg', 'seat') and suf.startswith(w)):
+                hit = True
+        if not hit:
+            continue
+        olds = [s.material for s in o.material_slots]
+        sh = o.visible_shadow
+        u.append(lambda o=o, olds=olds, sh=sh: ([setattr(s, 'material', m) for s, m in zip(o.material_slots, olds)],
+                                                 setattr(o, 'visible_shadow', sh)))
+        if not o.material_slots:
+            o.data.materials.append(gm)
+            u.append(lambda o=o: o.data.materials.pop())
+        for s in o.material_slots:
+            s.material = gm
+        o.visible_shadow = False
+    return lambda: [f() for f in reversed(u)]
 
 
 # ---------------------------------------------------------------- Cycles 与色彩
@@ -269,7 +553,7 @@ def cycles_setup(sc, spp, scale, res):
         pass
     cy.max_bounces = 8
     cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces = 4, 4, 8
-    cy.transparent_max_bounces = 8
+    cy.transparent_max_bounces = 16
     cy.caustics_reflective = False
     cy.caustics_refractive = False
     cy.sample_clamp_direct = 0.0
@@ -302,11 +586,15 @@ def cycles_setup(sc, spp, scale, res):
 
 def camera(sc, v, cam, tgt):
     data = bpy.data.cameras.new(f'相机·{v["name"]}')
-    data.lens = v['lens']
     data.sensor_width = 36.0
     data.sensor_fit = 'AUTO'
     data.clip_start = 0.02
     data.clip_end = 200.0
+    if v.get('ortho'):
+        data.type = 'ORTHO'
+        data.ortho_scale = v['ortho']
+    else:
+        data.lens = v['lens']
     o = bpy.data.objects.new(data.name, data)
     sc.collection.objects.link(o)
     o.location = Vector(cam)
@@ -325,12 +613,12 @@ def camera(sc, v, cam, tgt):
     return undo
 
 
-# ---------------------------------------------------------------- 整床取景（第 1–3 张）
+# ---------------------------------------------------------------- 整床取景
 def _bed_points(sc):
     """这一场景里床的包围盒角点（世界坐标）：除了布景、灯、相机、空物体，全算"""
     pts = []
     for o in sc.objects:
-        if o.type not in ('MESH', 'CURVE') or o.hide_render or o.name.startswith('布景'):
+        if o.type not in ('MESH', 'CURVE') or o.hide_render or o.name.startswith('布景') or o.name.startswith('剖视'):
             continue
         if any(c.hide_render for c in o.users_collection):
             continue
@@ -339,24 +627,23 @@ def _bed_points(sc):
     return pts
 
 
-def fit_whole(sc, o, margin, bias=(0.0, 0.0)):
+def fit_whole(sc, o, margin, bias=(0.0, 0.0), pts=None):
     """保持视线方向，只前后推拉相机、在像面里平移，直到整张床落在画面里、四边留 margin（画幅的比例）。
-    bias：床在画面里的偏移（画幅比例，+ 往右 / 往上）"""
+    bias：床在画面里的偏移（画幅比例，+ 往右 / 往上）；pts：给了就按这些点（三联按三个姿态的并集）"""
     from bpy_extras.object_utils import world_to_camera_view
-    pts = _bed_points(sc)
+    pts = pts if pts is not None else _bed_points(sc)
     if not pts:
         return
     sc.view_layers[0].update()          # 新建的相机要先求值一次，matrix_world 才是对的
     R = o.rotation_euler.to_matrix()
     right, up, fwd = R.col[0].normalized(), R.col[1].normalized(), -R.col[2].normalized()
-    for _ in range(12):
+    for _ in range(14):
         sc.view_layers[0].update()
         uv = [world_to_camera_view(sc, o, p) for p in pts]
         u0, u1 = min(p.x for p in uv), max(p.x for p in uv)
         v0, v1 = min(p.y for p in uv), max(p.y for p in uv)
         k = max((u1 - u0) / (1 - 2 * margin), (v1 - v0) / (1 - 2 * margin))
         cu, cv = (u0 + u1) / 2 - 0.5 - bias[0], (v0 + v1) / 2 - 0.5 - bias[1]
-        # 当前到床中心的距离
         mid = sum(pts, Vector()) / len(pts)
         d = (mid - o.location).dot(fwd)
         w = 2 * d * math.tan(o.data.angle_x / 2) if sc.render.resolution_x >= sc.render.resolution_y else 2 * d * math.tan(o.data.angle_y / 2) * sc.render.resolution_x / sc.render.resolution_y
@@ -374,7 +661,6 @@ def tip_side():
     # 后备：比较 tip 场景里两侧床板的最高点
     top = {-1: -9.0, 1: -9.0}
     if sc is not None:
-        dg = bpy.context.evaluated_depsgraph_get()
         for o in sc.objects:
             if o.type == 'MESH' and o.name.startswith('床板·tip'):
                 for p in o.data.vertices:
@@ -386,35 +672,56 @@ def tip_side():
     return 0 if abs(d) < 0.05 else (1 if d > 0 else -1)
 
 
-def render_view(v, outdir, spp, scale):
+_GROUP_CAM = {}
+
+
+def group_camera(v, cam, tgt):
+    """三联：三个姿态的床合在一起取一次景，三张用同一个机位"""
+    g = v['group']
+    if g in _GROUP_CAM:
+        return _GROUP_CAM[g]
+    pts = []
+    for key in ('flat', 'wake', 'tip'):
+        s = bpy.data.scenes.get(key)
+        if s is not None:
+            u = props(s, False)
+            pts += _bed_points(s)
+            u()
     sc = bpy.data.scenes.get(v['scene'])
-    if sc is None:
-        print(f'[render] 没有场景 {v["scene"]}，跳过 {v["name"]}')
-        return None
+    undo = camera(sc, v, cam, tgt)
+    cycles_setup(sc, 16, 100, v['res'])
+    fit_whole(sc, sc.camera, v['fit'], v.get('bias', (0.0, 0.0)), pts=pts)
+    loc = tuple(sc.camera.location)
+    undo()
+    # 机位推拉过：对准点沿视线平移同样的量，方向不变
+    d = Vector(loc) - Vector(cam)
+    _GROUP_CAM[g] = (loc, tuple(Vector(tgt) + d))
+    print(f'[render] 三联机位', tuple(round(c, 3) for c in loc))
+    return _GROUP_CAM[g]
+
+
+def render_one(v, sc, out, spp, scale, cam, tgt):
     if bpy.context.window is not None:
         bpy.context.window.scene = sc
-    cam, tgt = list(v['cam']), list(v['tgt'])
-    if v.get('mirror_by_tip'):
-        s = tip_side() or 1
-        cam[0] = s * abs(cam[0])
-        tgt[0] = s * abs(tgt[0])
     rig = RIGS[v['rig']]
     undos = []
-    col = build_rig(sc, rig)
+    col = build_rig(sc, rig, cam)
     undos.append(lambda: drop_rig(col))
     undos.append(set_world(sc, rig))
     undos.append(bed_lights(sc, rig.get('bed', {})))
-    undos.append(cutaway(v.get('cutaway', False)))
+    undos.append(cutaway(sc, v.get('cutaway', False)))
+    undos.append(props(sc, not v.get('hide_props')))
+    undos.append(ghost_boards(sc, v.get('ghost'), cam))
     cycles_setup(sc, spp, scale, v['res'])
-    if v.get('cutaway'):
-        # 留着的渲染数据认不出集合的显隐改动，剖视这张从头同步
+    if v.get('cutaway') or v.get('ghost'):
+        # 留着的渲染数据认不出集合的显隐改动，剖视从头同步
         sc.render.use_persistent_data = False
+    undos.append(set_white_balance(sc, v.get('wb', rig.get('wb'))))
     undos.append(camera(sc, v, cam, tgt))
-    if v.get('fit'):
+    if v.get('fit') and not v.get('group'):
         fit_whole(sc, sc.camera, v['fit'], v.get('bias', (0.0, 0.0)))
         print(f'[render] {v["name"]} 相机取景后在', tuple(round(c, 3) for c in sc.camera.location))
     sc.view_settings.exposure = rig.get('exposure', 0.0) + v.get('exposure', 0.0)
-    out = os.path.join(outdir, f'{v["n"]:02d}-{v["name"]}.png')
     sc.render.filepath = out
     try:
         bpy.ops.render.render(write_still=True, scene=sc.name)
@@ -422,6 +729,58 @@ def render_view(v, outdir, spp, scale):
     finally:
         for u in reversed(undos):
             u()
+    return out
+
+
+def _stack(paths, out):
+    """几张一样宽的图上下拼成一张（正交侧立面：放平在上、唤醒在下）"""
+    imgs = [bpy.data.images.load(p) for p in paths]
+    w = imgs[0].size[0]
+    hs = [im.size[1] for im in imgs]
+    H = sum(hs)
+    res = bpy.data.images.new('拼图·临时', w, H, alpha=False)
+    import numpy as np
+    buf = np.zeros((H, w, 4), dtype=np.float32)
+    y = H
+    for im, h in zip(imgs, hs):
+        a = np.empty(w * h * 4, dtype=np.float32)
+        im.pixels.foreach_get(a)
+        y -= h
+        buf[y:y + h] = a.reshape(h, w, 4)       # Blender 图像的行从下往上：第一张放在最上面
+    res.pixels.foreach_set(buf.ravel())
+    res.filepath_raw = out
+    res.file_format = 'PNG'
+    res.save()
+    for im in imgs + [res]:
+        bpy.data.images.remove(im)
+    for p in paths:
+        try:
+            os.remove(p)
+        except OSError:
+            pass
+
+
+def render_view(v, outdir, spp, scale):
+    out = os.path.join(outdir, f'{v["n"]}-{v["name"]}.png')
+    scenes = v['scene'] if isinstance(v['scene'], tuple) else (v['scene'],)
+    parts = []
+    for key in scenes:
+        sc = bpy.data.scenes.get(key)
+        if sc is None:
+            print(f'[render] 没有场景 {key}，跳过 {v["name"]}')
+            continue
+        cam, tgt = list(v['cam']), list(v['tgt'])
+        if v.get('mirror_by_tip'):
+            s = tip_side() or 1
+            cam[0] = s * abs(cam[0])
+            tgt[0] = s * abs(tgt[0])
+        if v.get('group'):
+            cam, tgt = group_camera(v, cam, tgt)
+        o = out if len(scenes) == 1 else os.path.join(outdir, f'.{v["n"]}-{key}.png')
+        parts.append(render_one(v, sc, o, spp, scale, cam, tgt))
+    if len(scenes) > 1 and parts:
+        _stack(parts, out)
+        print('[render] 拼成', out)
     return out
 
 
@@ -433,8 +792,12 @@ def main(argv):
     scale = int(argv[3]) if len(argv) > 3 else 100
     views = VIEWS
     if want and want != 'all':
-        keys = [w.strip() for w in want.split(',') if w.strip()]
-        views = [v for v in VIEWS if str(v['n']) in keys or v['name'] in keys]
+        keys = set()
+        for w in (w.strip() for w in want.split(',') if w.strip()):
+            keys.update(ALIASES.get(w, (w,)))
+        views = [v for v in VIEWS
+                 if v['n'] in keys or v['n'].lstrip('0') in keys or f'{v["n"]}-{v["name"]}' in keys
+                 or (v['name'] in keys and v['n'] not in ('08', '09', '07'))]
     for v in views:
         render_view(v, outdir, spp, scale)
 
