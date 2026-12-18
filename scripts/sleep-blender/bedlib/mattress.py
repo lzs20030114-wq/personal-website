@@ -52,7 +52,7 @@ KY = 520.0 / 935.0              # 缝线斜率：x 每 1 mm 对应 y 的变化 =
 COS_T = 935.0 / math.hypot(520.0, 935.0)   # 横向距离换成垂直距离
 GROOVE_D, GROOVE_HW = 4.0, 3.0              # 普通缝线：深 4、宽 6
 TRACER_D, TRACER_HW = 8.0, 6.0              # 铰线：深 8、宽 12
-PUFF = 2.0                                  # 格子中间鼓 2
+PUFF = 4.0                                  # 格子中间鼓 4（第二轮评审：鼓 2 读成印上去的线，绗缝之间要鼓起来）
 TRACERS = (((340.0, 0.0), (-180.0, HIP)), ((-340.0, 0.0), (180.0, HIP)))
 
 GODET_W0 = 140.0                # 褶片底边布宽
@@ -317,7 +317,7 @@ class _Part:
         self.tracer = None
 
 
-MAT_KEYS = ['ticking', 'airmesh', 'base_knit', 'godet', 'twill_taupe']
+MAT_KEYS = ['ticking', 'airmesh', 'base_knit', 'godet', 'piping_ivory']   # 包边：第二轮评审改成和床面同色系深一档
 M_TICK, M_AIR, M_BASE, M_GODET, M_PIPE = range(5)
 
 

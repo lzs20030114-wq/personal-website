@@ -37,13 +37,16 @@ except Exception:          # 单独拿出去用时的后备
 
 BED_C = Vector((0.0, 1.0, 0.1))   # 灯的方位都按这个点取
 
-# ---------------------------------------------------------------- 视角（米；Z 以床板面为 0，地面 −0.4）
+# ---------------------------------------------------------------- 视角（米；Z 以床板面为 0，地面 −0.3）
+# 2026-12-18 第二轮：床往下放 100（地面 −0.3）、围挡外面总宽 1.456、床头板两翼伸到 y 0.84。取景大多靠 fit 自动推拉，
+# 写死位置的几处（剖视二的低机位、床头特写、侧立面、贴地的补光）按新尺寸改过
 # fit：整床取景，保持视线方向，前后推拉到四边留这个比例的空；bias：床在画面里的偏移
 # hide_props：不要床头柜和地毯；ghost：换成半透明的床板（后缀）；wb：白平衡色温
 TRI_CAM = dict(cam=(3.0, 2.85, 0.55), tgt=(0.0, 0.9, 0.17), lens=45, fit=0.06, bias=(0.0, -0.01))
 VIEWS = [
     dict(n='01', name='main', scene='flat', rig='day', lens=50, res=(1800, 1200),
-         cam=(-2.3, 3.7, 0.70), tgt=(0.0, 0.85, 0.10), fit=0.07, bias=(0.03, -0.02)),
+         cam=(-2.3, 3.7, 0.70), tgt=(0.0, 0.85, 0.10), fit=0.07, bias=(0.03, -0.02),
+         hide_rug=True),   # 第二轮评审：地毯在主图前景读成一块水泥台阶、把视线拉走
     # 清晨：机位抬到离地 1.25 m、往床尾挪，床垫面上的绗缝和铰线看得见，床垫侧面挡住背板床头端下面的件
     dict(n='02', name='wake', scene='wake', rig='morning', lens=40, res=(1800, 1200),
          cam=(2.45, 2.2, 0.85), tgt=(0.0, 0.78, 0.16), fit=0.06, hide_props=True),
@@ -57,10 +60,11 @@ VIEWS = [
     # 剖视二：低机位往上看背板底面，看到三块换能器和推杆
     dict(n='04b', name='cutaway-under', scene='wake', rig='cutaway_under', lens=28, res=(1800, 1200),
          cam=(1.25, 1.65, -0.27), tgt=(0.0, 0.45, 0.12), cutaway=True, hide_props=True,
-         ghost=('leg', 'seat', 'lip', 'far'), exposure=0.3),
+         ghost=('leg', 'seat', 'lip', 'far'), exposure=-0.5),   # 第二轮评审：床板大面过曝成纯白，降 0.8 EV
     # 床头特写：取床头板 +X 前角，斜着、略往上看灯檐底面；侧向掠射光让绗线和 17 mm 台阶出影子
-    dict(n='05', name='headboard', scene='flat', rig='closeup', lens=85, res=(1200, 1200),
-         cam=(1.30, 0.95, 0.40), tgt=(0.47, -0.05, 0.55), fstop=11.0, wb=3600.0),
+    # 第二轮：床头板两翼伸到 y 0.84，原机位 (1.30, 0.95, 0.40) 正好对着 +X 翼的外面；改到翼的上方斜看进去
+    dict(n='05', name='headboard', scene='flat', rig='closeup', lens=50, res=(1200, 1200),
+         cam=(1.20, 1.85, 0.60), tgt=(0.26, -0.02, 0.48), fstop=11.0, wb=4900.0),
     # 夜里：整床、低机位（离地 0.5 m）、床尾 +X 斜侧；机位高过围板下沿，透镜被围板挡住，只看到地上的光带
     dict(n='06', name='night', scene='flat', rig='night', lens=35, res=(1800, 1200),
          cam=(2.3, 3.6, 0.10), tgt=(0.25, 1.0, -0.12), fit=0.08, bias=(0.0, 0.04), wb=4300.0),
@@ -70,7 +74,7 @@ VIEWS = [
     dict(n='09', name='tip', scene='tip', rig='tri', group='tri', **TRI_CAM, res=(1800, 1200)),
     # X 向正交侧立面：放平在上、唤醒在下，拼成一张
     dict(n='10', name='elevation', scene=('flat', 'wake'), rig='elev', res=(1800, 1000),
-         cam=(4.5, 1.0, 0.17), tgt=(0.0, 1.0, 0.17), ortho=2.6, hide_props=True),
+         cam=(4.5, 0.95, 0.27), tgt=(0.0, 0.95, 0.27), ortho=2.8, hide_props=True),
 ]
 ALIASES = {'triptych': ('07', '08', '09'), 'cutaway_under': ('04b',)}
 
@@ -85,11 +89,17 @@ RIM = ('轮廓光', 180.0, 50.0, 2.2, (1.8, 0.5), KEY_W * 0.55, 5200.0, (0.0, -0
 # 每块：相对相机的方位偏角、仰角、距离、尺寸、亮度
 CARDS = [(-25.0, 38.0, 3.2, (1.6, 1.0), 2.5), (35.0, 55.0, 3.0, (1.4, 1.4), 2.0), (175.0, 30.0, 3.0, (2.0, 0.8), 1.5)]
 RIGS = {
+    # 第二轮：白天三套（白天、三联、侧立面）曝光各降半档：白的床垫和被子原来落在 AgX 曲线的肩上，提花和细褶被压平
     # 白天：主光在相机右手边 65°、仰角 38°，2 × 1.5 柔光箱；补光贴着相机、低、15%；轮廓光在床头板后上方 55%，
     # 勾灯檐鼻端和上段软包的顶卷。灯 5000 K，白平衡 5000 K：白的是白的，米色就是米色。
     # 灯檐开 25%：主图里看得出床头那盏灯是这张床的一部分
-    'day': dict(world=0.10, exposure=-1.05, wb=5000.0, cards=CARDS, bed=dict(brow=0.25, cct=2700.0), lights=[
-        ('主光', ('cam', 65.0), 38.0, 3.2, (2.0, 1.5), KEY_W * 1.15, 5000.0, None),
+    # 第二轮评审（12-18）：灰褐围挡和灰地面明度差不多，床下半截和地面糊成一片、没有主光方向、被子的褶和贡缎的丝光出不来。
+    # 加一盏从画面左后方高约 40° 来的暖色大面光（掠过被面，给贡缎一道顺经纱的亮带），一盏贴着围挡上沿的低边缘光
+    # 把灰褐色和地面分开；原来的主光降一点当正面的形光
+    'day': dict(world=0.10, exposure=-1.55, wb=5000.0, cards=CARDS, bed=dict(brow=0.25, cct=2700.0), lights=[
+        ('主光', ('cam', 65.0), 38.0, 3.2, (2.0, 1.5), KEY_W * 0.85, 5000.0, None),
+        ('主光·后', ('cam', -130.0), 40.0, 3.4, (3.6, 2.8), KEY_W * 0.75, 4300.0, (0.0, 1.0, 0.25)),   # 面积放大：床投在地上的影子边太硬，主图里读成一块台阶
+        ('边缘光', ('cam', 95.0), 10.0, 2.6, (2.6, 0.35), KEY_W * 0.30, 4600.0, (0.0, 1.0, -0.05)),
         ('补光', ('cam', -18.0), 15.0, 3.6, (2.4, 1.6), KEY_W * 0.15, 5600.0, None),
         RIM,
         WALL,
@@ -99,27 +109,30 @@ RIGS = {
         ('主光', ('cam', 55.0), 42.0, 3.2, (2.0, 1.5), KEY_W * 1.0, 5000.0, None),
         ('补光', ('cam', -30.0), 20.0, 3.6, (2.4, 1.6), KEY_W * 0.22, 5600.0, None),
         RIM,
-        ('底光', None, (1.2, 1.4, -0.385), None, (0.8, 1.6), 90.0, 5200.0, (0.0, 0.8, -0.10)),
+        ('底光', None, (1.2, 1.4, -0.285), None, (0.8, 1.6), 90.0, 5200.0, (0.0, 0.8, -0.10)),
     ]),
     # 剖视二（往上看）：地面上两块朝上的面光照板底，一盏侧光勾轮廓
     'cutaway_under': dict(world=0.10, exposure=-0.9, wb=5000.0, cards=CARDS[:2], bed=dict(), lights=[
-        ('底光', None, (0.35, 0.9, -0.39), None, (1.0, 1.4), 110.0, 5000.0, (0.0, 0.6, 0.3)),
-        ('底光二', None, (-0.6, 0.5, -0.39), None, (0.8, 1.0), 60.0, 5200.0, (0.0, 0.4, 0.3)),
+        ('底光', None, (0.35, 0.9, -0.29), None, (1.0, 1.4), 110.0, 5000.0, (0.0, 0.6, 0.3)),
+        ('底光二', None, (-0.6, 0.5, -0.29), None, (0.8, 1.0), 60.0, 5200.0, (0.0, 0.4, 0.3)),
         ('主光', ('cam', 70.0), 30.0, 3.0, (2.0, 1.5), KEY_W * 0.5, 5000.0, None),
         RIM,
     ]),
     # 清晨：一扇冷色的窗光从床尾 +X 侧斜照进来（6300 K、柔），房间别处很暗；灯檐 2700 K 与竖灯面亮。
     # 白平衡 4400 K：窗光偏冷、床头灯偏暖，冷暖分开
-    'morning': dict(world=0.03, world_color=(0.42, 0.46, 0.54), exposure=-0.2, wb=4900.0, cards=CARDS[:2],
+    # 第二轮评审：02 里围挡看着是炭灰，08 同一姿态是灰褐——世界光和窗光太冷，把面料的颜色改掉了。窗光 6300 → 5600 K，世界偏蓝收一半
+    'morning': dict(world=0.03, world_color=(0.46, 0.48, 0.52), exposure=-0.2, wb=5000.0, cards=CARDS[:2],
                     bed=dict(brow=1.0, band=0.8, cct=2700.0), lights=[
-        ('窗光', 5.0, 24.0, 3.6, (2.2, 1.8), KEY_W * 0.12, 6300.0, (0.0, 1.0, 0.15)),
+        ('窗光', 5.0, 24.0, 3.6, (2.2, 1.8), KEY_W * 0.12, 5600.0, (0.0, 1.0, 0.15)),
         ('补光', ('cam', -15.0), 12.0, 3.6, (2.4, 1.6), KEY_W * 0.03, 6000.0, None),
         ('轮廓光', 180.0, 50.0, 2.2, (1.8, 0.5), KEY_W * 0.10, 6000.0, (0.0, -0.02, 0.80)),
     ]),
     # 床头特写：侧向的掠射光从 +X 贴着床头板正面扫过来（光到正面的夹角约 15°），绗线、包边、台阶都出影子；
     # 灯檐 35%（看得出扩散板从根到鼻端的明暗）、竖灯面 70%；房间光很低
-    'closeup': dict(world=0.02, exposure=-0.3, wb=3600.0, cards=CARDS[:2], bed=dict(brow=0.35, band=0.7, cct=2700.0), lights=[
-        ('掠射光', None, (1.9, 0.28, 0.95), None, (0.6, 0.9), 140.0, 4800.0, (0.0, -0.05, 0.50)),
+    'closeup': dict(world=0.02, exposure=-0.9, wb=3600.0, cards=CARDS[:2], bed=dict(brow=0.35, band=0.7, cct=2700.0), lights=[
+        # 第二轮：两翼伸到 y 0.84、高过床面，原来贴着正面的那盏（1.9, 0.28, 0.95）只照得到 +X 翼的外面、把它打爆；
+        # 抬高挪到翼的上方，从右上方斜着扫过凹进去的正面
+        ('掠射光', None, (0.95, 0.42, 1.25), None, (0.5, 0.8), 55.0, 4800.0, (-0.1, -0.05, 0.50)),
         ('补光', ('cam', -20.0), 15.0, 3.0, (2.0, 1.5), KEY_W * 0.04, 5000.0, None),
         ('轮廓光', 180.0, 55.0, 2.0, (1.8, 0.5), KEY_W * 0.15, 5000.0, (0.0, -0.02, 0.80)),
     ]),
@@ -130,14 +143,14 @@ RIGS = {
         ('轮廓光', 175.0, 40.0, 2.4, (2.0, 0.6), 30.0, 9000.0, (0.3, 0.6, 0.2)),
     ]),
     # 三联：白天的灯降一点，床头灯低亮度开着（三张一样）
-    'tri': dict(world=0.08, exposure=-0.85, wb=4800.0, cards=CARDS, bed=dict(brow=0.35, band=0.25, cct=2700.0), lights=[
+    'tri': dict(world=0.08, exposure=-1.35, wb=4800.0, cards=CARDS, bed=dict(brow=0.35, band=0.25, cct=2700.0), lights=[
         ('主光', ('cam', 60.0), 38.0, 3.2, (2.0, 1.5), KEY_W * 1.0, 5000.0, None),
         ('补光', ('cam', -18.0), 15.0, 3.6, (2.4, 1.6), KEY_W * 0.15, 5600.0, None),
         RIM,
         WALL,
     ]),
     # 正交侧立面：柔、平，主光从相机右上方，读高度关系，不要戏剧性
-    'elev': dict(world=0.15, exposure=-1.0, wb=5000.0, bed=dict(), lights=[
+    'elev': dict(world=0.15, exposure=-1.4, wb=5000.0, bed=dict(), lights=[
         ('主光', ('cam', 40.0), 45.0, 3.4, (2.4, 2.0), KEY_W * 0.9, 5000.0, None),
         ('补光', ('cam', -40.0), 25.0, 3.4, (2.4, 2.0), KEY_W * 0.35, 5400.0, None),
         RIM,
@@ -289,7 +302,22 @@ def set_world(sc, rig):
     col = rig.get('world_color') or (0.5, 0.5, 0.5)
     bg.inputs['Color'].default_value = (*col, 1.0)
     bg.inputs['Strength'].default_value = rig['world']
-    return lambda: (bg.inputs['Color'].__setattr__('default_value', old[0]), bg.inputs['Strength'].__setattr__('default_value', old[1]))
+    # 只给反射的那层环境跟着世界亮度走（原来是挂在同一棵节点树上的驱动，Blender 报依赖环；改成这里直接写）
+    eb = w.node_tree.nodes.get('Background.反射')
+    old_e = eb.inputs['Strength'].default_value if eb else None
+    if eb is not None:
+        try:
+            from bedlib.stage import ENV_GAIN
+        except Exception:
+            ENV_GAIN = 15.0
+        eb.inputs['Strength'].default_value = rig['world'] * ENV_GAIN
+
+    def undo():
+        bg.inputs['Color'].default_value = old[0]
+        bg.inputs['Strength'].default_value = old[1]
+        if eb is not None:
+            eb.inputs['Strength'].default_value = old_e
+    return undo
 
 
 def set_white_balance(sc, k):
@@ -344,7 +372,10 @@ def link_bed_lamps():
     objs = [o for o in _bed_lamp_objects() if o.light_linking.receiver_collection is None]
     if not objs:
         return lambda: None
-    rc = _receiver('布景·不受床灯', FLOOR_NAMES)
+    # 第二轮评审：翻身时床头的灯把缝里的床板边、托架、推杆照成暖黄，那道缝成了画面里最亮的地方、把视线往里引。
+    # 机构件和床板也不受床灯（它们本来就在床垫下面，床灯照到的只有从缝里露出来的那一截）
+    mech = tuple(o.name for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith(('机构·', '床板·', '背板底布·')))
+    rc = _receiver('布景·不受床灯', FLOOR_NAMES + mech)
     for o in objs:
         o.light_linking.receiver_collection = rc
 
@@ -422,13 +453,17 @@ def _coll_objects(c):
     return out
 
 
-def props(sc, show):
-    """床头柜、地毯（「布景·道具」集合与「布景·」开头的道具件）"""
+def props(sc, show, rug=True):
+    """床头柜、地毯（「布景·道具」集合与「布景·」开头的道具件）；rug=False 只藏地毯"""
     u = Undo()
     if not show:
         for c in bpy.data.collections:
             if c.name.startswith('布景·道具'):
                 u.hide(c)
+    elif not rug:
+        o = bpy.data.objects.get('布景·地毯')
+        if o is not None:
+            u.hide(o)
     return u.run
 
 
@@ -466,6 +501,16 @@ def cutaway(sc, on):
         if o.name.startswith('床头板') or o.name.startswith('灯檐'):
             continue
         if any(t in o.name for t in CUT_HIDE_OBJ) and not any(k in o.name for k in CUT_KEEP_OBJ):
+            u.hide(o)
+    return u.run
+
+
+def hide_near_wing(cam):
+    """第二轮：床头板两翼一直伸到 y 0.84，剖视时靠相机那一侧的翼挡在背板下面，跟围挡一起隐藏"""
+    u = Undo()
+    side = '右翼' if cam[0] > 0 else '左翼'
+    for o in bpy.data.objects:
+        if o.name.startswith('床头板·') and side in o.name:
             u.hide(o)
     return u.run
 
@@ -710,8 +755,10 @@ def render_one(v, sc, out, spp, scale, cam, tgt):
     undos.append(set_world(sc, rig))
     undos.append(bed_lights(sc, rig.get('bed', {})))
     undos.append(cutaway(sc, v.get('cutaway', False)))
-    undos.append(props(sc, not v.get('hide_props')))
+    undos.append(props(sc, not v.get('hide_props'), rug=not v.get('hide_rug')))
     undos.append(ghost_boards(sc, v.get('ghost'), cam))
+    if v.get('cutaway'):
+        undos.append(hide_near_wing(cam))
     cycles_setup(sc, spp, scale, v['res'])
     if v.get('cutaway') or v.get('ghost'):
         # 留着的渲染数据认不出集合的显隐改动，剖视从头同步

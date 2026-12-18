@@ -13,13 +13,25 @@
 材质在这里自己建（「布景·」开头），不再借 fabrics 的 floor / wall：布景的明度由这一个文件管。
 
 房间只在 key == 'flat' 时建，挂 ctx.static（三个场景共用）；世界每个场景各挂一次（同一份数据）。
-另外每个姿态在场景上记一个「翻起侧」（−1 / +1 / 0），render.py 第 3 张图按它把相机放到翻起的那一侧。"""
+另外每个姿态在场景上记一个「翻起侧」（−1 / +1 / 0），render.py 第 3 张图按它把相机放到翻起的那一侧。
+
+第二轮（2026-12-18）：
+- 地面跟着 layout.FLOOR_Z（整张床往下放 100，地面 z −300）；床头柜离围板外面（layout.X_OUT）仍留 320，地毯离床尾围板外面留 180；
+- 世界加一层「只给反射」的环境：Blender 自带的 studiolights/world/interior.exr（一间有窗的卧室），
+  只有光泽反射的光线（Light Path 的 Is Glossy Ray）看得到它；相机、漫反射、透射看到的还是原来那一片灰，
+  所以整体曝光和房间的样子不变，金属、漆面、地面里才有东西可映。
+  环境的亮度跟着世界的 Background 强度走（反射强度 = Background 强度 × ENV_GAIN，由 render.py 的 set_world 一起写；原来的驱动有依赖环，去掉了），
+  render.py 按视角把世界调暗（清晨、夜里）时，反射一起暗下去；
+  贴图里窗外太阳那一点有三万多，夹到 ENV_CLAMP，饱和度降到 ENV_SAT（反射里不要出现房间原来的黄椅子绿床罩）；
+- 地面微水泥、背墙石灰按真东西重做纹理（见各自的函数）。"""
 import math
+import os
 import bpy
 import numpy as np
 from .common import MM, coll, mesh_obj, add_bevel
+from . import layout as L
 
-FLOOR_Z = -400.0
+FLOOR_Z = L.FLOOR_Z      # −300（第二轮往下放 100）
 WALL_Y = -725.0          # 背墙内面
 WALL_TOP = 5500.0        # 地面以上 5.5 m（见上）
 WALL_HALF = 60000.0      # 墙半宽：60 m，墙的两端缩到灭点上，看不出来
@@ -30,21 +42,29 @@ FLOOR_HALF = 60000.0     # 地面 120 m 见方，边缘在地平线上
 WORLD_NAME = '布景·世界'
 WORLD_COLOR = (0.50, 0.50, 0.50)   # 中性灰（线性）
 WORLD_STRENGTH = 0.15
+# 只给反射的环境（见文件头）
+ENV_FILE = 'interior.exr'
+ENV_GAIN = 15.0          # 反射里的环境亮度 = 世界 Background 强度 × 15（白天 0.10 → 1.5，贴图平均亮度约 1；和被灯照亮的墙差不多亮）
+ENV_CLAMP = 12.0         # 夹掉窗外的太阳（原图 3 万多），不在镀铬上打出萤火虫
+ENV_SAT = 0.45
+ENV_TINT = (1.0, 0.92, 0.82)   # 约 5000 K 相对 6500 K
+ENV_ROT = math.radians(-60.0)   # 绕 z 转：窗子落在主光那一侧（相机右前方），反射里的亮面和主光方向一致
 
 # 明度（线性）：墙 0.30 灰米、地 0.17 暖灰（围板燕麦斜纹约 0.41 → 地低一档以上）、毯 0.25 燕麦灰
 WALL_RGB = (0.305, 0.292, 0.272)
-FLOOR_RGB = (0.175, 0.165, 0.150)
-RUG_RGB = (0.060, 0.056, 0.051)     # 深炭灰羊毛：压住浅色的床脚那一头
+FLOOR_RGB = (0.150, 0.147, 0.142)   # 第二轮评审：地面降一档、略偏冷，和暖灰褐的围挡分开
+RUG_RGB = (0.115, 0.105, 0.092)     # 第二轮评审：0.06 的深炭灰在主图前景读成一块水泥台阶，改成低反差的燕麦灰羊毛
 OAK_RGB = (0.050, 0.034, 0.022)    # 烟熏橡木（深）
 
-# 床头柜（毫米）：−X 侧（主图相机那一侧），围板外面 |x| 600 → 柜子从 |x| 920 起
+# 床头柜（毫米）：−X 侧（主图相机那一侧），离围板外面（|x| 728）320
 NS_SIDE = -1
-NS_X0, NS_X1 = 920.0, 1420.0
+NS_X0 = L.X_OUT + 320.0
+NS_X1 = NS_X0 + 500.0
 NS_Y0, NS_Y1 = -300.0, 100.0
 NS_H = 530.0
-# 地毯（毫米）：床尾围板外面约 2080，毯从 2260 起往外
-RUG = (-1150.0, 1250.0, 2260.0, 3900.0)
-RUG_T = 7.0
+# 地毯（毫米）：床尾围板外面 y 2130，毯离它 180
+RUG = (-950.0, 1150.0, L.Y_FOOT_OUT + 180.0, L.Y_FOOT_OUT + 1450.0)   # 第二轮评审：缩小，主图左下角只进一小角
+RUG_T = 5.0
 
 
 def _box(x0, x1, y0, y1, z0, z1):
@@ -130,34 +150,85 @@ class _N:
 
 
 def _mat_wall():
+    """石灰墙（手抹石灰 + 石灰水刷面）：
+    - 石灰水刷出来的云：大小两层扭过的噪声，明度 ±7%，冷暖一点点不同（干得快的地方偏白偏冷）；
+    - 手抹的墙面不平：30 cm 量级的缓起伏（凹凸距离 2 mm，强度很低，只在掠射光下看得出）；
+    - 石灰里的细砂：0.5 mm 的颗粒凹凸，离远了淡掉；
+    - 极哑：粗糙度 0.92–0.98，镜面反射很低"""
     N = _N('布景·石灰墙')
     co = N.co()
-    n1 = N.noise(co, 1.6, detail=6.0, rough=0.6)
-    n2 = N.noise(co, 22.0, detail=5.0, distortion=0.3)
-    t = N.mul(N.maprange(n1, 0.3, 0.7, 0.95, 1.05), N.maprange(n2, 0.3, 0.7, 0.985, 1.015))
-    N.link(N.tint(WALL_RGB, t), N.b.inputs['Base Color'])
-    N.link(N.bump(N.noise(co, 140.0, detail=4.0), 0.12, 0.0006), N.b.inputs['Normal'])
-    N.b.inputs['Roughness'].default_value = 0.93
-    N.b.inputs['Specular IOR Level'].default_value = 0.3
+    n1 = N.noise(co, 0.8, detail=8.0, rough=0.62, distortion=0.6)
+    n2 = N.noise(co, 6.0, detail=6.0, rough=0.55, distortion=1.2)
+    t = N.mul(N.maprange(n1, 0.3, 0.7, 0.93, 1.06), N.maprange(n2, 0.3, 0.7, 0.97, 1.03))
+    warm = N.n('ShaderNodeMix', data_type='RGBA', blend_type='MIX')
+    N.link(N.maprange(n1, 0.35, 0.65, 0.0, 1.0), warm.inputs['Factor'])
+    warm.inputs[6].default_value = (WALL_RGB[0] * 1.015, WALL_RGB[1], WALL_RGB[2] * 0.97, 1.0)
+    warm.inputs[7].default_value = (WALL_RGB[0] * 0.99, WALL_RGB[1] * 1.005, WALL_RGB[2] * 1.02, 1.0)
+    mul = N.n('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY')
+    mul.inputs['Factor'].default_value = 1.0
+    N.link(warm.outputs[2], mul.inputs[6])
+    c = N.n('ShaderNodeCombineColor')
+    for k in ('Red', 'Green', 'Blue'):
+        N.link(t, c.inputs[k])
+    N.link(c.outputs[0], mul.inputs[7])
+    N.link(mul.outputs[2], N.b.inputs['Base Color'])
+    und = N.noise(co, 3.0, detail=3.0, rough=0.5)
+    nrm = N.bump(und, 0.05, 0.002)
+    nrm = N.bump(n2, 0.04, 0.0006, normal=nrm)
+    sand = N.noise(co, 2200.0, detail=2.0)
+    cd = N.n('ShaderNodeCameraData')
+    fade = N.maprange(cd.outputs['View Distance'], 1.5, 5.0, 1.0, 0.0)
+    bp = N.n('ShaderNodeBump')
+    bp.inputs['Distance'].default_value = 0.00015
+    N.link(N.mul(fade, 0.25), bp.inputs['Strength'])
+    N.link(sand, bp.inputs['Height'])
+    N.link(nrm, bp.inputs['Normal'])
+    N.link(bp.outputs['Normal'], N.b.inputs['Normal'])
+    N.link(N.maprange(n2, 0.3, 0.7, 0.92, 0.98), N.b.inputs['Roughness'])
+    N.b.inputs['Specular IOR Level'].default_value = 0.25
     return N.m
 
 
 def _mat_floor():
+    """微水泥（抹两遍、上一层哑光封闭剂）：
+    - 抹刀一刀一刀留下的云：大的明暗团（60–80 cm）± 6%，叠两组方向不同的抹痕（拉长、扭过的噪声，±3%）；
+    - 封闭剂磨得亮的地方（抹痕的脊）粗糙度低到 0.42，别处 0.62；
+    - 细的砂粒和针孔：稀疏的小暗点（Voronoi，0.6 mm）；
+    - 凹凸很浅：抹痕的边 + 细砂，远处淡掉"""
     N = _N('布景·微水泥')
     co = N.co()
-    n1 = N.noise(co, 0.9, detail=8.0, rough=0.55)
-    sc = N.n('ShaderNodeMapping')
-    sc.inputs['Scale'].default_value = (1.0, 2.4, 1.0)
-    sc.inputs['Rotation'].default_value = (0.0, 0.0, 0.55)
-    N.link(co, sc.inputs['Vector'])
-    n2 = N.noise(sc.outputs[0], 9.0, detail=4.0, distortion=0.7)       # 抹刀痕
-    t = N.mul(N.maprange(n1, 0.3, 0.7, 0.93, 1.07), N.maprange(n2, 0.35, 0.65, 0.97, 1.03))
+    n1 = N.noise(co, 1.3, detail=8.0, rough=0.55, distortion=0.4)
+    tr = []
+    for rot, sc in ((0.55, (1.0, 2.6, 1.0)), (-0.9, (1.0, 3.2, 1.0))):
+        mp = N.n('ShaderNodeMapping')
+        mp.inputs['Scale'].default_value = sc
+        mp.inputs['Rotation'].default_value = (0.0, 0.0, rot)
+        N.link(co, mp.inputs['Vector'])
+        tr.append(N.noise(mp.outputs[0], 7.0, detail=5.0, rough=0.6, distortion=1.4))
+    stroke = N.n('ShaderNodeMath', operation='MAXIMUM')
+    N.link(tr[0], stroke.inputs[0]); N.link(tr[1], stroke.inputs[1])
+    stroke = stroke.outputs[0]
+    t = N.mul(N.maprange(n1, 0.3, 0.7, 0.93, 1.07), N.maprange(stroke, 0.45, 0.8, 1.03, 0.97))
+    vo = N.n('ShaderNodeTexVoronoi')
+    vo.inputs['Scale'].default_value = 1600.0
+    vo.inputs['Randomness'].default_value = 1.0
+    N.link(co, vo.inputs['Vector'])
+    spots = N.n('ShaderNodeMath', operation='MULTIPLY')
+    N.link(N.maprange(vo.outputs['Distance'], 0.0, 0.09, 1.0, 0.0), spots.inputs[0])
+    N.link(N.maprange(N.noise(co, 300.0, detail=1.0), 0.6, 0.7, 0.0, 1.0), spots.inputs[1])   # 稀疏
+    t = N.mul(t, N.maprange(spots.outputs[0], 0.0, 1.0, 1.0, 0.6))
     N.link(N.tint(FLOOR_RGB, t), N.b.inputs['Base Color'])
-    N.link(N.maprange(n2, 0.3, 0.7, 0.38, 0.62), N.b.inputs['Roughness'])   # 半哑：床脚和围板在地上留一点倒影
-    nrm = N.bump(n2, 0.04, 0.0005)
-    nrm = N.bump(N.noise(co, 700.0, detail=3.0), 0.05, 0.0001, normal=nrm)
-    N.link(nrm, N.b.inputs['Normal'])
-    N.b.inputs['Specular IOR Level'].default_value = 0.5
+    N.link(N.maprange(stroke, 0.45, 0.85, 0.62, 0.42), N.b.inputs['Roughness'])   # 哑光封闭剂：只留一点模糊的倒影（太光会把反射环境整片映上来，地面发白）
+    nrm = N.bump(stroke, 0.03, 0.0004)
+    cd = N.n('ShaderNodeCameraData')
+    fade = N.maprange(cd.outputs['View Distance'], 1.5, 5.0, 1.0, 0.0)
+    bp = N.n('ShaderNodeBump')
+    bp.inputs['Distance'].default_value = 0.0001
+    N.link(N.mul(fade, 0.06), bp.inputs['Strength'])
+    N.link(N.noise(co, 1200.0, detail=3.0), bp.inputs['Height'])
+    N.link(nrm, bp.inputs['Normal'])
+    N.link(bp.outputs['Normal'], N.b.inputs['Normal'])
+    N.b.inputs['Specular IOR Level'].default_value = 0.45
     return N.m
 
 
@@ -368,14 +439,87 @@ def build_rug(c):
     return ob
 
 
+def _env_path():
+    try:
+        d = bpy.utils.system_resource('DATAFILES')
+    except Exception:
+        d = None
+    if d:
+        p = os.path.join(d, 'studiolights', 'world', ENV_FILE)
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def _world_nodes(w):
+    """世界的节点（每次都从头建，重复调用结果一样）：
+    Background（名字不改，render.py 按视角调它的颜色和强度）——相机、漫反射、透射看到的那一片灰；
+    Background.反射 ——环境贴图（夹亮、降饱和、转一下），强度由驱动跟着 Background；
+    两份按 Light Path 的 Is Glossy Ray 混：只有光泽反射看得到环境"""
+    nt = w.node_tree
+    old = nt.nodes.get('Background')
+    col = tuple(old.inputs['Color'].default_value) if old else (*WORLD_COLOR, 1.0)
+    st = old.inputs['Strength'].default_value if old else WORLD_STRENGTH
+    if nt.animation_data:
+        nt.animation_data_clear()
+    nt.nodes.clear()
+    N, Lk = nt.nodes, nt.links
+    out = N.new('ShaderNodeOutputWorld'); out.location = (600, 0)
+    bg = N.new('ShaderNodeBackground'); bg.name = bg.label = 'Background'; bg.location = (100, 120)
+    bg.inputs['Color'].default_value = col
+    bg.inputs['Strength'].default_value = st
+    path = _env_path()
+    if path is None:
+        Lk.new(bg.outputs[0], out.inputs['Surface'])
+        print('[stage] 找不到', ENV_FILE, '：世界只有一片灰（没有反射环境）')
+        return
+    img = bpy.data.images.get('布景·反射环境')
+    if img is None:
+        img = bpy.data.images.load(path, check_existing=True)
+        img.name = '布景·反射环境'
+    tc = N.new('ShaderNodeTexCoord'); tc.location = (-900, -200)
+    mp = N.new('ShaderNodeMapping'); mp.location = (-700, -200)
+    mp.inputs['Rotation'].default_value = (0.0, 0.0, ENV_ROT)
+    Lk.new(tc.outputs['Generated'], mp.inputs['Vector'])
+    env = N.new('ShaderNodeTexEnvironment'); env.location = (-500, -200)
+    env.image = img
+    Lk.new(mp.outputs['Vector'], env.inputs['Vector'])
+    cl = N.new('ShaderNodeVectorMath'); cl.operation = 'MINIMUM'; cl.location = (-300, -200)
+    cl.inputs[1].default_value = (ENV_CLAMP, ENV_CLAMP, ENV_CLAMP)
+    Lk.new(env.outputs['Color'], cl.inputs[0])
+    hs = N.new('ShaderNodeHueSaturation'); hs.location = (-120, -200)
+    hs.inputs['Saturation'].default_value = ENV_SAT
+    Lk.new(cl.outputs['Vector'], hs.inputs['Color'])
+    # 房间里的灯是 5000 K 左右（render.py 白平衡也是 5000 K）：贴图按 D65 存的白，在这里会偏蓝，
+    # 乘上 5000 K 相对 6500 K 的颜色，反射里的墙和天花才是中性的白
+    tw = N.new('ShaderNodeMix'); tw.data_type = 'RGBA'; tw.blend_type = 'MULTIPLY'; tw.location = (-60, -350)
+    tw.inputs['Factor'].default_value = 1.0
+    Lk.new(hs.outputs['Color'], tw.inputs[6])
+    tw.inputs[7].default_value = (*ENV_TINT, 1.0)
+    eb = N.new('ShaderNodeBackground'); eb.name = eb.label = 'Background.反射'; eb.location = (100, -150)
+    Lk.new(tw.outputs[2], eb.inputs['Color'])
+    eb.inputs['Strength'].default_value = st * ENV_GAIN
+    lp = N.new('ShaderNodeLightPath'); lp.location = (100, 400)
+    mx = N.new('ShaderNodeMixShader'); mx.location = (380, 0)
+    Lk.new(lp.outputs['Is Glossy Ray'], mx.inputs['Fac'])
+    Lk.new(bg.outputs[0], mx.inputs[1])
+    Lk.new(eb.outputs[0], mx.inputs[2])
+    Lk.new(mx.outputs[0], out.inputs['Surface'])
+    # 反射强度 = Background 强度 × ENV_GAIN：不再挂驱动（驱动读的是同一棵节点树，Blender 报依赖环），
+    # render.py 的 set_world 调世界亮度时一起写这一层
+
+
 def world(scene):
     w = bpy.data.worlds.get(WORLD_NAME)
     if w is None:
         w = bpy.data.worlds.new(WORLD_NAME)
         w.use_nodes = True
-    bg = w.node_tree.nodes.get('Background')
-    bg.inputs['Color'].default_value = (*WORLD_COLOR, 1.0)
-    bg.inputs['Strength'].default_value = WORLD_STRENGTH
+        bg = w.node_tree.nodes.get('Background')
+        bg.inputs['Color'].default_value = (*WORLD_COLOR, 1.0)
+        bg.inputs['Strength'].default_value = WORLD_STRENGTH
+        _world_nodes(w)
+    elif w.node_tree.nodes.get('Background.反射') is None:
+        _world_nodes(w)
     w['颜色'] = list(WORLD_COLOR)
     w['强度'] = WORLD_STRENGTH
     try:

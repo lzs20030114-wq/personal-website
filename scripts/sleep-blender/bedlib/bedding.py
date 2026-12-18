@@ -1,41 +1,60 @@
-"""床品（SPEC §16）：箱式枕、箱式隔挡羽绒被、华夫格搭毯。不跑布料模拟，全部按公式直接造形。
+"""床品（SPEC §16、§21.4）：两只箱式枕、箱式隔挡羽绒被、华夫格搭毯。第二轮起用 Blender 布料模拟，建模时跑完、取最后一帧存成静止网格
+（.blend 打开就是模拟完的样子，不留缓存）。
 
-做法分三步，三件东西共用：
-1. 「摊开坐标」(X, Y, H)：把布想成摊在一张无限大的平面上，X 横向、Y 沿床长，H = 离床垫顶面的高度（布的中面）。
-   翻折、叠褶都在 (Y, H) 平面里画成一条路径（直线段 + 半圆褶头），沿路径量布长，布长和裁片尺寸逐格对上。
-2. 「挂边」drape(X, Y, H)：摊开坐标里越出床垫顶面的部分，绕着顶棱包边（⌀8，中心在 x ±597、z 217）弯下去，
-   再竖直往下垂；H 大的层绕更大的圆，所以几层叠着挂下去互相不穿。床尾两角多出来的布往斜外撑成一个圆锥，
-   角上再鼓出一道（折耳）；角上最长的那块布挂到 Z_LOW 附近就不再往下，多的往外甩，下摆不低过 z 20。
-   床边的竖向波纹（垂褶）按床边位置和下垂深度算，所有层共用，叠着也不打架。
-3. 姿态：放平时原样；唤醒、翻身时把放平的点搬过去：床垫体内（z ≤ 220）直接用 ctx.field，
-   床垫顶面以上用「顶面上的点 + 沿（磨平过的）顶面法向的高度」，所以几厘米到几十厘米厚的床品不会被拉歪。
+为什么改：上一版按公式造形，被子往下垂、角上的锥形褶、堆在床尾的样子都读不对（作者 12-18 意见第 3 条）。
 
-厚度：先算中面，再沿中面法向各向外偏半个厚度，得到上下两面，四周一圈圆边接起来，是一个封闭的网格。
-被子的厚度按隔挡格子起伏（格心鼓、缝线处压下去），四周 50 的封边薄，外沿一圈 ⌀5 包边。
-床垫顶面在放平时是 z 220 + 绗缝格子鼓起 2；床品的底面落在 z 223。
+做法：
+1. 碰撞体（只在模拟的临时场景里，模拟完删掉）：
+   - 床垫：按放平形状造一个圆角盒子，再按床垫外套（mattress.py 建好的那一份）每个点「放平 → 这个姿态」的位移搬过去；
+     没建床垫时退回变形场 ctx.field。唤醒、翻身时它带形态键，在模拟里从放平动到这个姿态，被子、枕头跟着滑、跟着堆。
+   - 围挡（一圈「浴缸」，数取 layout.py）：两侧内壁 |x| 668、外面 728，上沿 z 100、R30 卷边，床尾内 2070 / 外 2130。
+     真正的围挡另有模块在建，这里只是一个形状接近的碰撞外壳。床垫和内壁之间那道缝上另盖一片看不见的板（见 _slot_cap）。
+   - 地面 z −300、床头板（一块挡板，枕头别鼓到它里面去）、模拟好的枕头（被子的碰撞体）、模拟好的被子（搭毯的碰撞体）。
+2. 布：模拟的是布的中面。被子有厚度，碰撞距离按半个厚度给：被子盖过床垫侧面、搭在围挡上沿，再从外面垂下去
+   （作者意见第 1 条：那道缝也被盖住了）。
+   叠着的几层不开自碰撞（厚 62 的被子自碰撞距离要比网格边长还大，整张布会抖散），而是一层一层模拟：
+   下面那层算完存成碰撞体，上面那层先按它的形状翻过来摆好、和它接着的那一行钉住，再模拟（_sim_part、_fold_over）。
+3. 模拟完：被子中面先磨掉比厚度还小的碎起伏（Taubin），再插细、两边各加半个厚度，厚度按 300 一格的隔挡起伏
+   （格心鼓、缝线压下去），四周封边薄、包一圈 ⌀5 包边；
+   枕头是封闭的鼓气布（体积目标），起始形状按公式造（上片鼓、四角放射小褶），模拟让它压在床垫上、跟着背板走、两只挨着互相挤；
+   搭毯纵向三折，模拟三折以后的那一条，按三层的厚度加厚。
+4. 姿态：
+   - 放平：铺好的床，被头往床尾翻过来 400，两只枕头，搭毯横在床尾。
+   - 唤醒、翻身：被子推到床尾叠成三层（先摆成松松的 Z 字，再让它自己塌下去），床垫在模拟里从放平动到这个姿态；
+     枕头接着放平的结果，起身前先往床尾挪一点（背抬起来以后离灯檐底面 ≥ 150），床垫从放平动到唤醒；
+     翻身的枕头接着唤醒的结果，床垫从唤醒动到翻身。搭毯丢在那一堆最高的地方。
+   build.py 按 flat → wake → tip 的顺序建，后一个用到前一个的结果（_STATE）。
+
+确定性：不用随机数（起伏全是固定种子的正弦叠加），同一台机器上重建结果相同。
+用时（4 核、和别的任务分着用）：三个姿态共约 8–10 分钟。
 """
 import math
+import time
 import numpy as np
 import bpy
 import bmesh
+from mathutils import kdtree
 from .common import MM, coll
+from .deform import Field
+from . import layout as LY
+from .clothsim import Sim, mesh_from, add_shape_anim, vgroup, grid_box, volume
+from .solids import Solid, push_out_grid, push_out_points, count_inside
 
 # ---------------------------------------------------------------- 床垫（只读，数照 mattress.py）
-SUP = 223.0                 # 床品底面落在的高度（格子鼓起 2 之上再留 1 的空，起身时膝处那道棱上也不陷进去）
-# 布在顶棱处绕一个圆弯下去：圆和 z 223 的平面相切于 x 591（床尾 y 1991），半径 22，圆心 (591, 201)，
-# ⌀8 包边（中心 597 / 217）整个在圆里（离圆周还有 0.9）；被子挂下去的里面离床垫侧面约 13
-BX, BY = 591.0, 1991.0      # 开始往下弯的地方（离中线的横距 / 床尾的 y）
-RB = 22.0                   # 布底面绕的半径
-ZC = SUP - RB               # 弯的圆心高度
-CC_X, CC_Y = 560.0, 1960.0  # 床尾两角的圆心
-CC_R = BX - CC_X            # 31
-Z_LOW = 30.0                # 床尾两角的下摆最低压到这里（放平坐标；起身时小腿板往床尾斜下去，还要再低十几毫米）
+TOP = 222.0                 # 放平时床垫顶面最高处（格子中间鼓起 2）
 
 # ---------------------------------------------------------------- 尺寸
-DUVET_W, DUVET_L, LOFT = 1600.0, 2100.0, 72.0   # 2026-12-18 评审：45 读成一张薄膜，加到 72
-PILLOW_W, PILLOW_D, GUSSET = 600.0, 400.0, 60.0
-THROW_L, THROW_W, THROW_T = 1300.0, 650.0, 6.5
-HEM_MIN = 20.0
+# 被子比上一版大：1.2 m 的床垫外面还有一圈 1456 宽的围挡，被子要盖过围挡上沿再垂下去 150 左右
+DUVET_W, DUVET_L = 1900.0, 2250.0
+# 第二轮评审（12-18）：62 厚读成充气垫。降到 48：真羽绒被平铺约 40–50，垂下去的地方还会再塌一点（见 finish_duvet）
+LOFT = 48.0                 # 被子格心的厚度
+D_DUV = LOFT / 2 + 3.0      # 被子中面离床垫 / 围挡的距离（半个厚度再留一点）
+PILLOW_W, PILLOW_D, GUSSET = 540.0, 380.0, 60.0
+# 搭毯加长到 1800：横搭在床尾，两头都越过床边（围挡外面 1456 宽）各垂下 150–250。1300 的那条两头都停在床面上，读成一块板
+THROW_L, THROW_W, THROW_T = 1800.0, 650.0, 6.5
+STEP = 20.0                 # 被子模拟网格（毫米）
+
+_STATE = {}                 # 前一个姿态的模拟结果（唤醒用放平的，翻身用唤醒的）
 
 
 # ================================================================ 小工具
@@ -45,45 +64,31 @@ def _ss(e0, e1, x):
 
 
 def _wave1(seed, lams):
-    """一维平滑噪声：几条不同波长的正弦叠起来，幅度约 ±1"""
+    """一维平滑起伏：几条不同波长的正弦叠起来，幅度约 ±1（固定种子，结果确定）"""
     rng = np.random.default_rng(seed)
     ph = rng.uniform(0, 2 * np.pi, len(lams))
     am = rng.uniform(0.6, 1.0, len(lams))
     am = am / am.sum() * 1.6
 
     def f(t):
-        t = np.asarray(t, dtype=np.float64)
-        out = np.zeros_like(t)
-        for l, p, a in zip(lams, ph, am):
-            out += a * np.sin(2 * np.pi * t / l + p)
-        return out
+        t = np.asarray(t, float)
+        return sum(a * np.sin(2 * np.pi * t / l + p) for a, l, p in zip(am, lams, ph))
     return f
 
 
 def _wave2(seed, lams):
-    """二维平滑噪声：几条随机方向的平面波"""
     rng = np.random.default_rng(seed)
-    ws = []
-    for l in lams:
-        a = rng.uniform(0, np.pi)
-        ws.append((np.cos(a), np.sin(a), l, rng.uniform(0, 2 * np.pi), rng.uniform(0.6, 1.0)))
-    tot = sum(w[4] for w in ws)
+    n = len(lams)
+    ph = rng.uniform(0, 2 * np.pi, n)
+    ang = rng.uniform(0, np.pi, n)
+    am = rng.uniform(0.6, 1.0, n)
+    am = am / am.sum() * 1.6
 
     def f(x, y):
-        out = np.zeros(np.broadcast(x, y).shape)
-        for cx, cy, l, p, a in ws:
-            out += a * np.sin(2 * np.pi * (cx * x + cy * y) / l + p)
-        return out / tot * 1.4
+        x = np.asarray(x, float)
+        y = np.asarray(y, float)
+        return sum(a * np.sin(2 * np.pi * (x * np.cos(t) + y * np.sin(t)) / l + p) for a, l, p, t in zip(am, lams, ph, ang))
     return f
-
-
-def grid_faces(nu, nv, closed_u=False):
-    F = []
-    for j in range(nv - 1):
-        for i in range(nu if closed_u else nu - 1):
-            i2 = (i + 1) % nu
-            F.append([j * nu + i, j * nu + i2, (j + 1) * nu + i2, (j + 1) * nu + i])
-    return F
 
 
 def _grid_faces_np(nu, nv):
@@ -101,219 +106,6 @@ def _normals_grid(M):
     N = np.cross(Mu, Mv)
     n = np.linalg.norm(N, axis=-1, keepdims=True)
     return N / np.maximum(n, 1e-9)
-
-
-def _blur2(A, sig):
-    """沿前两维做高斯模糊（边界按最近值延伸）"""
-    if sig <= 0:
-        return A
-    r = int(math.ceil(sig * 3))
-    k = np.exp(-0.5 * (np.arange(-r, r + 1) / sig) ** 2)
-    k /= k.sum()
-    out = A
-    for ax in (0, 1):
-        pad = [(0, 0)] * out.ndim
-        pad[ax] = (r, r)
-        P = np.pad(out, pad, mode='edge')
-        acc = np.zeros_like(out)
-        for i, w in enumerate(k):
-            sl = [slice(None)] * out.ndim
-            sl[ax] = slice(i, i + out.shape[ax])
-            acc += w * P[tuple(sl)]
-        out = acc
-    return out
-
-
-def _maxfilt2(A, r):
-    out = A.copy()
-    P = np.pad(A, r, mode='edge')
-    for dy in range(-r, r + 1):
-        for dx in range(-r, r + 1):
-            if dx * dx + dy * dy > r * r:
-                continue
-            out = np.maximum(out, P[r + dy:r + dy + A.shape[0], r + dx:r + dx + A.shape[1]])
-    return out
-
-
-# ================================================================ 姿态搬运
-class PoseMap:
-    """放平坐标（毫米）→ 这个姿态。床垫体内用变形场；顶面以上用「顶面上的点 + 沿磨平的顶面法向的高度」。"""
-
-    def __init__(self, field, flat, sigma=75.0):
-        self.flat = flat
-        self.field = field
-        if flat:
-            return
-        self.gx = np.arange(-900.0, 900.1, 25.0)
-        self.gy = np.arange(-200.0, 2300.1, 25.0)
-        X, Y = np.meshgrid(self.gx, self.gy)
-        p1 = np.stack([X.ravel(), Y.ravel(), np.full(X.size, 220.0)], 1)
-        p0 = p1.copy()
-        p0[:, 2] = 192.5
-        d = field.apply(p1) - field.apply(p0)
-        N = d.reshape(X.shape + (3,))
-        N /= np.linalg.norm(N, axis=-1, keepdims=True)
-        self.N0 = N                      # 原样的顶面法向：贴着顶面的点用它，不会陷进折线处的床垫
-        Nb = _blur2(N, sigma / 25.0)
-        self.N = Nb / np.linalg.norm(Nb, axis=-1, keepdims=True)
-
-    def _n(self, x, y, N=None):
-        fx = np.clip((x - self.gx[0]) / 25.0, 0, len(self.gx) - 1.001)
-        fy = np.clip((y - self.gy[0]) / 25.0, 0, len(self.gy) - 1.001)
-        i = fx.astype(int)
-        j = fy.astype(int)
-        tx = (fx - i)[:, None]
-        ty = (fy - j)[:, None]
-        N = self.N if N is None else N
-        n = (N[j, i] * (1 - tx) * (1 - ty) + N[j, i + 1] * tx * (1 - ty) + N[j + 1, i] * (1 - tx) * ty + N[j + 1, i + 1] * tx * ty)
-        return n / np.linalg.norm(n, axis=-1, keepdims=True)
-
-    def __call__(self, P):
-        P = np.asarray(P, dtype=np.float64)
-        if self.flat:
-            return P.copy()
-        z = P[:, 2]
-        S = self.field.apply(np.stack([P[:, 0], P[:, 1], np.full(len(P), 220.0)], 1))
-        wn = _ss(4.0, 60.0, z - 220.0)[:, None]
-        n = (1 - wn) * self._n(P[:, 0], P[:, 1], self.N0) + wn * self._n(P[:, 0], P[:, 1])
-        n /= np.linalg.norm(n, axis=-1, keepdims=True)
-        frame = S + n * (z - 220.0)[:, None]
-        w = _ss(200.0, 232.0, z)[:, None]
-        if np.all(w > 0.999):
-            return frame
-        inside = self.field.apply(np.stack([P[:, 0], P[:, 1], np.minimum(z, 220.0)], 1))
-        # z > 220 但还在混合带里的点：变形场在顶面以上按最上一层外推
-        inside = np.where((z > 220.0)[:, None], self.field.apply(P), inside)
-        return (1 - w) * inside + w * frame
-
-
-# ================================================================ 挂边
-_FLUTE = {1: _wave1(11, (157.0, 233.0, 311.0, 97.0)), -1: _wave1(12, (149.0, 241.0, 323.0, 103.0))}
-
-
-def drape(X, Y, H, fin=True):
-    """摊开坐标 → 放平坐标（毫米）。返回 (P, v)：v = 竖直挂下去的深度（顶面上为 0）"""
-    X = np.asarray(X, float)
-    Y = np.asarray(Y, float)
-    H = np.asarray(H, float)
-    ax = np.abs(X)
-    sx = np.where(X < 0, -1.0, 1.0)
-    corner = (ax > CC_X) & (Y > CC_Y)
-    foot = (ax <= CC_X) & (Y > CC_Y)
-    # 离开始往下弯的那条线有多远（e），朝外方向，沿床边的位置（tau，给垂褶用）
-    e = ax - BX
-    nx = sx.copy()
-    ny = np.zeros_like(X)
-    bx = sx * BX
-    by = Y.copy()
-    tau = Y.copy()
-    e = np.where(foot, Y - BY, e)
-    nx = np.where(foot, 0.0, nx)
-    ny = np.where(foot, 1.0, ny)
-    bx = np.where(foot, X, bx)
-    by = np.where(foot, BY, by)
-    tau = np.where(foot, CC_Y + CC_R * np.pi / 2 + (CC_X - ax), tau)
-    dx = ax - CC_X
-    dy = Y - CC_Y
-    rho = np.hypot(dx, dy)
-    th = np.arctan2(dy, np.maximum(dx, 1e-9))
-    e = np.where(corner, rho - CC_R, e)
-    tau = np.where(corner, CC_Y + CC_R * th, tau)
-
-    P = np.stack([X, Y, SUP + H], 1)
-    out = e > 0
-    rb = RB + H
-    arc = rb * np.pi / 2
-    al = np.minimum(np.maximum(e, 0), arc) / rb
-    v = np.maximum(e - arc, 0.0)
-    s2 = np.where(corner, np.sin(2 * th) ** 2, 0.0)
-    # 角上：多出来的布一部分往斜外撑成锥，角上的下摆不比两侧低多少
-    v_eff = v * (1 - 0.15 * s2)
-    flute = np.zeros_like(X)
-    for sg in (1, -1):
-        m = sx == sg
-        flute[m] = _FLUTE[sg](tau[m] + 1000 * sg)
-    vn = np.clip(v / 150.0, 0, 1.5)
-    hw = rb * np.sin(al) + 16.0 * vn ** 2 + 7.0 * vn ** 1.3 * flute
-    zz = ZC + rb * np.cos(al) - v_eff
-    px = bx + nx * hw
-    py = by + ny * hw
-    if np.any(corner & out):
-        cm = corner & out
-        thc = th[cm]
-        vc = v[cm]
-        psi = (thc - np.pi / 4) / (np.pi / 4)
-        tilt = 0.28 * vc * s2[cm]
-        bump = (0.30 * vc * ((1 + np.cos(np.pi * psi)) / 2) ** 1.6) if fin else 0.0
-        # 角上布最长，按这条线挂下去会低过 z 20：低到 Z_LOW 附近就不再往下，多的布往斜外甩（折耳翘出去一点）
-        # 2026-12-18 评审：原来角上压到 Z_LOW 以后把多的布往斜外甩，读成翘起的纸翼；羽绒被的角是往下垂的。
-        # 角上多出来的长度照样往下挂（比两侧低一些），只保留一点点外鼓
-        # 下摆最低压在 Z_LOW 附近（软压，不再往外甩）：真被子角上多的那段会在床尾板边上折一下，这里画成下垂到一个高度为止
-        zr = zz[cm]
-        zz[cm] = Z_LOW + 9.0 * np.logaddexp(0.0, (zr - Z_LOW) / 9.0)
-        r = CC_R + hw[cm] + 0.35 * bump
-        px[cm] = sx[cm] * (CC_X + r * np.cos(thc))
-        py[cm] = CC_Y + r * np.sin(thc)
-    P[out, 0] = px[out]
-    P[out, 1] = py[out]
-    P[out, 2] = zz[out]
-    return P, np.where(out, v, 0.0)
-
-
-# ================================================================ 沿路径量布长
-def _path_eval(pieces, s, H_of):
-    """pieces：按布长顺序的一串 ('line', y0, y1) / ('arc', yc, r, a0, a1, lam0, lam1)，
-    line 段的 H 由 H_of(layer, y) 给。返回 s 处的 (Y, H, lam)；lam = 第几层（褶头里在两层之间连续变）。"""
-    Ys, Hs, Ls = [], [], []
-    for pc in pieces:
-        if pc[0] == 'pts':
-            _, yy, hh, k = pc
-            Ys.append(np.asarray(yy, float))
-            Hs.append(np.asarray(hh, float))
-            Ls.append(np.broadcast_to(np.asarray(k, float), (len(yy),)).copy())
-            continue
-        if pc[0] == 'line':
-            _, y0, y1, k = pc
-            n = max(2, int(abs(y1 - y0) / 1.5) + 2)
-            yy = np.linspace(y0, y1, n)
-            Ys.append(yy)
-            Hs.append(H_of(k, yy))
-            Ls.append(np.full(n, float(k)))
-        else:
-            _, yc, hc, r, a0, a1, k0, k1 = pc
-            n = max(8, int(abs(a1 - a0) * r / 1.0) + 2)
-            a = np.linspace(a0, a1, n)
-            Ys.append(yc + r * np.cos(a))
-            Hs.append(hc + r * np.sin(a))
-            t = (a - a0) / (a1 - a0)
-            Ls.append(k0 + (k1 - k0) * (1 - np.cos(np.pi * t)) / 2)
-    Y = np.concatenate(Ys)
-    H = np.concatenate(Hs)
-    Lm = np.concatenate(Ls)
-    c = np.concatenate([[0], np.cumsum(np.hypot(np.diff(Y), np.diff(H)))])
-    return np.interp(s, c, Y), np.interp(s, c, H), np.interp(s, c, Lm), c[-1]
-
-
-def _fold(yc_nose, h_lo, h_hi, nose_head, k_lo, k_hi, going_up, ex=1.0):
-    """两层之间的褶头（半圆；ex > 1 时沿 y 拉长成半个椭圆，蓬一些）。nose_head = 褶头朝床头（True）还是朝床尾；
-    going_up = 沿布长从下层绕到上层。yc_nose 是褶头最外那一点的 y"""
-    r = (h_hi - h_lo) / 2
-    if ex != 1.0:
-        yc_nose = yc_nose + (r * (ex - 1) if nose_head else -r * (ex - 1))
-    hc = (h_hi + h_lo) / 2
-    if nose_head:
-        yc = yc_nose + r
-        a_lo, a_hi = 1.5 * np.pi, 0.5 * np.pi   # 下 → 头 → 上：角度 270° → 180° → 90°
-    else:
-        yc = yc_nose - r
-        a_lo, a_hi = -0.5 * np.pi, 0.5 * np.pi  # 下 → 尾 → 上：-90° → 0° → 90°
-    a0, a1, l0, l1 = (a_lo, a_hi, k_lo, k_hi) if going_up else (a_hi, a_lo, k_hi, k_lo)
-    if ex == 1.0:
-        return ('arc', yc, hc, r, a0, a1, l0, l1), yc
-    a = np.linspace(a0, a1, max(12, int(abs(a1 - a0) * r * ex / 1.0) + 2))
-    t = (a - a0) / (a1 - a0)
-    lam = l0 + (l1 - l0) * (1 - np.cos(np.pi * t)) / 2
-    return ('pts', yc + ex * r * np.cos(a), hc + r * np.sin(a), lam), yc
 
 
 # ================================================================ 封闭厚片
@@ -451,281 +243,508 @@ def _make(name, V_mm, F, col, mat, uv=None, sub=1, recalc=True):
     return ob
 
 
+# ================================================================ 碰撞体
+def _mattress_rest(step=25.0):
+    """放平时床垫的外形（毫米）：1200 × 2000 × 222，平面上 R40 圆角，顶棱 R12（椭圆近似）"""
+    h = np.array([600.0, 1000.0, TOP / 2])
+    c = np.array([0.0, 1000.0, TOP / 2])
+    V, F = grid_box(h[0], h[1], h[2], step, center=c)
+    r = np.array([40.0, 40.0, 12.0])
+    p = V - c
+    q = np.clip(p, -(h - r), h - r)
+    d = p - q
+    k = np.linalg.norm(d / r, axis=1)
+    m = k > 1e-9
+    p[m] = q[m] + d[m] / k[m, None]
+    return p + c, F
+
+
+class MattressMap:
+    """放平坐标（毫米）→ 这个姿态：取床垫外套上离它最近的点（按外套记下的放平位置 rest 找），跟着那一点的位移走。
+    外套里有 mattress.py 做过的松弛、推出、让过板边，碰撞体跟真床垫贴得住。没有外套时用变形场。"""
+
+    def __init__(self, ctx):
+        self.field = ctx.field
+        self.flat = ctx.key == 'flat'
+        cover = (ctx.extra.get('mattress') or {}).get('cover')
+        self.tree = None
+        if cover is not None and 'rest' in cover.data.attributes:
+            me = cover.data
+            n = len(me.vertices)
+            R = np.zeros(n * 3)
+            me.attributes['rest'].data.foreach_get('vector', R)
+            P = np.zeros(n * 3)
+            me.vertices.foreach_get('co', P)
+            R = R.reshape(-1, 3) / MM
+            self.D = P.reshape(-1, 3) / MM - R
+            t = kdtree.KDTree(n)
+            for i, v in enumerate(R):
+                t.insert(v, i)
+            t.balance()
+            self.tree = t
+
+    def __call__(self, P):
+        P = np.asarray(P, float)
+        if self.tree is None:
+            return P.copy() if self.flat else self.field.apply(P)
+        idx = np.array([self.tree.find(v)[1] for v in P])
+        return P + self.D[idx]
+
+
+def _wing_top(y):
+    """床头板两翼上沿在 y 处的高度（毫米）：取 headboard.PROF_WING 侧剖面的顶线；y ≥ 接缝处是围挡上沿"""
+    try:
+        from . import headboard as HB
+        P = HB.PROF_WING
+        top = P[3:]
+        o = np.argsort(top[:, 0])
+        yy, zz = top[o, 0], top[o, 1]
+        z = np.interp(np.asarray(y, float), yy, zz, left=float(HB.TOP), right=LY.RIM_Z)
+        return np.where(np.asarray(y) >= LY.HB_SEAM_Y, LY.RIM_Z, z)
+    except Exception:
+        return np.full(np.shape(y), LY.RIM_Z)
+
+
+def _surround(step=20.0):
+    """围挡的碰撞外壳（毫米）：沿 U 形中线扫一个封闭截面（内壁、R30 卷边、外壁、底）"""
+    dc = (LY.X_IN + LY.X_OUT) / 2          # 698
+    yc = (LY.Y_FOOT_IN + LY.Y_FOOT_OUT) / 2  # 2100
+    hw = LY.WALL_T / 2                     # 30
+    R = 45.0                               # 床尾转角中线的半径（内 15 / 外 75）
+    y0 = -70.0                             # 两侧一直伸到床头板前面
+    pts, nrm = [], []
+    # 左侧（x = −dc），从床头往床尾
+    for y in np.arange(y0, yc - R, step):
+        pts.append((-dc, y)); nrm.append((-1.0, 0.0))
+    for a in np.linspace(np.pi, np.pi / 2, 9)[:-1]:
+        pts.append((-dc + R + R * np.cos(a), yc - R + R * np.sin(a))); nrm.append((np.cos(a), np.sin(a)))
+    for x in np.arange(-dc + R, dc - R, step):
+        pts.append((x, yc)); nrm.append((0.0, 1.0))
+    for a in np.linspace(np.pi / 2, 0, 9)[:-1]:
+        pts.append((dc - R + R * np.cos(a), yc - R + R * np.sin(a))); nrm.append((np.cos(a), np.sin(a)))
+    for y in np.arange(yc - R, y0 - 1e-6, -step):
+        pts.append((dc, y)); nrm.append((1.0, 0.0))
+    pts = np.array(pts); nrm = np.array(nrm)
+    # 床头那 840 是床头板两翼，不是围挡：上沿顺 S 线从 830 落到 100（第二轮评审：被子从两翼里穿出去，碰撞体不知道两翼）
+    top = np.maximum(LY.RIM_Z, _wing_top(pts[:, 1]))
+    n = len(pts)
+    def prof_at(zt):
+        zr = zt - hw
+        pr = [(-hw, z) for z in np.linspace(LY.SKIRT_BOTTOM, zr, 12)[:-1]]
+        pr += [(hw * np.cos(a), zr + hw * np.sin(a)) for a in np.linspace(np.pi, 0, 13)[:-1]]
+        pr += [(hw, z) for z in np.linspace(zr, LY.SKIRT_BOTTOM, 12)[:-1]]
+        pr += [(o, LY.SKIRT_BOTTOM) for o in np.linspace(hw, -hw, 4)[:-1]]
+        return np.array(pr)
+    m = len(prof_at(LY.RIM_Z))
+    V = np.zeros((n, m, 3))
+    for i in range(n):
+        pr = prof_at(top[i])
+        V[i, :, 0] = pts[i, 0] + nrm[i, 0] * pr[:, 0]
+        V[i, :, 1] = pts[i, 1] + nrm[i, 1] * pr[:, 0]
+        V[i, :, 2] = pr[:, 1]
+    F = []
+    for i in range(n - 1):
+        for j in range(m):
+            j2 = (j + 1) % m
+            F.append([i * m + j, i * m + j2, (i + 1) * m + j2, (i + 1) * m + j])
+    return V.reshape(-1, 3), F
+
+
+def _floor():
+    V = [(-2000, -800, LY.FLOOR_Z), (2000, -800, LY.FLOOR_Z), (2000, 3200, LY.FLOOR_Z), (-2000, 3200, LY.FLOOR_Z)]
+    return V, [[0, 1, 2, 3]]
+
+
+def _headboard():
+    """床头板挡板：前面 y −55（真床头板离地 690 以下往后让到 −62，上面更靠前一点，这里取中间）"""
+    return grid_box(LY.X_OUT, 100.0, 520.0, 200.0, center=(0.0, -155.0, 310.0))
+
+
+def _slot_cap():
+    """床垫和围挡内壁之间那道 68 / 70 的缝上盖一片看不见的板（z 90）。
+    为什么：被子厚 62，要钻进这道缝得对折成 U 形，两层加起来 124，塞不进去；但模拟的是一张没有厚度的中面，
+    不开自碰撞时它会一路掉进缝里。盖上这一片，被子就照真实的样子从床垫边上弯下来、搭在围挡上沿。"""
+    z = LY.RIM_Z - 10.0
+    xa, xb = 590.0, LY.X_IN + 4.0
+    ya, yb = 1990.0, LY.Y_FOOT_IN + 4.0
+    quads = [((-xb, -70.0), (-xa, yb)), ((xa, -70.0), (xb, yb)), ((-xb, ya), (xb, yb))]
+    V, F = [], []
+    for (x0, y0), (x1, y1) in quads:
+        o = len(V)
+        V += [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]
+        F.append([o, o + 1, o + 2, o + 3])
+    return V, F
+
+
+def _static_colliders(sim, with_head=True):
+    """围挡（连同缝上的盖板）、地面、床头板"""
+    V, F = _surround()
+    sim.collider(mesh_from('碰撞·围挡', V, F), 0.004, friction=8.0)
+    V, F = _slot_cap()
+    sim.collider(mesh_from('碰撞·缝盖', V, F), 0.004, friction=8.0)
+    V, F = _floor()
+    sim.collider(mesh_from('碰撞·地面', V, F), 0.004, friction=10.0)
+    if with_head:
+        V, F = _headboard()
+        sim.collider(mesh_from('碰撞·床头板', V, F), 0.004, friction=5.0)
+
+
+# ================================================================ 分段模拟
+# 布叠成几层时（翻过来的被头、推到床尾的三层）不开自碰撞：被子厚 62，自碰撞距离要给到 60 多，
+# 比网格边长还大，同一层上隔两格的点就互相推，整张布会抖散。所以一层一层地模拟：
+# 先模拟最下面一层，存成静止的碰撞体（外侧厚度 = 半个被子厚），再模拟上面一层，它和下面那层接着的那一行钉在下面那层的结果上。
+def _rows_mesh(name, P, r0, r1):
+    sub = P[r0:r1 + 1]
+    nr, nu = sub.shape[:2]
+    return mesh_from(name, sub.reshape(-1, 3), _grid_faces_np(nu, nr)), nr, nu
+
+
+def _sim_part(tag, P, r0, r1, frames, mattress, pin_rows=(), layers=(), extra=(), params=None, head=False, report=24):
+    """模拟 P[r0..r1] 这几行（其余行不动）。
+    mattress = (起始形状, 终了形状或 None, 开始动的帧, 到位的帧)，都是 _mattress_rest() 那份网格的顶点（毫米）。
+    pin_rows：钉住的行（绝对行号），钉在 P 里现在的位置。
+    layers：已经模拟好的下面几层 [(起始顶点, 终了顶点或 None, 面, 外侧厚度毫米)]，当碰撞体（和床垫同一段帧里动）。extra：别的碰撞体 [(顶点, 面)]（枕头）。"""
+    ob, nr, nu = _rows_mesh(f'{tag}·布', P, r0, r1)
+    sim = Sim(tag)
+    Vm0, Vm1, f0, f1 = mattress
+    _, Fm = _mattress_rest()
+    mo = mesh_from(f'{tag}·碰撞·床垫', Vm0, Fm)
+    if Vm1 is not None:
+        add_shape_anim(mo, Vm0, Vm1, f0, f1)
+    sim.collider(mo, 0.002, friction=30.0)
+    _static_colliders(sim, with_head=head)
+    for k, (V0, V1, F, th) in enumerate(layers):
+        lo = mesh_from(f'{tag}·碰撞·下层{k}', V0, F)
+        if V1 is not None:
+            add_shape_anim(lo, V0, V1, f0, f1)
+        sim.collider(lo, th * MM, friction=30.0)
+    for k, (V, F) in enumerate(extra):
+        sim.collider(mesh_from(f'{tag}·碰撞·枕头{k}', V, F), 0.002, friction=6.0)
+    pin = None
+    if pin_rows:
+        w = np.zeros((nr, nu))
+        for r in pin_rows:
+            w[r - r0] = 1.0
+        vgroup(ob, '钉', w.ravel())
+        pin = '钉'
+    sim.cloth(ob, frames, pin=pin, **(params or _duvet_sim_params()))
+    t = sim.run(frames, report=report)
+    Q = P.copy()
+    Q[r0:r1 + 1] = sim.result(ob).reshape(nr, nu, 3)
+    sim.close()
+    print(f'[bedding] {tag}: {frames} 帧 {t:.0f} s（{nu}×{nr} 点）', flush=True)
+    return Q
+
+
 # ================================================================ 被子
-# 叠法。flat：从床头那条边量起，先是往床尾翻过去的 350，褶头外沿在 y 470，再往床尾一直铺、挂过床尾。
-# wake / tip：推到床尾的一堆（三道褶、四层），从床尾那条边倒着画：最下一层 → 褶头 A（朝床头，约 y 1430，外沿在 1350 上下）→ 第二层 →
-# 褶头 B（朝床尾，约 y 1915）→ 第三层 → 褶头 C（朝床头，约 y 1500）→ 最上一层往床尾铺，布用完为止。
-# 褶头的位置、蓬松程度沿 x 慢慢变；每列布长的差挪到床尾挂着的那段，床头那条边落在一条顺的曲线上。
-DUVET_PLAN = {
-    'flat': dict(c=1.0, shift=0.0, flap=350.0, nose=552.0),     # 翻边往床尾退 60，让枕头露出来     # 褶头中面在 492，看得见的外沿在 y 470 上下
-    'wake': dict(c=0.93, shift=0.0, e_foot=135.0, noseA=1440.0, noseB=1930.0, noseC=1500.0, free=1470.0),
-    'tip': dict(c=0.93, shift=0.0, e_foot=135.0, noseA=1440.0, noseB=1930.0, noseC=1500.0, free=1470.0),   # 被子下面的小腿板翻身时不斜，不往低侧滑
-}
-SPACING = LOFT + 3.0      # 叠着的两层中面之间的基本距离
+def _duvet_grid():
+    nu = int(round(DUVET_W / STEP)) + 1
+    ns = int(round(DUVET_L / STEP)) + 1
+    u = np.linspace(-DUVET_W / 2, DUVET_W / 2, nu)
+    s = np.linspace(0.0, DUVET_L, ns)
+    U, S = np.meshgrid(u, s)
+    return U, S
+
+
+def _duvet_sim_params(**kw):
+    # bending 12 → 4（第二轮评审）：角片像硬纸板一样水平支出去；羽绒被套软，角上应该垂成「狗耳朵」
+    p = dict(quality=6, mass=0.15, air=4.0, tension=30.0, compression=30.0, shear=15.0, bending=4.0,
+             tension_damp=10.0, shear_damp=10.0, bend_damp=1.0, dist=D_DUV * MM, friction=30.0, coll_quality=2)
+    p.update(kw)
+    return p
+
+
+def _fold_over(P, lo, i_nose, direction, rows, gap, end=None):
+    """把上面一层摆成「从褶头翻过来、贴着下面一层」的起始形状（模拟前）。
+    P：整张布；lo：下面那层已经模拟好；i_nose：褶头那一行（属于下面那层）；direction = +1 / −1：下面那层从褶头往哪个方向延伸（行号增大还是减小）；
+    rows：上面这层的行号（从褶头往外排）；gap：两层中面之间的距离；end：下面那层到哪一行为止（不含）。
+    褶头处绕一个半圆（半径 gap/2），之后按「离褶头的布长相同」取下面那层的点，沿它的法向抬 gap。下面那层不够长时沿最后的方向接着直伸。"""
+    Q = P.copy()
+    nu = P.shape[1]
+    r = gap / 2
+    Ln = lo[i_nose]
+    # 下面那层从褶头往里的方向、褶头处朝上的法向（每一列各算）
+    T = lo[i_nose + direction] - Ln
+    T /= np.linalg.norm(T, axis=1, keepdims=True)
+    du = np.gradient(lo[i_nose], axis=0)
+    N = np.cross(T, du) * direction
+    N /= np.linalg.norm(N, axis=1, keepdims=True)
+    N = np.where((N[:, 2] < 0)[:, None], -N, N)
+    C = Ln + N * r
+    # 下面那层的法向（整层），沿行取的累计布长
+    Nl = _normals_grid(lo)
+    # 下面那层的法向要和褶头处的 N 同侧
+    sgn = np.sign(np.sum(Nl[i_nose] * N, axis=1))
+    sgn[sgn == 0] = 1
+    Nl = Nl * sgn[None, :, None]
+    if end is None:
+        end = -1 if direction < 0 else len(lo)
+    seq = np.arange(i_nose, end, direction)
+    seg = np.linalg.norm(np.diff(lo[seq], axis=0), axis=2)
+    acc = np.vstack([np.zeros((1, nu)), np.cumsum(seg, 0)])          # (len(seq), nu)
+    step = STEP
+    for k, ri in enumerate(rows):
+        d = (k + 1) * step                         # 离褶头的布长
+        if d <= np.pi * r:
+            ph = d / r
+            Q[ri] = C + r * (-N * np.cos(ph) - T * np.sin(ph))
+            continue
+        e = d - np.pi * r
+        for j in range(nu):
+            a_ = acc[:, j]
+            if e <= a_[-1]:
+                m = int(np.clip(np.searchsorted(a_, e) - 1, 0, len(a_) - 2))
+                t = (e - a_[m]) / max(a_[m + 1] - a_[m], 1e-9)
+                p0 = lo[seq[m], j] * (1 - t) + lo[seq[m + 1], j] * t
+                n0 = Nl[seq[m], j] * (1 - t) + Nl[seq[m + 1], j] * t
+                Q[ri, j] = p0 + gap * n0 / np.linalg.norm(n0)
+            else:
+                # 下面那层到头了：沿上面这层最后两行的方向直伸
+                Q[ri, j] = Q[rows[k - 1], j] + (Q[rows[k - 1], j] - Q[rows[k - 2], j])
+    return Q
+
+
+GAP = 2 * D_DUV + 4.0       # 叠着的两层中面之间的距离
+
+# 放平：被头往床尾翻过来 400，翻折的褶头在 y 600（第二轮评审：原来在 505，低机位里两只枕头全被褶头挡住，床读成一团白）
+FLAT = dict(nose=600.0, flap=400.0)
+# 唤醒、翻身（第二轮评审改）：原来推到床尾叠成 Z 字三层，模拟出来是一堆揉乱的「香肠」「牛角包」，褶头两侧垂成环。
+# 改成整齐地往床尾掀开：被子从床中间（y 1000）往床尾铺、挂过床尾，被头那 880 再往床尾翻回来盖在上面（两层，和放平同一种铺法），
+# 像起床掀开以后又顺手理了一下；背板那一段露出床垫
+# 翻身时褶头往床尾挪 80：床垫被翻起那侧在髋附近一下子抬高，褶头放在 1000 会在那一角团成一个结、陷进床垫。
+# 翻回来的那层同样加长 80，床尾垂下去的长度和唤醒一样（只挪褶头不加长，多出来的布全堆到床尾地上）
+TURNED = {'wake': dict(nose=1000.0, flap=880.0), 'tip': dict(nose=1080.0, flap=960.0)}
+
+
+def _duvet_layer_start(U, S, s0, y0, h, direction=1):
+    """一层平摊的起始形状：布长 s0 那一行在 y0，往 direction 方向（+1 = 往床尾）铺开，高 h"""
+    wv = _wave2(21, (430.0, 610.0, 270.0))
+    Y = y0 + direction * (S - s0)
+    H = np.full_like(S, h) + 3.0 * wv(U, S) * _ss(500, 700, np.abs(U))
+    X = U + 4.0 * _wave1(23, (700.0, 1100.0))(S)
+    return np.stack([X, Y, H], -1)
+
+
+def sim_duvet_flat(mattress, pillows=(), frames=120, nose=None, flap=None, ride=None, tag='flat', **kw):
+    """被头往床尾翻过来一段的铺法。nose / flap：褶头的 y、翻过来的布长（默认 FLAT）；
+    ride：给了就先把平摊的起始网格「骑」到这个姿态的床垫上（唤醒、翻身用，床垫不在模拟里动）"""
+    nose = FLAT['nose'] if nose is None else nose
+    flap = FLAT['flap'] if flap is None else flap
+    U, S = _duvet_grid()
+    ns, nu = U.shape
+    i_n = int(np.argmin(np.abs(S[:, 0] - flap)))
+    par = _duvet_sim_params(**kw)
+    # 第一段：褶头往床尾的那一层（铺在床垫上、挂过两侧和床尾）
+    P = _duvet_layer_start(U, S, S[i_n, 0], nose, TOP + D_DUV + 6.0)
+    if ride is not None:
+        P = ride(P)
+    P = _sim_part(f'被子·{tag}·下层', P, i_n, ns - 1, frames, mattress, extra=pillows, params=par)
+    # 第二段：翻过来的那一层，先按下层的形状摆好（贴着它、抬一层），褶头那一行钉住，下层（褶头附近 60 以外）当碰撞体
+    P = _fold_over(P, P, i_n, +1, list(range(i_n - 1, -1, -1)), GAP)
+    k = int(math.ceil(60.0 / STEP))
+    low = P[i_n + k:]
+    lay = [(low.reshape(-1, 3), None, _grid_faces_np(nu, len(low)), D_DUV)]
+    # 翻边那一层硬一点（弯曲 12）：它两侧角压在下层垂下去的那段上，软了会在褶头两端团成一个结
+    P = _sim_part(f'被子·{tag}·翻边', P, 0, i_n, frames // 2, mattress, pin_rows=(i_n,), layers=lay, extra=pillows,
+                  params=_duvet_sim_params(**{**kw, 'bending': 12.0}))
+    return P, (U, S)
+
+
+# 唤醒、翻身：被子推到床尾叠成三层（Z 字）。按布长 s（0 = 被头，L = 被尾）分三段：
+# 下层 s ∈ [sA, L]：褶头 A 在 y≈1220，往床尾铺、挂过床尾；中层 s ∈ [sB, sA]：在 A 处翻过来、往床尾铺 runB 到褶头 B；
+# 上层 s ∈ [0, sB]：在 B 处再翻回来往床头铺，布用完为止，停在褶头 A 之前（不再从 A 上搭下去，那样两侧三层叠着挂的地方会挤成一团）。
+# 褶头 A 的位置沿 x 慢慢弯一点（推过去的被子不会齐）。三层的长度按布长凑：yA = 挂 + 2000 + 两个半圆 + 2·runB − 让 − L。
+PILE = dict(hang=290.0, runB=520.0, short=90.0)
+
+
+def _pile_rows(S):
+    s = S[:, 0]
+    L = s[-1]
+    arc = np.pi * GAP / 2
+    yA = PILE['hang'] + 2000.0 + 2 * arc + 2 * PILE['runB'] - PILE['short'] - L
+    sA = L - (2000.0 - yA) - PILE['hang']
+    sB = sA - arc - PILE['runB']
+    iA = int(np.argmin(np.abs(s - sA)))
+    iB = int(np.argmin(np.abs(s - sB)))
+    return iA, iB, yA
+
+
+def _ride_grid(mmap, P):
+    """平摊的起始网格「骑」到这个姿态的床垫上：每点加上它正下方床垫顶面那一点的位移（床垫外的点取最近的床垫边）"""
+    Q = P.reshape(-1, 3)
+    C = np.stack([np.clip(Q[:, 0], -595.0, 595.0), np.clip(Q[:, 1], 5.0, 1995.0), np.full(len(Q), TOP)], 1)
+    return (Q + (mmap(C) - C)).reshape(P.shape)
+
+
+def sim_duvet_pile(key, mattress, ride=None, frames=(120, 60, 60), **kw):
+    """下层先「骑」到这个姿态的床垫上摆好，直接在终了姿态上模拟（第二轮评审：原来床垫在模拟里从放平动到这个姿态，
+    动得快、布又没有厚度，下层有八千多个点穿进床垫里一百多毫米，从侧面和缝里挤出来成一串「舌头」）；
+    中、上两层按下面那层的结果翻过来摆好，也在终了姿态上模拟。叠的几层折得整齐：弯曲刚度取大（少几道、大一些的软褶）。"""
+    U, S = _duvet_grid()
+    ns, nu = U.shape
+    iA, iB, yA0 = _pile_rows(S)
+    par = _duvet_sim_params(**{'bending': 20.0, **kw})
+    k = int(math.ceil(60.0 / STEP))
+    F = lambda n: _grid_faces_np(nu, n)
+    yA = yA0 + 20.0 * _wave1(41, (900.0, 1500.0))(U[0]) + 0.01 * U[0]
+    P = _duvet_layer_start(U, S, S[iA, 0], 0.0, TOP + D_DUV + 6.0)
+    P[..., 1] += yA[None, :]
+    if ride is not None:
+        P = ride(P)
+    mat_end = mattress if mattress[1] is None else (mattress[1], None, 1, 1)
+    P = _sim_part(f'被子·{key}·下层', P, iA, ns - 1, frames[0], mat_end, params=par)
+    P = _fold_over(P, P, iA, +1, list(range(iA - 1, iB - 1, -1)), GAP)
+    lo = P[iA + k:]
+    P = _sim_part(f'被子·{key}·中层', P, iB, iA, frames[1], mat_end, pin_rows=(iA,),
+                  layers=[(lo.reshape(-1, 3), None, F(len(lo)), D_DUV)], params=par)
+    # 上层贴着中层翻回来，只贴到中层绕褶头 A 往下弯之前（上层本来就比中层短 PILE['short']，到不了那里）
+    P = _fold_over(P, P, iB, +1, list(range(iB - 1, -1, -1)), GAP, end=iA - int(math.ceil(np.pi * GAP / 2 / STEP)))
+    l1 = P[iA:]
+    l2 = P[iB + k:iA + 1]
+    P = _sim_part(f'被子·{key}·上层', P, 0, iB, frames[2], mat_end, pin_rows=(iB,),
+                  layers=[(l1.reshape(-1, 3), None, F(len(l1)), D_DUV), (l2.reshape(-1, 3), None, F(len(l2)), D_DUV)],
+                  params=par)
+    return P, (U, S), (iA, iB)
+
+
+# ================================================================ 被子：加厚度、绗缝
+def _upsample(P, k):
+    """规则网格上的点按 Catmull-Rom 样条每格插成 k 格（两个方向）"""
+    def up(A, axis):
+        n = A.shape[axis]
+        t = np.linspace(0, n - 1, (n - 1) * k + 1)
+        i = np.clip(np.floor(t).astype(int), 0, n - 2)
+        f = t - i
+        g = lambda j: np.take(A, np.clip(j, 0, n - 1), axis=axis)
+        p0, p1, p2, p3 = g(i - 1), g(i), g(i + 1), g(i + 2)
+        sh = [1] * A.ndim
+        sh[axis] = -1
+        f = f.reshape(sh)
+        return 0.5 * (2 * p1 + (p2 - p0) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f ** 2 + (3 * p1 - p0 - 3 * p2 + p3) * f ** 3)
+    return up(up(P, 0), 1)
+
+
+def _taubin(P, it=8, lam=0.5, mu=-0.53):
+    """规则网格上的 Taubin 平滑（一步收、一步放，不缩）：去掉比被子厚度还小的碎褶。
+    62 厚的羽绒被弯不出半径小于半个厚度的褶，模拟网格上那种碎起伏是网格自己的，不是被子的。"""
+    Q = P.copy()
+    ns, nu = Q.shape[:2]
+
+    def lap(A):
+        acc = np.zeros_like(A)
+        cnt = np.zeros(A.shape[:2] + (1,))
+        acc[1:] += A[:-1]; cnt[1:] += 1
+        acc[:-1] += A[1:]; cnt[:-1] += 1
+        acc[:, 1:] += A[:, :-1]; cnt[:, 1:] += 1
+        acc[:, :-1] += A[:, 1:]; cnt[:, :-1] += 1
+        return acc / cnt - A
+    for _ in range(it):
+        Q = Q + lam * lap(Q)
+        Q = Q + mu * lap(Q)
+    return Q
 
 
 def _duvet_t(u, s):
-    """被子厚度（毫米），u ∈ [−800, 800]，s ∈ [0, 2100]（布的坐标）：四周 50 封边、里面 5 × 7 格隔挡"""
-    de = np.minimum(np.minimum(u + DUVET_W / 2, DUVET_W / 2 - u), np.minimum(s, DUVET_L - s))
-    border = 7.0 + 8.0 * _ss(0, 40, de)
-    pu = 300.0
-    pv = (DUVET_L - 100.0) / 7
-    fu = (u + 750.0) / pu
+    """被子厚度（毫米），u ∈ [−W/2, W/2]，s ∈ [0, L]（布上的坐标）：四周 50 封边，里面 300 一格的箱式隔挡。
+    格心鼓到 LOFT，缝线处压到 LOFT − 20，封边 12…20。每格羽绒多少略有不同（固定种子）。"""
+    W, L = DUVET_W, DUVET_L
+    de = np.minimum(np.minimum(u + W / 2, W / 2 - u), np.minimum(s, L - s))
+    nxc = int(round((W - 100.0) / 300.0))
+    nyc = int(round((L - 100.0) / 300.0))
+    pu = (W - 100.0) / nxc
+    pv = (L - 100.0) / nyc
+    fu = (u + W / 2 - 50.0) / pu
     fv = (s - 50.0) / pv
     du = np.abs(fu - np.round(fu)) * pu
     dv = np.abs(fv - np.round(fv)) * pv
-    pinch = np.maximum(np.exp(-(du / 16.0) ** 2), np.exp(-(dv / 16.0) ** 2))
-    dome = (np.abs(np.sin(np.pi * fu)) * np.abs(np.sin(np.pi * fv))) ** 0.6
-    # 每格羽绒多少不一样：±2.5
+    # 隔挡缝：宽 14 深 20 的硬槽读成一格格方气囊；放宽到约 36、压深到 LOFT 的一半多，格心按 sin 鼓（指数 1，不是顶上平的 0.5）
+    pinch = np.maximum(np.exp(-(du / 36.0) ** 2), np.exp(-(dv / 36.0) ** 2))
+    dome = (np.abs(np.sin(np.pi * fu)) * np.abs(np.sin(np.pi * fv))) ** 1.0
     rng = np.random.default_rng(5)
-    jit = rng.uniform(-1, 1, (12, 12))
-    iu = np.clip(np.floor(fu).astype(int) + 2, 0, 11)
-    iv = np.clip(np.floor(fv).astype(int) + 2, 0, 11)
-    t_box = LOFT * (0.86 + 0.14 * dome) + 2.5 * jit[iv, iu] * dome - 17.0 * pinch
-    rise = _ss(48.0, 95.0, de)
-    t = border * (1 - rise) + t_box * rise
-    return t
+    jit = rng.uniform(-1, 1, (nyc + 4, nxc + 4))
+    iu = np.clip(np.floor(fu).astype(int) + 1, 0, nxc + 3)
+    iv = np.clip(np.floor(fv).astype(int) + 1, 0, nyc + 3)
+    t_box = LOFT * (0.78 + 0.22 * dome) + 2.5 * jit[iv, iu] * dome - 0.55 * LOFT * pinch
+    border = 12.0 + 8.0 * _ss(0, 40, de)
+    rise = _ss(45.0, 95.0, de)
+    return border * (1 - rise) + t_box * rise
 
 
-def _duvet_layers(key, X):
-    """每一层中面的高度：H_of(k, y)，k = 1… 自下而上（同一列 X）"""
-    wv = _wave2(31 + len(key), (520.0, 330.0, 870.0))
-    if key == 'flat':
-        def H_of(k, y):
-            y = np.asarray(y, float)
-            h1 = LOFT / 2 + 1.4 * np.maximum(wv(X, y), 0) * _ss(560, 700, y)
-            if k == 1:
-                return h1
-            # 翻过来那一层：褶头处鼓一点，往床尾慢慢落平
-            puff = 16.0 * np.exp(-((y - 507.0) / 90.0) ** 2)
-            return LOFT / 2 + SPACING + puff + 2.0 * np.maximum(wv(X + 300, y), 0)
-        return H_of
-
-    lump = _wave2(57, (430.0, 290.0, 610.0))
-    lump2 = _wave2(71, (240.0, 180.0))
-
-    def lift(k, y):
-        y = np.asarray(y, float)
-        # 推挤出来的一团一团：只往上加，层与层之间不会穿
-        # 顺着推的方向挤出来的横褶：沿 y 起伏快、沿 x 变得慢
-        a = 3.0 + 6.0 * lump(X * 0.32 + 173 * k, y * 1.1 + 91 * k)
-        a += 3.0 * np.maximum(lump2(X * 0.6 + 61 * k, y), 0) ** 1.5
-        return np.maximum(a, 1.0)
-
-    def H_of(k, y):
-        y = np.asarray(y, float)
-        h = LOFT / 2 + 0.0 * y
-        for j in range(2, k + 1):
-            h = h + SPACING + lift(j, y)
-        return h
-    return H_of
+FINE_SMOOTH = {'flat': 30, 'wake': 40, 'tip': 40}   # 插密网格上的 Taubin 次数（网格约 6.7 mm）
 
 
-def _fold_at(H_of, k, yn, nose_head):
-    """褶头：两端高度按圆心处取，和两边直线段接得上"""
-    ye = np.array([yn])
-    for _ in range(3):
-        h_lo = float(H_of(k, ye)[0])
-        h_hi = float(H_of(k + 1, ye)[0])
-        r = (h_hi - h_lo) / 2
-        ye = np.array([yn + (r if nose_head else -r)])
-    return h_lo, h_hi
+def _fold_kappa(M):
+    """规则网格中面上每点的弯曲曲率（1/毫米）：沿两个网格方向的法曲率取大，再往四周摊开几格"""
+    N = _normals_grid(M)
+
+    def along(ax):
+        d2 = np.roll(M, -1, ax) - 2 * M + np.roll(M, 1, ax)
+        d1 = 0.5 * (np.roll(M, -1, ax) - np.roll(M, 1, ax))
+        kk = np.abs(np.sum(d2 * N, -1)) / np.maximum(np.sum(d1 * d1, -1), 1e-9)
+        sl = [slice(None)] * 2
+        sl[ax] = [0, -1]
+        kk[tuple(sl)] = 0.0
+        return kk
+    kap = np.maximum(along(0), along(1))
+    for _ in range(6):
+        kap = np.maximum(kap, 0.5 * (np.roll(kap, 1, 0) + np.roll(kap, -1, 0)))
+        kap = np.maximum(kap, 0.5 * (np.roll(kap, 1, 1) + np.roll(kap, -1, 1)))
+    return kap
 
 
-def _duvet_column(key, X, s, ext=None):
-    """ext = 床尾挂着那段要多加的布长；不给时按「床头那条边正好落在 free 曲线上」算一个，作为第一遍的结果返回"""
-    """一列布（同一个摊开的 X）：沿布长 s（0 = 床头那条边）求 (Y, H, lam)"""
-    p = DUVET_PLAN[key]
-    H_of = _duvet_layers(key, X)
-    wob = _wave1(77, (520.0, 350.0, 910.0))
-    if key == 'flat':
-        yn = p['nose'] + 4.0 * wob(X)
-        h_lo, h_hi = _fold_at(H_of, 1, yn, True)
-        arc, yc = _fold(yn, h_lo, h_hi, True, 1, 2, going_up=False)
-        pieces = [('line', yc + p['flap'] + 3.0 * wob(X + 900), yc, 2), arc, ('line', yc, 4000.0, 1)]
-        Y, H, Lam, _ = _path_eval(pieces, s, H_of)
-        return Y, H, Lam
-    # 推到床尾：倒着画（最下一层从床尾往床头 → 褶头 A → 第二层往床尾 → 褶头 B → 第三层往床头 → 褶头 C → 最上一层往床尾，布用完为止）
-    slow = _wave1(79, (1300.0, 900.0, 2100.0))   # 褶头位置沿 x 慢慢弯
-    yA = p['noseA'] + 26.0 * slow(X) + 0.015 * X
-    yB = p['noseB'] + 16.0 * slow(X + 1300) - 0.01 * X
-    yC = p['noseC'] + 30.0 * slow(X + 2600) - 0.02 * X
-    Ye = BY + p['e_foot']
-    hA = _fold_at(H_of, 1, yA, True)
-    arcA, ycA = _fold(yA, hA[0], hA[1], True, 1, 2, going_up=True, ex=1.0)
-    hB = _fold_at(H_of, 2, yB, False)
-    arcB, ycB = _fold(yB, hB[0], hB[1], False, 2, 3, going_up=True, ex=1.0)
-    # 2026-12-18 评审：四层叠成一卷 350 高、褶头是空心的管；改成三层，褶头按实际厚度压扁
-    if ext is None:
-        # 第一遍：最上一层正好铺到 free 那条顺的曲线，算出床尾还差多少布
-        y_free = p['free'] + 25.0 * slow(X + 5200)
-        pieces = [('line', Ye, ycA, 1), arcA, ('line', ycA, ycB, 2), arcB, ('line', ycB, y_free, 3)]
-        _, _, _, total = _path_eval(pieces, np.array([0.0]), H_of)
-        return DUVET_L - total
-    # 第二遍：床尾按磨顺的 ext 挂，最上一层铺到布用完（不越过褶头 B）
-    pieces = [('line', Ye + float(ext), ycA, 1), arcA, ('line', ycA, ycB, 2), arcB, ('line', ycB, ycA + 25.0, 3)]
-    Y, H, Lam, total = _path_eval(pieces, DUVET_L - s, H_of)
-    return Y, H, Lam
-
-
-def build_duvet(key, pm, col, mats, nu=241, ns=351):
-    p = DUVET_PLAN[key]
-    u = np.linspace(-DUVET_W / 2, DUVET_W / 2, nu)
-    s = np.linspace(0.0, DUVET_L, ns)
-    Ylaid = np.zeros((ns, nu))
-    Hlaid = np.zeros((ns, nu))
-    Lam = np.zeros((ns, nu))
-    Xlaid = np.zeros((ns, nu))
-    ext = np.zeros(nu)
-    if key != 'flat':
-        e1 = np.array([_duvet_column(key, uu * p['c'] + p['shift'], s) for uu in u])
-        ext = np.clip(_blur2(e1[:, None], 14.0)[:, 0], -60.0, 45.0)
-    for i, uu in enumerate(u):
-        X = uu * p['c'] + p['shift']
-        Y, H, L = _duvet_column(key, X, s, ext[i])
-        Ylaid[:, i] = Y
-        Hlaid[:, i] = H
-        Lam[:, i] = L
-        Xlaid[:, i] = X
-    U, S = np.meshgrid(u, s)
-    t = _duvet_t(U, S)
-    # 每层横向错开一点（推过去的被子不会齐）
-    if key == 'flat':
-        Xlaid = Xlaid + np.clip(Lam - 1, 0, 1) * (5.0 + 0.012 * (Ylaid - 470.0))
-    else:
-        dxs = _wave1(19, (700.0, 430.0))
-        Xlaid = Xlaid + np.interp(Lam, [1, 2, 3, 4], [0.0, 36.0, -28.0, 14.0]) * (1 + 0.4 * dxs(Ylaid))
-        # 上面几层被推得横向也皱起来（摊开的宽度更窄），两侧挂下去的短一些，不会在肩上翘出一圈
-        Xlaid = p['shift'] + (Xlaid - p['shift']) * np.interp(Lam, [1, 2, 3, 4], [1.0, 0.97, 0.93, 0.89])
-    fr = Lam - np.floor(Lam)
-    t = t * (1 - 0.16 * np.sin(np.pi * fr))
-    # 四周封边薄：薄下去的那一截贴着下面（底面不悬空），只有上面往下收
-    de = np.minimum(np.minimum(U + DUVET_W / 2, DUVET_W / 2 - U), np.minimum(S, DUVET_L - S))
-    on_top = (1 - _ss(560.0, 600.0, np.abs(Xlaid))) * (1 - _ss(1960.0, 2000.0, Ylaid))   # 只在床垫顶面上这样；挂下去的下摆照原样
-    Hlaid = Hlaid - (LOFT - t) / 2 * (1 - _ss(60.0, 110.0, de)) * (t < LOFT) * on_top
-    # 放平时搭毯压着的那一条：被子顶面压下去 5（底面不动）
-    if key == 'flat':
-        press = 5.0 * _ss(-470, -400, Xlaid) * _ss(1615, 1660, Ylaid) * (1 - _ss(1865, 1910, Ylaid)) * (Lam < 1.2)
-        t = t - press
-        Hlaid = Hlaid - press / 2
-    # 被套的软褶：被套比芯略大，布面上一道道浅的长褶（只往上鼓，不往下陷）；翻折处附近多一些
-    wr = _wave2(101 + len(key), (95.0, 140.0, 210.0, 120.0))
+def finish_duvet(key, P, US, col, mats, k=3, solids=(), loft=1.0):
+    """模拟出来的中面 → 上下两面 + 一圈圆边的封闭被子。
+    solids：真建好的床垫 / 围挡 / 两翼 / 缝（solids.Solid），加厚以后中面离它们不够半个厚度的地方推出来；
+    loft：整张被子的厚度倍数（推到床尾叠成几层时，上面的层把下面的压扁，取 0.7）"""
+    U, S = US
+    M = _upsample(_taubin(P), k)
+    # 整合时加（2026-12-18）：唤醒、翻身那一堆在插密的网格上再平滑一遍（约 120 mm 以下的碎褶），
+    # 否则每一道碎褶加上厚度都鼓成一根「香肠」；放平那张褶少，只轻轻过一遍
+    M = _taubin(M, it=FINE_SMOOTH.get(key, 30))
+    Uf = _upsample(U[..., None], k)[..., 0]
+    Sf = _upsample(S[..., None], k)[..., 0]
+    t = _duvet_t(Uf, Sf) * loft
+    # 折得比半个厚度还紧的地方，羽绒被压扁：厚度不超过 1 倍弯曲半径（最薄 8）——折尖塌下去，不是胖圆头
+    t = np.minimum(t, np.maximum(1.0 / np.maximum(_fold_kappa(M), 1e-6), 8.0))
+    N = _normals_grid(M)
+    # 垂下去的那段羽绒往下坠、读起来薄一些：越竖越薄（竖直处 0.72 倍）
+    t = t * (0.72 + 0.28 * np.abs(N[..., 2]))
+    # 被套比芯略大：布面上一道道很浅的长软褶（1–2 mm，只沿法向）
+    wr = _wave2(101, (95.0, 140.0, 210.0, 120.0))
     wr2 = _wave2(113, (60.0, 85.0))
-    near = 1.0 + 1.2 * np.exp(-((S - S[np.argmin(np.abs(Lam[:, nu // 2] - 1.5)), 0]) / 260.0) ** 2) if key == 'flat' else 1.4
-    wrinkle = (2.0 * np.maximum(wr(U * 1.0, S * 0.55), 0) ** 1.6 + 0.8 * np.maximum(wr2(U, S), 0) ** 2) * near
-    Hlaid = Hlaid + wrinkle * _ss(0, 30, np.minimum(np.minimum(U + 800, 800 - U), np.minimum(S, DUVET_L - S)))
-    P, vdep = drape(Xlaid.ravel(), Ylaid.ravel(), Hlaid.ravel())
-    M = pm(P).reshape(ns, nu, 3)
-    UV = np.stack([U, S], -1)
-    V, F, UVv, rim = _shell(M, t, UV)
-    ob = _make(f'被子·{key}', V, F, col, mats['sateen'], uv=UVv, sub=1)
-    C = _chaikin(V[rim], 1)
-    TV, TF = _tube(C, 2.6, 8, True)
-    _make(f'被子包边·{key}', TV, TF, col, mats['twill_oat'], sub=1)
-    info = dict(laid=(Xlaid, Ylaid, Hlaid + t / 2, Lam), V=V, hem=V[rim])
-    return ob, info
-
-
-# ================================================================ 搭毯
-THROW_PLAN = {
-    'flat': dict(y0=1652.0, hem=24.0, shift=0.0),
-    'wake': dict(y0=1585.0, hem=92.0, shift=0.0),
-    'tip': dict(y0=1585.0, hem=None, shift=62.0),
-}
-
-
-def _support_raster(laid, gx, gy):
-    """被子顶面在摊开坐标里的高度图（最上一层），给搭毯当底"""
-    X, Y, Ht, _ = laid
-    Hmap = np.zeros((len(gy), len(gx)))
-    ok = ((X >= gx[0]) & (X <= gx[-1]) & (Y >= gy[0]) & (Y <= gy[-1])).ravel()
-    ix = ((X.ravel()[ok] - gx[0]) / (gx[1] - gx[0])).astype(int)
-    iy = ((Y.ravel()[ok] - gy[0]) / (gy[1] - gy[0])).astype(int)
-    np.maximum.at(Hmap, (iy, ix), Ht.ravel()[ok])
-    Hd = _maxfilt2(Hmap, 2)
-    Hd = np.maximum(Hd, Hmap)
-    return Hd
-
-
-def build_throw(key, pm, col, mats, laid, na=217, nb=221):
-    p = THROW_PLAN[key]
-    gx = np.arange(-950.0, 950.1, 10.0)
-    gy = np.arange(1200.0, 2300.1, 10.0)
-    Hd = _support_raster(laid, gx, gy)
-    stiff = 1.0 if key == 'flat' else 2.2      # 搭在一堆被子上时，毯子跨过高低的地方要更舒展
-    big = _maxfilt2(Hd, int(4 * stiff))
-    sm = _blur2(Hd, 2.0 * stiff)
-    Hb = np.maximum(_blur2(Hd, 0.8), 0.6 * big + 0.4 * sm)
-    Hb = np.maximum(_blur2(Hb, 1.5 * stiff), _blur2(Hd, 0.8))
-    # 挂下去的那一段不能往里收：越往外越不低于里面
-    i0 = np.searchsorted(gx, 0.0)
-    Hb[:, i0:] = np.maximum.accumulate(Hb[:, i0:], axis=1)
-    Hb[:, :i0] = np.maximum.accumulate(Hb[:, :i0][:, ::-1], axis=1)[:, ::-1]
-
-    def Hsup(x, y):
-        fx = np.clip((x - gx[0]) / 10.0, 0, len(gx) - 1.001)
-        fy = np.clip((y - gy[0]) / 10.0, 0, len(gy) - 1.001)
-        i = fx.astype(int)
-        j = fy.astype(int)
-        tx = fx - i
-        ty = fy - j
-        return (Hb[j, i] * (1 - tx) * (1 - ty) + Hb[j, i + 1] * tx * (1 - ty) + Hb[j + 1, i] * (1 - tx) * ty + Hb[j + 1, i + 1] * tx * ty)
-
-    a = np.linspace(0, THROW_L, na)
-    b = np.linspace(0, THROW_W, nb)
-    wv = _wave2(91, (380.0, 250.0))
-    wob = _wave1(93, (610.0, 390.0))
-    T = THROW_T
-
-    def solve(x0):
-        Y = np.zeros((nb, na))
-        H = np.zeros((nb, na))
-        for i, aa in enumerate(a):
-            X = x0 + aa
-            y0 = p['y0'] + 7.0 * wob(X) + 0.012 * (X - 200.0)
-            w3 = 213.0 + 3.0 * wob(X + 800)
-
-            def H_of(k, y, X=X):
-                base = Hsup(np.full_like(y, X), y) + 0.6
-                return base + T * (k - 0.5) + 0.6 * (k - 1) + 2.0 * np.maximum(wv(X, y + 100 * k), 0) ** 1.3
-            r1 = float((H_of(2, np.array([y0 + w3]))[0] - H_of(1, np.array([y0 + w3]))[0]) / 2)
-            r2 = float((H_of(3, np.array([y0]))[0] - H_of(2, np.array([y0]))[0]) / 2)
-            arc1, yc1 = _fold(y0 + w3 + r1 + 1.5, float(H_of(1, np.array([y0 + w3]))[0]), float(H_of(2, np.array([y0 + w3]))[0]),
-                              False, 1, 2, going_up=True)
-            arc2, yc2 = _fold(y0 - r2 + r2 * 0 - 1.0, float(H_of(2, np.array([y0]))[0]), float(H_of(3, np.array([y0]))[0]),
-                              True, 2, 3, going_up=True)
-            pieces = [('line', y0 + 2.0, yc1, 1), arc1, ('line', yc1, yc2, 2), arc2, ('line', yc2, yc2 + 900.0, 3)]
-            Yc, Hc, _, _ = _path_eval(pieces, b, H_of)
-            Y[:, i] = Yc
-            H[:, i] = Hc
-        Xl = (x0 + a)[None, :].repeat(nb, 0)
-        return Xl, Y, H
-
-    shift = p['shift']
-    if p['hem'] is None:
-        x0 = THROW_PLAN['wake']['_x0'] + shift if '_x0' in THROW_PLAN['wake'] else -300.0 + shift
-    else:
-        x0 = -420.0
-        for _ in range(3):
-            Xl, Y, H = solve(x0)
-            P, _v = drape(Xl.ravel(), Y.ravel(), H.ravel(), fin=False)
-            Q = pm(P).reshape(nb, na, 3)
-            hz = Q[:, -1, 2].min() - T / 2
-            x0 += (hz - p['hem'])
-        p['_x0'] = x0
-    Xl, Y, H = solve(x0)
-    P, _v = drape(Xl.ravel(), Y.ravel(), H.ravel(), fin=False)
-    M = pm(P).reshape(nb, na, 3)
-    t = np.full((nb, na), T)
-    A, B = np.meshgrid(a, b)
-    V, F, UVv, rim = _shell(M, t, np.stack([A, B], -1))
-    ob = _make(f'搭毯·{key}', V, F, col, mats['waffle'], uv=UVv, sub=1)
-    return ob, dict(hem=M[:, -1], x0=x0)
+    edge = _ss(0, 30, np.minimum(np.minimum(Uf + DUVET_W / 2, DUVET_W / 2 - Uf), np.minimum(Sf, DUVET_L - Sf)))
+    M = M + N * ((1.2 * np.maximum(wr(Uf, Sf * 0.55), 0) ** 1.6 + 0.5 * np.maximum(wr2(Uf, Sf), 0) ** 2) * edge)[..., None]
+    if solids:
+        # 第二轮评审：模拟的碰撞体是近似外壳，加厚以后被子陷进两翼、围挡、床垫几十毫米。拿真网格量一遍，推出来
+        M, left = push_out_grid(M, t / 2 + 1.5, solids)
+        print(f'[bedding] 被子·{key}: 推出以后最深还陷 {left:.1f}', flush=True)
+    V, F, UVv, rim = _shell(M, t, np.stack([Uf, Sf], -1))
+    ob = _make(f'被子·{key}', V, F, col, mats['sateen'], uv=UVv, sub=0)
+    # 包边：不再另套一根 ⌀5 的管子（在床头翻折处自交打结），四周那圈圆边本身换成燕麦斜纹，读成一道细包边
+    ob.data.materials.append(mats['twill_oat'])
+    nf = len(ob.data.polygons)
+    mi = np.zeros(nf, dtype=np.int32)
+    ngrid = 2 * (M.shape[0] - 1) * (M.shape[1] - 1)
+    mi[ngrid:] = 1
+    ob.data.polygons.foreach_set('material_index', mi)
+    return ob, V[rim], (M, t)
 
 
 # ================================================================ 枕头
-def _pillow_local(nx=101, ny=69, nw=15, seed=4):
-    """箱式枕（本地坐标，毫米；底面平贴 z = 0，中心在原点）。返回 (V, F, UV, 上缝线环, 下缝线环)"""
+# 两只箱式枕，各 540 × 380、侧墙 60，并排放（床宽 1200）。封闭的鼓气布：起始形状按公式造（上片鼓起、四角放射小褶），
+# 布按这个形状裁，模拟里用体积目标保持鼓的样子，压在床垫上、跟着背板走。
+# 左边那只先模拟，右边那只把左边的结果当碰撞体（挨着的地方互相挤一下）。
+# 唤醒、翻身的枕头接着上一个姿态的结果模拟；只有前面没算过时才用这里的位置重新摆
+PILLOW_AT = {'flat': (232.0, 1.5), 'wake': (370.0, 2.5)}    # 中心 y、偏转角（度）
+PILLOW_X = 304.0
+EAVE = (-45.0, 155.0, 800.0)    # 灯檐底面：y 范围与高度（床头板前面 −45 往床伸 200）
+EAVE_GAP = 150.0
+
+
+def _pillow_local(nx=57, ny=39, nw=9, seed=4):
+    """箱式枕的起始形状（本地坐标，毫米；底面平贴 z = 0，中心在原点），按公式造：上片鼓起、四角放射小褶、侧墙外鼓。
+    这个形状同时是布料模拟的「静止形状」（布按它的长度裁），模拟只负责压在床垫上、跟着床垫走、挨着的地方互相挤。
+    返回 (V, F, UV, (上缝线环序号, 下缝线环序号))"""
     W2, D2 = PILLOW_W / 2, PILLOW_D / 2
     x0 = np.linspace(-W2, W2, nx)
     y0 = np.linspace(-D2, D2, ny)
@@ -743,7 +762,7 @@ def _pillow_local(nx=101, ny=69, nw=15, seed=4):
     z_bs, z_ts = 9.0, 57.0
     px, py = plan(X0, Y0)
     # 上片：鼓起 + 四角的放射小褶 + 两道浅折痕 + 一点使用过的凹
-    dome = 92.0 * F_(X0 / W2) ** 0.8 * F_(Y0 / D2) ** 1.1   # 2026-12-18：枕顶加高，读成枕头而不是垫子
+    dome = 70.0 * F_(X0 / W2) ** 0.8 * F_(Y0 / D2) ** 1.1
     ztop = z_ts + dome
     for cxs in (-1, 1):
         for cys in (-1, 1):
@@ -808,15 +827,81 @@ def _pillow_local(nx=101, ny=69, nw=15, seed=4):
     F = np.vstack(F)
     UV = np.vstack([np.stack([X0, Y0], -1).reshape(-1, 2), np.stack([X0, -Y0], -1).reshape(-1, 2)]
                    + [np.stack([perim, np.full(k, wi * GUSSET)], 1) for wi in w[1:-1]])
-    # 包边：缝线外 1.5
-    top_seam = np.stack([sx_ + onx * 1.8, sy_ + ony * 1.8, zt_ring + 0.4], 1)
-    bot_seam = np.stack([sx_ + onx * 1.8, sy_ + ony * 1.8, zb_ring - 0.4], 1)
-    return V, F, UV, top_seam, bot_seam
+    return V, F, UV, (J * nx + I, n + J * nx + I)
 
 
-PILLOW_AT = {'flat': (0.0, 220.0, 1.2), 'wake': (0.0, 235.0, 2.0), 'tip': (20.0, 235.0, 3.5)}
-EAVE = (-45.0, 155.0, 800.0)    # 灯檐底面：y 范围与高度（床头板前面 −45 往床伸 200）
-EAVE_GAP = 155.0
+def _pillow_rest(cx, cy, yaw):
+    """一只枕头放在床垫上（毫米）：(V, F, UV, 缝线环)"""
+    V, F, UV, loops = _pillow_local()
+    c, s_ = np.cos(np.radians(yaw)), np.sin(np.radians(yaw))
+    R = np.array([[c, -s_, 0], [s_, c, 0], [0, 0, 1.0]])
+    V = V @ R.T + np.array([cx, cy, TOP + 6.0])
+    return V, F, UV, loops
+
+
+def _vol_of(V, F):
+    ob = mesh_from('量体积', V, F, recalc=True)
+    v = volume(ob)
+    me = ob.data
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(me)
+    return v
+
+
+def _pillow_params(**kw):
+    # 碰撞距离 5 → 2（第二轮评审：枕头浮在床垫上 7–14 mm，立面里枕下透光）
+    p = dict(quality=6, mass=0.0003, air=3.0, tension=80.0, compression=80.0, shear=40.0, bending=1.5,
+             tension_damp=10.0, shear_damp=10.0, bend_damp=0.5, dist=0.002, friction=12.0, coll_quality=2,
+             pressure=dict(force=0.0, factor=4.0), shrink=0.0)
+    p.update(kw)
+    return p
+
+
+def sim_pillows(key, mattress, starts=None, frames=48, **kw):
+    """返回 [(顶点, 面, UV, 缝线环), …] 两只。starts = 上一个姿态的结果（顶点）时从那里接着模拟"""
+    out = []
+    cy, yaw = PILLOW_AT.get(key, PILLOW_AT['wake'])
+    for k, sx in enumerate((-1.0, 1.0)):
+        V, F, UV, loops = _pillow_rest(sx * PILLOW_X, cy + 6.0 * sx, sx * yaw)
+        if starts is not None:
+            V = starts[k]
+        ob = mesh_from(f'枕头{k}·模拟', V, F, recalc=True)
+        vol = _vol_of(_pillow_rest(0, 0, 0)[0], F)
+        sim = Sim(f'枕头{k}·{key}')
+        Vm0, Vm1, f0, f1 = mattress
+        _, Fm = _mattress_rest()
+        mo = mesh_from('碰撞·床垫', Vm0, Fm)
+        if Vm1 is not None:
+            add_shape_anim(mo, Vm0, Vm1, f0, f1)
+        sim.collider(mo, 0.001, friction=20.0)
+        hV, hF = _headboard()
+        sim.collider(mesh_from('碰撞·床头板', hV, hF), 0.002, friction=4.0)
+        for j, (Vo, Fo, _, _) in enumerate(out):
+            sim.collider(mesh_from(f'碰撞·枕头{j}', Vo, Fo), 0.002, friction=4.0)
+        # 鼓气：体积目标 = 按公式造的那个枕头的体积再多 12%（第二轮评审：×1.02 压在床垫上撑不起来，翻身那张压成了纸片）
+        q = _pillow_params(**kw)
+        q['pressure'] = dict(force=q['pressure'].get('force', 0.0), factor=q['pressure'].get('factor', 4.0), volume=vol * 1.12)
+        sim.cloth(ob, frames, **q)
+        t = sim.run(frames, report=frames)
+        P = sim.result(ob)
+        sim.close()
+        print(f'[bedding] 枕头{k} {key}: {frames} 帧 {t:.0f} s', flush=True)
+        out.append((P, F, UV, loops))
+    return out
+
+
+def build_pillows(key, col, mats, res):
+    for k, (P, F, UV, loops) in enumerate(res):
+        _make(f'枕头{"左右"[k]}·{key}', P, F, col, mats['linen'], uv=UV, sub=1)
+        for nm, lp in zip(('上', '下'), loops):
+            C = _chaikin(P[lp], 2)
+            # 包边往外挪一点点（缝线在侧墙和上下片的交界，包边骑在上面）
+            c0 = C.mean(0)
+            d = C - c0
+            d[:, 2] = 0
+            C = C + 1.5 * d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+            TV, TF = _tube(C, 2.5, 8, True)
+            _make(f'枕头包边{"左右"[k]}{nm}·{key}', TV, TF, col, mats['twill_taupe'], sub=1)
 
 
 def _eave_dist(P):
@@ -824,37 +909,205 @@ def _eave_dist(P):
     return np.linalg.norm(P - q, axis=1).min()
 
 
-def build_pillow(key, pm, col, mats):
-    V, F, UV, ts, bs = _pillow_local()
-    cx, cy, yaw = PILLOW_AT[key]
-    c, s_ = np.cos(np.radians(yaw)), np.sin(np.radians(yaw))
-    Rz = np.array([[c, -s_, 0], [s_, c, 0], [0, 0, 1.0]])
-    V, ts, bs = V @ Rz.T, ts @ Rz.T, bs @ Rz.T
-    # 起身时枕头跟着背板走、往髋那边滑；离灯檐底面不够 155 就再往下滑
-    for _ in range(30):
-        if _eave_dist(pm(V + np.array([cx, cy, SUP]))) >= EAVE_GAP:
-            break
-        cy += 8.0
-    off = np.array([cx, cy, SUP])
-    ob = _make(f'枕头·{key}', pm(V + off), F, col, mats['linen'], uv=UV, sub=1)
-    for nm, C in (('上', ts), ('下', bs)):
-        C = _chaikin(C, 2)
-        # 包边别落到床垫里：下缝线的包边至少比底面高一个半径
-        C[:, 2] = np.maximum(C[:, 2], 2.6)
-        TV, TF = _tube(pm(C + off), 2.5, 8, True)
-        _make(f'枕头包边{nm}·{key}', TV, TF, col, mats['twill_taupe'], sub=1)
-    return ob, pm(V + off)
+def _ride(field, P):
+    """估一个放平时搁在床垫上的点到这个姿态的位置：正下方顶面那一点 + 沿那里的（变形后的）朝上方向的高度"""
+    P = np.asarray(P, float)
+    q1 = np.stack([P[:, 0], P[:, 1], np.full(len(P), 220.0)], 1)
+    q0 = q1.copy()
+    q0[:, 2] = 192.5
+    S = field.apply(q1)
+    up = S - field.apply(q0)
+    up /= np.linalg.norm(up, axis=1, keepdims=True)
+    return S + up * (P[:, 2:3] - 220.0)
+
+
+def _pillow_shift(ctx, flat_pillows):
+    """背抬起来、再翻身以后枕头不能顶到灯檐：起身之前先把放平的枕头往床尾挪 dy（起身时枕头本来也会往下滑一点）。
+    唤醒、翻身两个姿态都估一遍，取够用的最小 dy。"""
+    fields = [Field(ctx.data, p) for p in ctx.data['poses'] if p['key'] in ('wake', 'tip')]
+    for dy in range(0, 401, 10):
+        if all(_eave_dist(_ride(f, P + np.array([0.0, dy, 0.0]))) >= EAVE_GAP + 35.0 for f in fields for P in flat_pillows):
+            return float(dy)
+    return 400.0
+
+
+# ================================================================ 搭毯
+# 陶土华夫格搭毯 1800 × 650，纵向三折成约 217 宽，横搭在床尾，两头越过床边垂下去。
+# 模拟的是三折以后的那一条（中面）；碰撞体是已经加好厚度、绗缝鼓包的那张被子（第二轮评审：原来碰的是被子中面 + 固定半个厚度，
+# 搭毯架在格心上、陷不进隔挡缝，读成一块硬板）。
+THROW_STEP = 15.0
+THROW_2 = 2 * THROW_T + 1.0      # 中间那段的厚度：三折的毯子压实了约两层厚；两条长边是折过来的圆边，往边上收薄
+THROW_SHIFT = {'flat': 60.0, 'wake': -40.0, 'tip': -40.0}   # 横向偏一点，两头垂下去不一样长
+
+
+def _throw_grid():
+    na = int(round(THROW_L / THROW_STEP)) + 1
+    nb = int(round(THROW_W / 3 / THROW_STEP)) + 1
+    a = np.linspace(0.0, THROW_L, na)
+    b = np.linspace(0.0, THROW_W / 3, nb)
+    A, B = np.meshgrid(a, b)
+    return A, B
+
+
+def _throw_params(**kw):
+    p = dict(quality=6, mass=0.25, air=3.0, tension=30.0, compression=30.0, shear=10.0, bending=1.5,
+             tension_damp=10.0, shear_damp=10.0, bend_damp=1.0, dist=(THROW_2 / 2 + 1.5) * MM, friction=30.0, coll_quality=3)
+    p.update(kw)
+    return p
+
+
+def sim_throw(key, mattress, duvet_mesh, y_mid, frames=96, **kw):
+    """duvet_mesh = (被子的顶点, 面)，加好厚度的那张，当碰撞体"""
+    A, B = _throw_grid()
+    nb, na = A.shape
+    DV, DF = duvet_mesh
+    lay = [(DV, None, DF, 0.5)]
+    x0 = -THROW_L / 2 + THROW_SHIFT.get(key, 0.0)
+    X = x0 + A
+    Y = y_mid - THROW_W / 6 + B + 0.03 * X            # 斜 1.7°，不和床边正交
+    # 起始高度：这一条底下被子顶面最高处再高一点
+    m = (np.abs(DV[:, 1] - y_mid) < 200) & (np.abs(DV[:, 0]) < 700)
+    z0 = DV[m, 2].max() + THROW_2 / 2 + 8.0
+    P = np.stack([X, Y, np.full_like(X, z0)], -1)
+    P = _sim_part(f'搭毯·{key}', P, 0, nb - 1, frames, mattress, layers=lay, params=_throw_params(**kw), report=frames)
+    return P, (A, B)
+
+
+def finish_throw(key, P, AB, col, mats, solids=()):
+    A, B = AB
+    M = _upsample(P, 2)
+    Af = _upsample(A[..., None], 2)[..., 0]
+    Bf = _upsample(B[..., None], 2)[..., 0]
+    w = THROW_W / 3
+    # 两条长边是折过来的圆边（往边上收到 0.6），两头是单层的布边（收到 0.5、圆头）
+    t = THROW_2 * (0.6 + 0.4 * np.sin(np.pi * np.clip(Bf / w, 0, 1)) ** 0.5)
+    t = t * (0.5 + 0.5 * _ss(0.0, 60.0, np.minimum(Af, THROW_L - Af)))
+    if solids:
+        M, left = push_out_grid(M, t / 2 + 0.8, solids, smooth=1)
+    V, F, UVv, rim = _shell(M, t, np.stack([Af, Bf], -1))
+    return _make(f'搭毯·{key}', V, F, col, mats['waffle'], uv=UVv, sub=1)
+
+
+class _Slot:
+    """床垫和围挡内壁之间那道缝（两侧 |x| 604…668、床尾 y 2004…2070）：缝口当作 z 90 的一块板，缝里的布推回到缝口以上"""
+    name = '缝'
+
+    def find(self, P, reach=150.0):
+        P = np.asarray(P, float)
+        ax, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
+        zc = LY.RIM_Z - 10.0
+        side = (ax > 604.0) & (ax < LY.X_IN) & (y > -62.0) & (y < LY.Y_FOOT_IN)
+        foot = (y > 2004.0) & (y < LY.Y_FOOT_IN) & (ax < LY.X_IN)
+        m = (side | foot) & (z < zc)
+        sd = np.full(len(P), np.inf)
+        N = np.zeros((len(P), 3))
+        N[:, 2] = 1.0
+        sd[m] = np.maximum(z[m] - zc, -100.0)
+        return sd, N
+
+
+def _solids(Vm, with_slot=True):
+    """真建好的件当「实体」，模拟以后量穿模：床垫（碰撞体那份圆角盒子，搬到这个姿态）、围挡一圈、床头板两翼、缝"""
+    _, Fm = _mattress_rest()
+    out = [Solid(V_mm=Vm, F=Fm, name='床垫')]
+    for nm in ('围板·一圈', '床头板·左翼', '床头板·右翼'):
+        ob = bpy.data.objects.get(nm)
+        if ob is not None:
+            out.append(Solid(ob))
+    if with_slot:
+        out.append(_Slot())
+    return out
+
+
+def _rigid_fit(A, B):
+    """把点集 A 用一个转动 + 平移贴到 B 上（最小二乘，Kabsch），返回搬过去的 A"""
+    ca, cb = A.mean(0), B.mean(0)
+    U, _, Wt = np.linalg.svd((A - ca).T @ (B - cb))
+    d = np.sign(np.linalg.det(Wt.T @ U.T))
+    R = Wt.T @ np.diag([1.0, 1.0, d]) @ U.T
+    return (A - ca) @ R.T + cb
+
+
+def _seat_pillow(V, mat_solid, gap=1.0):
+    """枕头沿床垫面的法向挪下去，直到离床垫最近的点只剩 gap（模拟的碰撞距离 + 碰撞体厚度合起来还会浮几毫米）"""
+    sd, N = mat_solid.find(V, reach=80.0)
+    ok = np.isfinite(sd)
+    if not ok.any():
+        return V
+    i = np.argsort(np.where(ok, sd, np.inf))[:40]
+    lo = sd[i[0]]
+    n = N[i].mean(0)
+    n /= max(np.linalg.norm(n), 1e-9)
+    return V - n * (lo - gap)
 
 
 # ================================================================ 入口
+def _pillow_set(res):
+    return [(p[0], p[1]) for p in res]
+
+
 def build(ctx):
-    col = coll(f'床品·{ctx.key}', ctx.posed)
-    pm = PoseMap(ctx.field, ctx.key == 'flat')
-    duvet, info = build_duvet(ctx.key, pm, col, ctx.mats)
-    throw, tinfo = build_throw(ctx.key, pm, col, ctx.mats, info['laid'])
-    pm_p = PoseMap(ctx.field, ctx.key == 'flat', sigma=140.0)
-    pillow, PV = build_pillow(ctx.key, pm_p, col, ctx.mats)
-    hz = info['hem'][:, 2].min()
-    tz = tinfo['hem'][:, 2].min() - THROW_T / 2
-    print(f'[bedding] {ctx.key}: 被子下摆最低 z {hz:.1f}，搭毯下摆最低 z {tz:.1f}，枕顶 z {PV[:, 2].max():.1f}')
+    t0 = time.time()
+    key = ctx.key
+    col = coll(f'床品·{key}', ctx.posed)
+    mmap = MattressMap(ctx)
+    Vr, _ = _mattress_rest()
+    Vm = mmap(Vr)
+    solids = _solids(Vm)
+    prev = _STATE.get('wake' if key == 'tip' else 'flat')
+    if key == 'flat':
+        mat = (Vm, None, 1, 1)
+        pil = sim_pillows('flat', mat, frames=60)
+        P, US = sim_duvet_flat(mat, pillows=_pillow_set(pil))
+        y_mid = 1720.0
+        loft = 1.0
+    else:
+        V0 = prev['mattress'] if prev else Vr
+        mat = (V0, Vm, 6, 46)
+        # 枕头：放平那两只往床尾挪一点（背抬起来以后离灯檐底面够远），再「骑」到这个姿态的床垫上摆好，在终了姿态上模拟
+        # （第二轮评审：原来床垫在模拟里从放平动起来，枕头头端翘起、浮在床垫上）
+        flat = _STATE.get('flat')
+        if flat:
+            dy = _pillow_shift(ctx, [p[0] for p in flat['pillows']])
+            # 整只枕头当一块刚体搬过去（按「骑」过去的各点拟合一个转动 + 平移），不再在斜面上重新模拟
+            # （第三轮：在终了姿态上再模拟 72 帧，枕头鼓不起来、皱成一团）
+            pil = []
+            for p in flat['pillows']:
+                A = p[0] + np.array([0.0, dy, 0.0])
+                pil.append((_rigid_fit(A, _ride(ctx.field, A)),) + tuple(p[1:]))
+            print(f'[bedding] 起身前枕头往床尾挪 {dy:.0f}', flush=True)
+        else:
+            pil = sim_pillows(key, mat, frames=48)
+        # 被子：往床尾掀开、被头翻回来（两层），直接在这个姿态的床垫上摆好、模拟
+        P, US = sim_duvet_flat((Vm, None, 1, 1), pillows=_pillow_set(pil), nose=TURNED[key]['nose'], flap=TURNED[key]['flap'],
+                               ride=lambda Q: _ride_grid(mmap, Q), tag=key)
+        y_mid = 1560.0
+        loft = 0.92
+    # 枕头落到床垫上（不浮着）
+    pil = [(_seat_pillow(p[0], solids[0]),) + tuple(p[1:]) for p in pil]
+    for k, p in enumerate(pil):
+        d = _eave_dist(p[0])
+        if d < EAVE_GAP:
+            print(f'[bedding] 注意：{key} 枕头{k} 离灯檐底面只有 {d:.0f}', flush=True)
+    _STATE[key] = dict(mattress=Vm, pillows=pil)
+    build_pillows(key, col, ctx.mats, pil)
+    duvet, hem, _ = finish_duvet(key, P, US, col, ctx.mats, solids=solids, loft=loft)
+    me = duvet.data
+    DV = np.zeros(len(me.vertices) * 3)
+    me.vertices.foreach_get('co', DV)
+    DV = DV.reshape(-1, 3) / MM
+    DF = [tuple(pp.vertices) for pp in me.polygons]
+    T, AB = sim_throw(key, (Vm, None, 1, 1), (DV, DF), y_mid=y_mid)
+    finish_throw(key, T, AB, col, ctx.mats, solids=[Solid(duvet)] + solids)
+    # 穿模统计（第二轮评审要求：被子顶点在两翼 / 围挡 / 床垫里的个数应为 0）
+    rep = []
+    for sd_ in solids[:4]:
+        n_in = count_inside(DV[::3], sd_, deep=150.0)
+        rep.append(f'{sd_.name} {n_in}')
+    PV = np.vstack([p[0] for p in pil])
+    hz = hem[:, 2].min()
+    tz = T[..., 2].min() - THROW_2 / 2
+    print(f'[bedding] {key}: 被子顶点（每三个取一个）陷在里面的：{"，".join(rep)}', flush=True)
+    print(f'[bedding] {key}: 被子下摆最低 z {hz:.1f}，搭毯最低 z {tz:.1f}，枕顶 z {PV[:, 2].max():.1f}，'
+          f'床品共用时 {time.time() - t0:.0f} s', flush=True)
     ctx.extra['bedding'] = dict(duvet_hem_min=hz, throw_hem_min=tz, pillow_top=PV[:, 2].max())

@@ -18,7 +18,16 @@
 发光：brow_light / band_light / amber 的 Emission Color 与 Emission Strength 两个输入不接线，
 床头板模块的驱动直接写这两个值；set_light() 也写这两个值，颜色按黑体色温算（与床头板 2700 K / 1800 K 两档一致）。
 空间上的渐变（灯檐根部 1.0 → 鼻端 0.85、竖灯面上下各暗 15%）不接在这两个输入上，
-而是和一份「不发光的同一块面」按渐变系数混，所以驱动照样起作用。"""
+而是和一份「不发光的同一块面」按渐变系数混，所以驱动照样起作用。
+
+第二轮（2026-12-18 作者「金属、床垫的织物、被子的质感都不对」）：
+- 古铜灯檐改成真金属的细拉丝（切线顺 x，反射率提到 0.60 / 0.46 / 0.30，原来 0.39 读成棕色塑料）；
+- 床垫面改成真实尺寸的纬编针织（线圈 1.1 × 0.9 mm，_knit）+ 5 cm 一格的提花（菱格花边、花心鼓包、交点小圆点），
+  sheen 0.7 给绒感；侧面网布改成 2.6 mm 的菱格网眼，防滑布和褶片改成针织线圈；
+- 被套：线性约 0.75 的暖白，脊状噪声做细褶（有疏有密），一点次表面让布显得薄；
+- 华夫格搭毯：圆的软棱、混色毛纱、羊毛的 sheen，不再像模压的格栅；圈绒的圈改成卷起来的一圈纱；
+- 细节都按自己的尺寸淡出（fade_at / bump_at）：1 mm 的线圈 0.6–2.2 m 淡掉，5 cm 的花纹 3–7 m 淡掉，
+  淡掉以后粗糙度往上补一点（细凹凸在远处的平均效果），远景不出摩尔纹也不变成一块塑料。"""
 import math
 import bpy
 from mathutils import Matrix, Vector
@@ -30,20 +39,22 @@ TABLE = {
     'twill_oat': ('燕麦斜纹', (0.47, 0.41, 0.33), 0.85, 0, 0.45),
     'twill_taupe': ('灰褐斜纹', (0.19, 0.15, 0.11), 0.80, 0, 0.40),
     'knit_light': ('透光针织', (0.68, 0.63, 0.55), 0.90, 0, 0.30),
-    'bronze': ('香槟古铜', (0.39, 0.28, 0.17), 0.36, 1, 0),
+    'bronze': ('香槟古铜', (0.60, 0.46, 0.30), 0.28, 1, 0),   # 第二轮：真金属的反射率要高（0.39 读成棕色塑料），细拉丝
     'alu_dark': ('炭灰阳极铝', (0.12, 0.10, 0.085), 0.40, 1, 0),   # 评审：深圈读成舷窗，调成暖灰褐阳极，和按键条接近
     'opal': ('乳白扩散', (0.85, 0.83, 0.80), 0.30, 0, 0),
-    'ticking': ('象牙提花', (0.78, 0.74, 0.66), 0.75, 0, 0.50),
+    'ticking': ('象牙提花', (0.74, 0.71, 0.645), 0.80, 0, 0.70),   # 第二轮：针织提花，sheen 给绒感
     'airmesh': ('透气网布', (0.34, 0.30, 0.25), 0.85, 0, 0.50),
     'base_knit': ('深色防滑针织', (0.22, 0.185, 0.15), 0.88, 0, 0.35),   # 评审：床尾叠成一大片近黑，提到灰褐一档
-    'godet': ('褶片炭灰', (0.17, 0.135, 0.10), 0.85, 0, 0.45),   # 评审：0.07 读成床垫裂开的黑洞，改灰褐并带一点光泽
+    'godet': ('褶片炭灰', (0.29, 0.255, 0.21), 0.85, 0, 0.45),   # 第二轮评审：浅褐三角读成床垫裂口，改成和侧面网布一个色，读成布折出来的褶   # 评审：0.07 读成床垫裂开的黑洞，改灰褐并带一点光泽
     'charcoal': ('炭灰', (0.028, 0.027, 0.026), 0.65, 0, 0),
     'board_edge': ('炭灰染色板边', (0.028, 0.027, 0.026), 0.6, 0, 0),
     'felt': ('炭灰毛毡', (0.03, 0.029, 0.028), 1.0, 0, 0.2),
     'rubber_iso': ('隔振橡胶', (0.014, 0.014, 0.014), 0.78, 0, 0),
-    'sateen': ('暖白贡缎', (0.78, 0.755, 0.70), 0.60, 0, 0.35),   # 评审：0.45 读成硅胶，粗糙度提到 0.6
+    'sateen': ('暖白贡缎', (0.745, 0.73, 0.685), 0.40, 0, 0.15),   # 第二轮评审：0.58 读成哑光棉布 / 硅胶，贡缎要有顺经纱的丝光   # 第二轮：线性约 0.75，不纯白（评审：0.45 读成硅胶）
     'linen': ('亚麻棉', (0.56, 0.51, 0.43), 0.82, 0, 0.25),   # 评审：枕套和被套同一个白，压暗一档成燕麦色
     'waffle': ('陶土华夫格羊毛', (0.37, 0.14, 0.075), 0.95, 0, 0.60),
+    'piping_ivory': ('床垫包边·燕麦', (0.44, 0.41, 0.355), 0.80, 0, 0.45),   # 第二轮评审：深棕包边和象牙床面反差太大，改同色系深一档
+    'gaiter_knit': ('风琴褶针织·浅灰褐', (0.21, 0.185, 0.155), 0.92, 0, 0.55),   # 风琴褶：比围挡外面浅一档的哑光针织，褶里的自阴影不会掉成黑
     'floor': ('暖灰微水泥', (0.30, 0.28, 0.25), 0.6, 0, 0),
     'wall': ('石灰墙', (0.55, 0.52, 0.48), 0.95, 0, 0),
 }
@@ -138,7 +149,13 @@ class NB:
             vv = list(v) + [1.0] * (n - len(v))
             sock.default_value = vv[:n]
         else:
-            sock.default_value = v
+            dv = sock.default_value
+            if hasattr(dv, '__len__'):
+                # 一个数接到颜色 / 向量插口：各分量都用它（颜色的 alpha 仍是 1）
+                n = len(dv)
+                sock.default_value = [v] * min(n, 3) + [1.0] * (n - 3)
+            else:
+                sock.default_value = v
 
     def math(self, op, a, b=None, c=None, clamp=False):
         n = self.node('ShaderNodeMath', operation=op, use_clamp=clamp)
@@ -229,6 +246,24 @@ class NB:
             self._fade = self.maprange(cd.outputs['View Distance'], 1.5, 4.0, 1.0, 0.0, interp='SMOOTHSTEP')
         return self._fade
 
+    def fade_at(self, d0, d1):
+        """按细节的尺寸给的淡出：离相机 d0 以内 1，d1 以外 0（细节越小越早淡出，远处不出摩尔纹）"""
+        key = (round(d0, 3), round(d1, 3))
+        if not hasattr(self, '_fades'):
+            self._fades = {}
+        if key not in self._fades:
+            cd = self.node('ShaderNodeCameraData')
+            self._fades[key] = self.maprange(cd.outputs['View Distance'], d0, d1, 1.0, 0.0, interp='SMOOTHSTEP')
+        return self._fades[key]
+
+    def bump_at(self, height, strength, distance, d0, d1, normal=None):
+        """同 bump，淡出距离自己给"""
+        s = self.math('MULTIPLY', self.fade_at(d0, d1), strength)
+        n = self.node('ShaderNodeBump', inputs={'Height': height, 'Strength': s, 'Distance': distance})
+        if normal is not None:
+            self.put(n.inputs['Normal'], normal)
+        return n.outputs['Normal']
+
     # ---- 纹理
     def noise(self, vec, scale, detail=2.0, rough=0.5, distortion=0.0, dims='3D'):
         n = self.node('ShaderNodeTexNoise', noise_dimensions=dims,
@@ -278,6 +313,27 @@ def _fresh(name):
 
 
 # ---------------------------------------------------------------- 各材质
+
+def _knit(nb, uv, wale=0.0011, course=0.0009, slant=0.8):
+    """纬编针织的线圈（真实尺寸）：线圈列（wale）横向一道 wale 宽，每列里两条斜着的纱腿排成一串「V」，
+    线圈行（course）纵向一行 course 高。返回 (高度 0…1, 纱缝的暗 0…1)。
+    uv 是米制的二维坐标（u 横过线圈列，v 顺着线圈列）"""
+    sp = nb.node('ShaderNodeSeparateXYZ', inputs={'Vector': uv})
+    a = nb.math('SUBTRACT', nb.math('FRACT', nb.math('DIVIDE', sp.outputs['X'], wale)), 0.5)
+    aa = nb.math('ABSOLUTE', a)
+    # 纱腿横截面：每半列中间（|a| = 0.25）最高，列中线和列与列之间最低
+    across = nb.math('MAXIMUM', nb.math('SINE', nb.math('MULTIPLY', aa, 2.0 * math.pi)), 0.0)
+    # 顺着纱腿：每一行线圈在行与行之间收进去（被上一个线圈套住）
+    t = nb.math('FRACT', nb.math('ADD', nb.math('DIVIDE', sp.outputs['Y'], course), nb.math('MULTIPLY', aa, slant)))
+    along = nb.math('MAXIMUM', nb.math('SINE', nb.math('MULTIPLY', t, math.pi)), 0.0)
+    h = nb.math('MULTIPLY', nb.math('POWER', across, 0.6), nb.math('POWER', along, 0.45))
+    # 纱本身的毛羽：顺纱腿的细噪声
+    fz = nb.noise(nb.mapping(uv, scale=(1.0, 0.25, 1.0)), 9000.0, detail=2.0)
+    h = nb.math('MULTIPLY_ADD', fz.outputs['Fac'], 0.25, nb.math('MULTIPLY', h, 0.85))
+    gap = nb.math('SUBTRACT', 1.0, nb.maprange(h, 0.05, 0.45, 0.0, 1.0, interp='SMOOTHSTEP'))
+    return h, gap
+
+
 def _boucle(name, base, rough, sheen):
     """燕麦圈绒：一粒粒软圈（约 2.6 mm，夹着 1.6 mm 的小圈），圈顶亮、圈缝暗；
     圈的形用 Voronoi F1 的圆顶（不是格边的折痕，那样像拉毛的灰泥），坐标先用噪声扭一下，圈不成排"""
@@ -290,28 +346,33 @@ def _boucle(name, base, rough, sheen):
     wn = nb.noise(co, 300.0, detail=2.0)
     wv = nb.vmath('SUBTRACT', wn.outputs['Color'], (0.5, 0.5, 0.5))
     cw = nb.vmath('ADD', co, nb.vmath('SCALE', wv, scale=0.0016))
-    v1 = nb.voronoi(cw, 380.0)
+    v1 = nb.voronoi(cw, 330.0)
     v2 = nb.voronoi(nb.mapping(cw, loc=(0.37, 0.11, 0.53)), 620.0)
     d1 = nb.maprange(v1.outputs['Distance'], 0.0, 0.80, 1.0, 0.0, interp='SMOOTHSTEP')
     d2 = nb.maprange(v2.outputs['Distance'], 0.0, 0.75, 1.0, 0.0, interp='SMOOTHSTEP')
+    # 第二轮：圈绒的圈是卷起来的一圈纱（不是一个个实心的小鼓包）：大圈上叠一道环，环心略凹
+    ring = nb.maprange(nb.math('ABSOLUTE', nb.math('SUBTRACT', v1.outputs['Distance'], 0.32)), 0.0, 0.16, 1.0, 0.0, interp='SMOOTHSTEP')
+    d1 = nb.math('MAXIMUM', nb.math('MULTIPLY', d1, 0.7), ring)
     hgt = nb.math('MAXIMUM', d1, nb.math('MULTIPLY', d2, 0.8))
     # 纤维：细噪声
     n3 = nb.noise(co, 2600.0, detail=4.0, rough=0.6)
     fib = n3.outputs['Fac']
     # 颜色：圈缝暗、圈顶亮，每个圈纱色略有深浅
-    col = nb.ramp(hgt, [(0.0, (0.34, 0.30, 0.235)), (0.45, (0.45, 0.40, 0.32)), (0.9, base)])
-    tint = nb.math('MULTIPLY_ADD', nb.node('ShaderNodeSeparateColor', inputs={'Color': v1.outputs['Color']}).outputs[0], 0.07, 0.965)
+    # 第二轮评审：圈绒读成砂纸 / 亮片灰泥——圈缝与圈顶的明暗差收小（±15% → 约 ±6%），凹凸减半，最细一层纤维按距离淡掉，
+    # sheen 粗糙度 0.35 → 0.5（绒是一层柔光，不是一个个亮点）
+    col = nb.ramp(hgt, [(0.0, tuple(c * 0.86 for c in base)), (0.45, tuple(c * 0.94 for c in base)), (0.9, base)])
+    tint = nb.math('MULTIPLY_ADD', nb.node('ShaderNodeSeparateColor', inputs={'Color': v1.outputs['Color']}).outputs[0], 0.03, 0.985)
     n1 = nb.noise(co, 1400.0, detail=6.0)
-    nf = nb.maprange(n1.outputs['Fac'], 0.3, 0.7, 0.90, 1.05)
+    nf = nb.maprange(n1.outputs['Fac'], 0.3, 0.7, 0.96, 1.02)
     col = nb.mix(1.0, col, nb.math('MULTIPLY', nf, tint), blend='MULTIPLY')
     n2 = nb.noise(co, 60.0, detail=3.0)
     col = nb.mix(1.0, col, nb.maprange(n2.outputs['Fac'], 0.3, 0.7, 0.97, 1.03), blend='MULTIPLY')
     nb.put(b.inputs['Base Color'], col)
-    nrm = nb.bump(hgt, 0.55, 0.0015)
-    nrm = nb.bump(fib, 0.25, 0.0003, normal=nrm)
+    nrm = nb.bump(hgt, 0.28, 0.0015)
+    nrm = nb.bump_at(fib, 0.15, 0.0003, 0.5, 1.6, normal=nrm)
     nb.put(b.inputs['Normal'], nrm)
-    nb.put(b.inputs['Roughness'], nb.maprange(hgt, 0.0, 1.0, 0.98, rough - 0.03))
-    _set(b, metal=0.0, sheen=sheen, sheen_rough=0.35, spec=0.3)
+    nb.put(b.inputs['Roughness'], nb.maprange(hgt, 0.0, 1.0, 0.98, rough - 0.02))
+    _set(b, metal=0.0, sheen=sheen, sheen_rough=0.5, spec=0.25)
     b.inputs['Sheen Tint'].default_value = (*[min(1.0, c * 1.7) for c in base], 1.0)
     return m
 
@@ -394,30 +455,27 @@ def _out_mix(nb, b, other, fac):
 
 
 def _bronze(name, base, rough):
-    """香槟古铜（喷砂）：粗糙度 0.33…0.40 的细噪声，沿 x 极淡的挤出纹，凸棱粗糙度降到 0.24"""
+    """香槟古铜（真金属，细拉丝）：纹顺着灯檐（x）走 —— 各向异性的切线给成 x，高光拉成横过纹路的亮带；
+    纹路本身一层沿 x 拉长的细噪声（0.2 mm 一道），颜色和粗糙度跟着纹路有 ±3% 的差；
+    再加一层很淡的大块不匀（拉丝的批次），金属面才不像一块均匀的塑料"""
     m, nt, b = _fresh(name)
     if nt is None:
         return m
     nb = NB(nt)
     co = nb.co()
-    n8 = nb.noise(co, 8000.0, detail=2.0)
-    r = nb.maprange(n8.outputs['Fac'], 0.3, 0.7, 0.33, 0.40)
-    geo = nb.node('ShaderNodeNewGeometry')
-    edge = nb.maprange(geo.outputs['Pointiness'], 0.52, 0.56, 0.0, 1.0, interp='SMOOTHSTEP')
-    r = nb.mix(edge, r, 0.24, kind='FLOAT')
-    nb.put(b.inputs['Roughness'], r)
-    # 挤出纹：沿 x 拉长的噪声（在任何含 x 方向的面上都是一道道顺 x 的细纹）
-    ex = nb.noise(nb.mapping(co, scale=(0.02, 1.0, 1.0)), 2500.0, detail=2.0)
-    nrm = nb.bump(ex.outputs['Fac'], 0.03, 0.0001, fade=False)
-    sb = nb.noise(co, 9000.0, detail=1.0)
-    nrm = nb.bump(sb.outputs['Fac'], 0.02, 0.00005, normal=nrm, fade=False)
+    lines = nb.noise(nb.mapping(co, scale=(0.012, 1.0, 1.0)), 5000.0, detail=3.0, rough=0.7)
+    lf = lines.outputs['Fac']
+    tg = nb.node('ShaderNodeCombineXYZ', inputs={'X': 1.0, 'Y': 0.0, 'Z': 0.0})
+    nb.put(b.inputs['Tangent'], tg.outputs['Vector'])
+    nrm = nb.bump(lf, 0.05, 0.00002, fade=False)
     nb.put(b.inputs['Normal'], nrm)
-    # 底色极淡的不匀（阳极 / 涂装批次），棱上略亮
-    nl = nb.noise(co, 40.0, detail=2.0)
-    col = nb.mix(1.0, base, nb.maprange(nl.outputs['Fac'], 0.35, 0.65, 0.97, 1.03), blend='MULTIPLY')
-    col = nb.mix(nb.math('MULTIPLY', edge, 0.25), col, (0.55, 0.43, 0.29))
+    nl = nb.noise(co, 30.0, detail=3.0)
+    col = nb.mix(1.0, base, nb.math('MULTIPLY', nb.maprange(nl.outputs['Fac'], 0.3, 0.7, 0.96, 1.04),
+                                    nb.maprange(lf, 0.3, 0.7, 0.97, 1.03)), blend='MULTIPLY')
     nb.put(b.inputs['Base Color'], col)
-    _set(b, metal=1.0, sheen=0.0)
+    nb.put(b.inputs['Roughness'], nb.maprange(lf, 0.3, 0.7, rough - 0.03, rough + 0.03))
+    _set(b, metal=1.0, sheen=0.0, aniso=0.6)
+    b.inputs['Anisotropic Rotation'].default_value = 0.0
     return m
 
 
@@ -458,21 +516,41 @@ def _opal(name, base):
 
 
 def _ticking(name, base, rough, sheen):
-    """象牙提花：Manhattan Voronoi 的暗纹 ±3%，1300/m 罗纹；绗缝线按 seamDist / isTracer 画"""
+    """象牙提花针织（床垫面）：
+    - 底子是纬编针织，线圈 1.1 × 0.9 mm（真实尺寸，按 UV 的米），纱缝稍暗；
+    - 提花：6 cm 一格、转 45° 的菱格花，花心微微鼓起、花边是一圈织得紧的平纹（略暗、略亮一点光）；
+    - 绒感靠 sheen（0.7，sheen 粗糙度 0.4），底色不是纯白而是象牙色；
+    - 远处（>2.2 m）线圈淡掉，粗糙度往上补一点（细凹凸在远处的平均效果），花纹 7 m 以外淡掉；
+    - 绗缝线按 seamDist / isTracer 画（同前）"""
     m, nt, b = _fresh(name)
     if nt is None:
         return m
     nb = NB(nt)
     co = nb.co()
+    uv = nb.uvco()
     sep = nb.node('ShaderNodeSeparateXYZ', inputs={'Vector': co})
-    # 提花暗纹：曼哈顿距离的 Voronoi，到格边的距离画成细细的暗纹
-    vm = nb.voronoi(co, 260.0, feature='DISTANCE_TO_EDGE', metric='MANHATTAN', rand=0.85)
-    jq = nb.maprange(vm.outputs['Distance'], 0.0, 0.16, 0.935, 1.0, interp='SMOOTHSTEP')
-    vm2 = nb.voronoi(co, 260.0, feature='F1', metric='MANHATTAN', rand=0.85)
-    jq2 = nb.maprange(nb.node('ShaderNodeSeparateColor', inputs={'Color': vm2.outputs['Color']}).outputs[0], 0.0, 1.0, 0.985, 1.015)
-    rib = nb.wave(co, 1.0 / 1300.0, direction='Y', profile='SIN', distortion=0.3, detail=1.0)
-    col = nb.mix(1.0, base, nb.math('MULTIPLY', jq, jq2), blend='MULTIPLY')
-    col = nb.mix(1.0, col, nb.maprange(rib, 0.0, 1.0, 0.965, 1.015), blend='MULTIPLY')
+    h, gap = _knit(nb, uv)
+    near = nb.fade_at(0.6, 2.2)
+    # 提花：cos(u) + cos(v) 的等值线 —— 0 那一条正好是一张斜向的菱格网（花边），
+    # 大于 0.9 的地方是每格中间鼓起的一个圆包（花心），小于 −1.5 的地方是网格交点上的小圆点
+    P = 0.05
+    sp2 = nb.node('ShaderNodeSeparateXYZ', inputs={'Vector': uv})
+    cu = nb.math('COSINE', nb.math('MULTIPLY', sp2.outputs['X'], 2.0 * math.pi / P))
+    cv = nb.math('COSINE', nb.math('MULTIPLY', sp2.outputs['Y'], 2.0 * math.pi / P))
+    cc = nb.math('ADD', cu, cv)                   # −2 … 2
+    ring = nb.maprange(nb.math('ABSOLUTE', cc), 0.0, 0.16, 1.0, 0.0, interp='SMOOTHSTEP')
+    blister = nb.maprange(cc, 0.6, 1.7, 0.0, 1.0, interp='SMOOTHSTEP')
+    dotm = nb.maprange(cc, -1.75, -1.55, 1.0, 0.0, interp='SMOOTHSTEP')
+    ring = nb.math('MAXIMUM', ring, dotm)
+    motif_far = nb.fade_at(3.0, 7.0)
+    # 颜色：象牙底，纱缝暗 14%，花边那圈暗 10%（织得紧、纱更细，看起来深一点），花心亮 2%
+    col = nb.mix(1.0, base, nb.maprange(gap, 0.0, 1.0, 1.0, 0.86), blend='MULTIPLY')
+    col = nb.mix(nb.math('MULTIPLY', nb.math('SUBTRACT', 1.0, near), 1.0), col,
+                 nb.mix(1.0, base, 0.95, blend='MULTIPLY'))            # 远处：线圈的平均色
+    col = nb.mix(nb.math('MULTIPLY', ring, motif_far), col, nb.mix(1.0, col, 0.90, blend='MULTIPLY'))
+    col = nb.mix(nb.math('MULTIPLY', blister, motif_far), col, nb.mix(1.0, col, 1.02, blend='MULTIPLY'))
+    nl = nb.noise(co, 20.0, detail=2.0)
+    col = nb.mix(1.0, col, nb.maprange(nl.outputs['Fac'], 0.3, 0.7, 0.985, 1.015), blend='MULTIPLY')
     nb.put(b.inputs['Base Color'], col)
 
     # ---- 绗缝线
@@ -482,8 +560,8 @@ def _ticking(name, base, rough, sheen):
     present = nb.math('GREATER_THAN', sd, 1e-7)
     # 普通缝：单线，半宽 0.45 mm；铰线：双针，两道线各离中线 3 mm，半宽 0.5 mm
     one = nb.math('MULTIPLY', present, nb.maprange(sd, 0.00015, 0.00050, 1.0, 0.0, interp='SMOOTHSTEP'))
-    dd = nb.math('ABSOLUTE', nb.math('SUBTRACT', sd, 0.003))
-    two = nb.math('MULTIPLY', present, nb.maprange(dd, 0.00012, 0.00040, 1.0, 0.0, interp='SMOOTHSTEP'))
+    dd2 = nb.math('ABSOLUTE', nb.math('SUBTRACT', sd, 0.003))
+    two = nb.math('MULTIPLY', present, nb.maprange(dd2, 0.00012, 0.00040, 1.0, 0.0, interp='SMOOTHSTEP'))
     line = nb.mix(istr, one, two, kind='FLOAT')
     # 虚线：针脚 3.5 mm 一个，占 60%。缝线有两族斜线（偏 y 轴 29°）和髋 y 935、膝 y 1334 两道横线；
     # 斜线上按 y 量（换算到沿线长度），横线上按 x 量
@@ -496,66 +574,92 @@ def _ticking(name, base, rough, sheen):
     s_diag = nb.math('DIVIDE', y, 0.874)
     s = nb.mix(near_h, s_diag, x, kind='FLOAT')
     ph = nb.math('FRACT', nb.math('DIVIDE', s, 0.0035))
-    # 每针两头圆一点（线头钻进布里）
     # 针脚占 60%，两头收成尖（线从布里钻出来又钻进去）：sin 的半个周期再开方
     dash = nb.math('POWER', nb.math('MAXIMUM', nb.math('SINE', nb.math('MULTIPLY', nb.math('MINIMUM', ph, 0.6), math.pi / 0.6)), 0.0), 0.35)
     thread = nb.math('MULTIPLY', line, dash)
     # 线色：普通缝同色线（比布深一点、带一点光泽），铰线灰褐
-    tcol = nb.mix(istr, (0.60, 0.56, 0.48), (0.19, 0.15, 0.11))
+    tcol = nb.mix(istr, (0.58, 0.54, 0.46), (0.19, 0.15, 0.11))
     # 针眼：虚线的空当里线钻进布，留一点暗
     hole = nb.math('MULTIPLY', line, nb.math('SUBTRACT', 1.0, dash))
-    col = nb.mix(nb.math('MULTIPLY', hole, 0.25), col, (0.45, 0.42, 0.36))
+    col = nb.mix(nb.math('MULTIPLY', hole, 0.25), col, (0.42, 0.39, 0.33))
     col = nb.mix(thread, col, tcol)
     nb.put(b.inputs['Base Color'], col)
 
-    # 凹凸：罗纹 + 线鼓起来一点
-    nrm = nb.bump(rib, 0.15, 0.0002)
-    # 提花织出来的起伏：花纹的线略凹
-    nrm = nb.bump(nb.math('MINIMUM', vm.outputs['Distance'], 0.16), 0.25, 0.0004, normal=nrm)
+    # 凹凸：线圈（近处）→ 花心鼓、花边凹（中距）→ 缝线鼓起来一点
+    nrm = nb.bump_at(h, 0.45, 0.00035, 0.6, 2.2)
+    mh = nb.math('SUBTRACT', blister, nb.math('MULTIPLY', ring, 0.6))
+    nrm = nb.bump_at(mh, 0.6, 0.0015, 3.0, 7.0, normal=nrm)
     th = nb.math('MULTIPLY', thread, nb.math('SINE', nb.math('MULTIPLY', ph, math.pi / 0.6)))
     nrm = nb.bump(th, 0.6, 0.0004, normal=nrm, fade=False)
     nb.put(b.inputs['Normal'], nrm)
-    nb.put(b.inputs['Roughness'], nb.mix(thread, rough, 0.55, kind='FLOAT'))
-    _set(b, metal=0.0, sheen=sheen, sheen_rough=0.35, spec=0.4)
-    b.inputs['Sheen Tint'].default_value = (1.0, 0.98, 0.94, 1.0)
+    # 粗糙度：纱缝更糙；远处线圈淡掉以后补 +0.05；花边那圈织得紧、稍光一点
+    r = nb.math('ADD', rough, nb.math('MULTIPLY', nb.math('SUBTRACT', 1.0, near), 0.05))
+    r = nb.math('SUBTRACT', nb.math('ADD', r, nb.math('MULTIPLY', gap, nb.math('MULTIPLY', near, 0.08))),
+                nb.math('MULTIPLY', ring, 0.08))
+    nb.put(b.inputs['Roughness'], nb.mix(thread, r, 0.55, kind='FLOAT'))
+    _set(b, metal=0.0, sheen=sheen, sheen_rough=0.4, spec=0.35)
+    # 花边那圈织得紧、纱面平，绒少一点
+    nb.put(b.inputs['Sheen Weight'], nb.math('MULTIPLY', sheen, nb.maprange(ring, 0.0, 1.0, 1.0, 0.6)))
+    b.inputs['Sheen Tint'].default_value = (1.0, 0.98, 0.95, 1.0)
     return m
 
 
-def _mesh_knit(name, lo, hi, period, rough, sheen, dots=0.08, bumpk=0.25):
-    """透气网布 / 深色针织：沿 z 的横罗纹，杂色，Voronoi 的暗点（网眼）"""
+def _mesh_knit(name, lo, hi, period, rough, sheen, dots=0.08, bumpk=0.25, holes=True):
+    """床垫侧面的两种布：
+    - 透气网布（3D 间隔网布）：转 45° 的菱格网眼，节距 2.6 mm，网眼里透出更暗的间隔纱，网眼之间是一道道纱筋；
+    - 深色防滑针织（holes=False）：纬编线圈（节距 period），纱缝暗。
+    两种都按 UV（米：沿周长、沿高度），远处细节淡掉、粗糙度往上补一点"""
     m, nt, b = _fresh(name)
     if nt is None:
         return m
     nb = NB(nt)
+    uv = nb.uvco()
     co = nb.co()
-    rib = nb.wave(co, period, direction='Z', profile='SIN', distortion=0.25, detail=1.0)
+    near = nb.fade_at(0.6, 2.4)
     nz = nb.noise(co, 1800.0, detail=3.0)
-    col = nb.mix(nb.maprange(nz.outputs['Fac'], 0.3, 0.7, 0.0, 1.0), lo, hi)
-    vo = nb.voronoi(co, 900.0)
-    hole = nb.maprange(vo.outputs['Distance'], 0.08, 0.20, 1.0, 0.0, interp='SMOOTHSTEP')
-    col = nb.mix(nb.math('MULTIPLY', hole, dots), col, (0.0, 0.0, 0.0))
-    col = nb.mix(1.0, col, nb.maprange(rib, 0.0, 1.0, 0.92, 1.04), blend='MULTIPLY')
+    base = nb.mix(nb.maprange(nz.outputs['Fac'], 0.3, 0.7, 0.0, 1.0), lo, hi)
+    if holes:
+        pitch = 0.0026
+        # 第二轮评审：规则的点阵近看像打孔金属 / 音箱网罩。网眼坐标用噪声扭一点、随机度 0.25，网眼的暗收到三成
+        wn = nb.noise(uv, 260.0, detail=2.0)
+        uvw = nb.vmath('ADD', uv, nb.vmath('SCALE', nb.vmath('SUBTRACT', wn.outputs['Color'], (0.5, 0.5, 0.5)), scale=0.0012))
+        rv = nb.mapping(uvw, rot=(0.0, 0.0, math.pi / 4.0), scale=(1.0 / pitch, 1.0 / pitch, 1.0 / pitch))
+        vo = nb.node('ShaderNodeTexVoronoi', feature='F1', distance='EUCLIDEAN', inputs={'Vector': rv, 'Scale': 1.0, 'Randomness': 0.25})
+        hole = nb.maprange(vo.outputs['Distance'], 0.20, 0.36, 1.0, 0.0, interp='SMOOTHSTEP')
+        hgt = nb.math('SUBTRACT', 1.0, hole)
+        avg_dark = 1.0 - 0.3 * 0.3
+        col = nb.mix(nb.math('MULTIPLY', hole, 0.30), base, nb.mix(1.0, base, 0.35, blend='MULTIPLY'))
+    else:
+        hgt, gap = _knit(nb, uv, wale=period * 1.4, course=period * 1.1)
+        avg_dark = 0.94
+        col = nb.mix(1.0, base, nb.maprange(gap, 0.0, 1.0, 1.0, 0.82), blend='MULTIPLY')
+    far = nb.math('SUBTRACT', 1.0, near)
+    col = nb.mix(far, col, nb.mix(1.0, base, avg_dark, blend='MULTIPLY'))
     nb.put(b.inputs['Base Color'], col)
-    hgt = nb.math('SUBTRACT', rib, nb.math('MULTIPLY', hole, 0.5))
-    nb.put(b.inputs['Normal'], nb.bump(hgt, bumpk, 0.0004))
-    nb.put(b.inputs['Roughness'], nb.maprange(rib, 0.0, 1.0, rough + 0.04, rough - 0.04))
-    _set(b, metal=0.0, sheen=sheen, sheen_rough=0.4, spec=0.35)
+    nb.put(b.inputs['Normal'], nb.bump_at(hgt, bumpk * 1.6, 0.0004, 0.6, 2.4))
+    nb.put(b.inputs['Roughness'], nb.math('ADD', rough, nb.math('MULTIPLY', far, 0.05)))
+    _set(b, metal=0.0, sheen=sheen, sheen_rough=0.45, spec=0.3)
     return m
 
 
 def _godet(name, base, rough, sheen):
+    """臀部褶片：和防滑针织同一种纬编，颜色灰褐、带一点光泽"""
     m, nt, b = _fresh(name)
     if nt is None:
         return m
     nb = NB(nt)
+    uv = nb.uvco()
     co = nb.co()
-    w = nb.wave(co, 1.0 / 1500.0, direction='Z', profile='SIN', distortion=0.2, detail=1.0)
+    h, gap = _knit(nb, uv, wale=0.0013, course=0.0011)
+    near = nb.fade_at(0.6, 2.4)
     nz = nb.noise(co, 1200.0, detail=3.0)
-    col = nb.mix(1.0, base, nb.math('MULTIPLY', nb.maprange(w, 0.0, 1.0, 0.92, 1.05),
-                                    nb.maprange(nz.outputs['Fac'], 0.3, 0.7, 0.94, 1.06)), blend='MULTIPLY')
+    col = nb.mix(1.0, base, nb.maprange(nz.outputs['Fac'], 0.3, 0.7, 0.95, 1.05), blend='MULTIPLY')
+    col = nb.mix(near, nb.mix(1.0, col, 0.93, blend='MULTIPLY'),
+                 nb.mix(1.0, col, nb.maprange(gap, 0.0, 1.0, 1.0, 0.8), blend='MULTIPLY'))
     nb.put(b.inputs['Base Color'], col)
-    nb.put(b.inputs['Normal'], nb.bump(w, 0.08, 0.0003))
-    _set(b, rough=rough, metal=0.0, sheen=sheen, sheen_rough=0.45, spec=0.35)
+    nb.put(b.inputs['Normal'], nb.bump_at(h, 0.4, 0.0003, 0.6, 2.4))
+    nb.put(b.inputs['Roughness'], nb.math('ADD', rough, nb.math('MULTIPLY', nb.math('SUBTRACT', 1.0, near), 0.04)))
+    _set(b, metal=0.0, sheen=sheen, sheen_rough=0.45, spec=0.35)
     return m
 
 
@@ -630,7 +734,13 @@ def _rubber(name, base, rough):
 
 
 def _sateen(name, base, rough, sheen):
-    """暖白贡缎：沿 UV 的 u 各向异性 0.35（经纱浮长的那道光），0.29 mm 的经纹太细，只给极轻的凹凸"""
+    """暖白棉贡缎（被套）：
+    - 底色线性约 0.75 的暖白，不是纯白；
+    - 贡缎的经纱浮在面上 → 沿 UV 的 u 有一点各向异性（0.3），一点 sheen（0.3）；
+    - 布很薄：一点点次表面（Burley，2 mm 以内）让折边和翻折处软一点、透一点；
+    - 细皱：「脊状」噪声（|n − 0.5| 取反）给 1–2 cm 的细褶线，比圆鼓鼓的噪声更像洗过的棉布；
+      远处（>6 m）淡掉；再加一层几毫米的软起伏；
+    - 0.3 mm 的织纹太细，只在很近（<0.8 m）给一点点"""
     m, nt, b = _fresh(name)
     if nt is None:
         return m
@@ -639,18 +749,39 @@ def _sateen(name, base, rough, sheen):
     tg = nb.node('ShaderNodeTangent', direction_type='UV_MAP', uv_map='UVMap')
     nb.put(b.inputs['Tangent'], tg.outputs['Tangent'])
     w = nb.wave(uv, 1.0 / 3500.0, direction='Y', profile='SIN', distortion=0.5, detail=1.0)
-    nrm = nb.bump(w, 0.03, 0.00005)
-    # 洗涤以后布面的细小起伏（几毫米的软皱）
-    nz = nb.noise(uv, 220.0, detail=3.0)
-    nrm = nb.bump(nz.outputs['Fac'], 0.05, 0.0004, normal=nrm)
-    cr = nb.noise(nb.mapping(uv, scale=(1.0, 0.45, 1.0)), 45.0, detail=4.0, rough=0.55, distortion=0.8)
-    nrm = nb.bump(cr.outputs['Fac'], 0.28, 0.002, normal=nrm, fade=False)
+    nrm = nb.bump_at(w, 0.04, 0.00004, 0.3, 0.8)
+    # 几毫米的软起伏
+    nz = nb.noise(uv, 200.0, detail=3.0)
+    nrm = nb.bump_at(nz.outputs['Fac'], 0.06, 0.0004, 1.0, 3.5, normal=nrm)
+    # 细褶线：两层脊状噪声，一层顺 u 拉长、一层随意
+    def ridge(vec, sc, dist):
+        n = nb.noise(vec, sc, detail=3.0, rough=0.5, distortion=0.4)
+        r = nb.math('SUBTRACT', 1.0, nb.math('MULTIPLY', nb.math('ABSOLUTE', nb.math('SUBTRACT', n.outputs['Fac'], 0.5)), 2.0))
+        return nb.math('POWER', nb.math('MAXIMUM', r, 0.0), 2.0)
+    cr1 = ridge(nb.mapping(uv, scale=(1.0, 0.3, 1.0)), 32.0, 0.0)
+    cr2 = ridge(uv, 20.0, 0.0)
+    crease = nb.math('MAXIMUM', cr1, nb.math('MULTIPLY', cr2, 0.5))
+    # 有的地方平、有的地方皱（20 cm 量级的疏密）
+    dens = nb.maprange(nb.noise(uv, 5.0, detail=2.0).outputs['Fac'], 0.35, 0.65, 0.25, 1.0, interp='SMOOTHSTEP')
+    crease = nb.math('MULTIPLY', crease, dens)
+    nrm = nb.bump_at(crease, 0.45, 0.0025, 2.5, 6.0, normal=nrm)
     nb.put(b.inputs['Normal'], nrm)
-    nb.put(b.inputs['Roughness'], nb.maprange(cr.outputs['Fac'], 0.3, 0.7, rough - 0.04, rough + 0.04))
+    nb.put(b.inputs['Roughness'], nb.maprange(nz.outputs['Fac'], 0.3, 0.7, rough - 0.03, rough + 0.03))
     nl = nb.noise(nb.co(), 30.0, detail=2.0)
-    nb.put(b.inputs['Base Color'], nb.mix(1.0, base, nb.maprange(nl.outputs['Fac'], 0.3, 0.7, 0.985, 1.015), blend='MULTIPLY'))
-    _set(b, metal=0.0, sheen=sheen, sheen_rough=0.3, spec=0.5, aniso=0.15)
-    b.inputs['Anisotropic Rotation'].default_value = 0.0
+    col = nb.mix(1.0, base, nb.maprange(nl.outputs['Fac'], 0.3, 0.7, 0.985, 1.015), blend='MULTIPLY')
+    # 褶线的谷里暗一点点（微小的自遮挡）
+    col = nb.mix(1.0, col, nb.maprange(crease, 0.0, 1.0, 1.0, 0.95), blend='MULTIPLY')
+    nb.put(b.inputs['Base Color'], col)
+    # 第二轮评审：贡缎的丝光要拉长（aniso 0.3 → 0.6），高光顺经纱（UV 的 v，切线是 u，所以转 90°）；sheen 少一点，不把高光糊掉
+    _set(b, metal=0.0, sheen=sheen, sheen_rough=0.35, spec=0.5, aniso=0.6, sss=0.08)
+    b.inputs['Anisotropic Rotation'].default_value = 0.25
+    b.inputs['Sheen Tint'].default_value = (1.0, 0.99, 0.96, 1.0)
+    try:
+        b.subsurface_method = 'BURLEY'
+    except Exception:
+        pass
+    b.inputs['Subsurface Radius'].default_value = (1.0, 0.85, 0.65)
+    b.inputs['Subsurface Scale'].default_value = 0.002
     return m
 
 
@@ -682,34 +813,45 @@ def _linen(name, base, rough, sheen):
 
 
 def _waffle(name, base, rough, sheen):
-    """陶土华夫格羊毛：u、v 两个 9 mm 周期取大 → 格子的棱，格心凹下去 3 mm；
-    棱是软的毛纱（坐标先用噪声扭一点，格子不像模压出来的），格底有一层细的平纹，毛纱细噪声"""
+    """陶土华夫格羊毛：
+    - 格子：u、v 两个 9 mm 周期，用正弦（不是三角波）取大 → 棱是圆的软毛纱，格心是一个浅凹（不是模压出来的硬棱）；
+      坐标先用噪声扭一点，格子不完全对齐；
+    - 格心更暗（凹进去，光照不进）、棱顶亮一点；
+    - 纱是混色的（几种深浅的陶土色纤维），纱上有纬编线圈（1.5 mm）和毛羽；
+    - 羊毛的绒：sheen 0.8、sheen 粗糙度 0.6（不是亮的高光，是掠射角一层柔的光晕），粗糙度 1；
+    - 线圈和毛羽远处淡掉，格子 6 m 以外淡掉"""
     m, nt, b = _fresh(name)
     if nt is None:
         return m
     nb = NB(nt)
     uv = nb.uvco()
     wn = nb.noise(uv, 120.0, detail=2.0)
-    uvw = nb.vmath('ADD', uv, nb.vmath('SCALE', nb.vmath('SUBTRACT', wn.outputs['Color'], (0.5, 0.5, 0.5)), scale=0.0012))
-    wu = nb.wave(uvw, 0.009, direction='X', profile='TRI', distortion=0.0, detail=0.0)
-    wv = nb.wave(uvw, 0.009, direction='Y', profile='TRI', distortion=0.0, detail=0.0)
+    uvw = nb.vmath('ADD', uv, nb.vmath('SCALE', nb.vmath('SUBTRACT', wn.outputs['Color'], (0.5, 0.5, 0.5)), scale=0.002))
+    wu = nb.wave(uvw, 0.009, direction='X', profile='SIN', distortion=0.0, detail=0.0)
+    wv = nb.wave(uvw, 0.009, direction='Y', profile='SIN', distortion=0.0, detail=0.0)
     rid = nb.math('MAXIMUM', wu, wv)
-    # 棱宽约 1/3 格，格心是一个浅的软凹
-    depth = nb.maprange(rid, 0.38, 0.95, 0.0, 1.0, interp='SMOOTHSTEP')
-    col = nb.ramp(depth, [(0.0, (0.29, 0.103, 0.055)), (0.7, base), (1.0, (0.39, 0.15, 0.082))])
+    depth = nb.maprange(rid, 0.3, 1.0, 0.0, 1.0, interp='SMOOTHSTEP')   # 0 格心 … 1 棱顶
+    # 混色的纱：细噪声在三档陶土色之间
+    het = nb.noise(nb.mapping(uv, scale=(1.0, 0.3, 1.0)), 1400.0, detail=2.0)
+    yarn = nb.ramp(het.outputs['Fac'], [(0.3, (0.30, 0.11, 0.06)), (0.5, base), (0.72, (0.44, 0.19, 0.11))])
+    # 第二轮评审：9 mm 的格子在 2–3 m 外缩成平行条纹（像木纹）。格子的明暗按距离淡掉（1.2–2.6 m），远处只留混色和 sheen
+    gf = nb.fade_at(1.2, 2.6)
+    depth_c = nb.mix(gf, 0.62, depth, kind='FLOAT')
+    col = nb.mix(1.0, yarn, nb.maprange(depth_c, 0.0, 1.0, 0.72, 1.06), blend='MULTIPLY')
     nl = nb.noise(uv, 18.0, detail=2.0)
     col = nb.mix(1.0, col, nb.maprange(nl.outputs['Fac'], 0.3, 0.7, 0.96, 1.04), blend='MULTIPLY')
+    kh, kg = _knit(nb, uvw, wale=0.0016, course=0.0013)
+    near = nb.fade_at(0.6, 2.6)
+    col = nb.mix(nb.math('MULTIPLY', near, nb.math('MULTIPLY', kg, 0.18)), col, (0.18, 0.06, 0.03))
     nb.put(b.inputs['Base Color'], col)
-    nrm = nb.bump(depth, 0.6, 0.0022)
-    fu = nb.wave(uvw, 0.0012, direction='X', profile='SIN', distortion=0.4, detail=1.0)
-    fv = nb.wave(uvw, 0.0012, direction='Y', profile='SIN', distortion=0.4, detail=1.0)
-    nrm = nb.bump(nb.math('MULTIPLY', fu, fv), 0.15, 0.0003, normal=nrm)
+    nrm = nb.bump_at(depth, 0.6, 0.0016, 1.2, 2.8)
+    nrm = nb.bump_at(kh, 0.35, 0.0004, 0.6, 2.6, normal=nrm)
     nz = nb.noise(uv, 3000.0, detail=6.0, rough=0.6)
-    nrm = nb.bump(nz.outputs['Fac'], 0.2, 0.0006, normal=nrm)
+    nrm = nb.bump_at(nz.outputs['Fac'], 0.2, 0.0006, 0.6, 2.6, normal=nrm)
     nb.put(b.inputs['Normal'], nrm)
-    nb.put(b.inputs['Roughness'], rough)
-    _set(b, metal=0.0, sheen=sheen, sheen_rough=0.55, spec=0.3)
-    b.inputs['Sheen Tint'].default_value = (1.0, 0.62, 0.45, 1.0)
+    nb.put(b.inputs['Roughness'], 1.0)
+    _set(b, metal=0.0, sheen=0.8, sheen_rough=0.6, spec=0.25)
+    b.inputs['Sheen Tint'].default_value = (1.0, 0.72, 0.58, 1.0)
     return m
 
 
@@ -819,8 +961,10 @@ def envelope_lib():
     nm, c, r, _, s = a('airmesh')
     out['airmesh'] = _mesh_knit(nm, (0.30, 0.26, 0.21), (0.40, 0.36, 0.30), 1.0 / 500.0, r, s, dots=0.08, bumpk=0.25)
     nm, c, r, _, s = a('base_knit')
-    out['base_knit'] = _mesh_knit(nm, (0.19, 0.16, 0.13), (0.25, 0.21, 0.17), 1.0 / 700.0, r, s, dots=0.10, bumpk=0.2)
+    out['base_knit'] = _mesh_knit(nm, (0.19, 0.16, 0.13), (0.25, 0.21, 0.17), 1.0 / 900.0, r, s, dots=0.10, bumpk=0.2, holes=False)
     nm, c, r, _, s = a('godet'); out['godet'] = _godet(nm, c, r, s)
+    nm, c, r, _, s = a('piping_ivory'); out['piping_ivory'] = _twill(nm, c, r, s)
+    nm, c, r, _, s = a('gaiter_knit'); out['gaiter_knit'] = _felt(nm, c, r, s)
     nm, c, r, _, s = a('charcoal'); out['charcoal'] = _charcoal(nm, c, r)
     nm, c, r, _, s = a('board_edge'); out['board_edge'] = _board_edge(nm, c, r)
     nm, c, r, _, s = a('felt'); out['felt'] = _felt(nm, c, r, s)
