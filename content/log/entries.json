@@ -16,6 +16,52 @@
     ]
   },
   {
+    "id": "log-2026-12-18-1358526027358772",
+    "date": "2026-12-18",
+    "lead": {
+      "en": "Put the chain links on rollers, so the chain no longer jams in the bend.",
+      "zh": "链节改走滚轮，解决链子过弯会卡住的问题。"
+    },
+    "body": {
+      "en": "- Looking at the drawings, the author worried that the chain turns flat too sharply and would jam. Pushing the whole chain through in a simulation confirmed it: at a friction coefficient of 0.1 the first two links lock as soon as they enter the bend.\n- The main cause is where the force acts. The gear pushes on the inner face of a link, while links pass force to each other through pins at the outer edge, 62 mm away, so a link wedges like a drawer pushed off-centre. Doubling the bend radius still jams at 0.15.\n- Each link now carries a small steel wheel on either side, running in grooves along the rail; the bend keeps its shape. It moves at every friction value tested, up to 0.4, with at most 72 N. It still runs when dust doubles the rolling resistance, but jams at about three times, so the wheels have to be replaceable.\n- In the first version the groove widened too early near its outer end, and an independent check found the chain would wedge there. The groove is now one height throughout. All figures are simulated; no sample has been made.",
+      "zh": "- 作者看图后担心链子转平的那个弯太急，会卡住。用程序把整条链子推了一遍，确实会卡：摩擦系数到 0.1，最前面两节刚进弯就别死了。\n- 主要原因是推的位置偏了。齿轮推在链节靠里的一面，链节之间却靠外沿的销子传力，两边隔 62 mm，像推抽屉推歪了一样别住。把弯的半径放大一倍，摩擦系数到 0.15 还是卡。\n- 改为每节链节左右各装一只小钢轮，走在导轨两侧的槽里，弯道的形状不变。摩擦系数算到 0.4 都推得动，最多要 72 牛的力。滚轮落灰、阻力翻倍也还能走，到三倍左右会卡，所以滚轮要能拆下来换。\n- 第一版的槽在外端放宽得太早，独立复核时查出那里会别住，改成全程一样高。这些数都是程序算的，没有做过样件。"
+    },
+    "tags": [
+      { "label": { "en": "Space", "zh": "空间" }, "variant": "outline" },
+      { "label": { "en": "Mechanical", "zh": "机械" }, "variant": "neutral" }
+    ],
+    "blocks": [
+      {
+        "kind": "image",
+        "src": "/log/2026-12-18-rail-rollers.webp",
+        "alt": {
+          "en": "Left: the moment a sliding link locks, as simulated. Centre and right: the version with rollers.",
+          "zh": "左边是滑着走时算出来别住的那一刻，中间和右边是滚轮的做法。"
+        },
+        "caption": {
+          "en": "Left: the moment a sliding link locks, as simulated. Centre and right: the version with rollers.",
+          "zh": "左边是滑着走时算出来别住的那一刻，中间和右边是滚轮的做法。"
+        },
+        "width": 1800,
+        "height": 910
+      },
+      {
+        "kind": "image",
+        "src": "/log/2026-12-18-rail-bend.webp",
+        "alt": {
+          "en": "The chain turning from vertical to flat, its wheels in the grooves along the rail.",
+          "zh": "链子从竖着转到平，滚轮一直走在导轨两侧的槽里。"
+        },
+        "caption": {
+          "en": "The chain turning from vertical to flat, its wheels in the grooves along the rail.",
+          "zh": "链子从竖着转到平，滚轮一直走在导轨两侧的槽里。"
+        },
+        "width": 1800,
+        "height": 1212
+      }
+    ]
+  },
+  {
     "id": "log-2026-12-17-4367739858042324",
     "date": "2026-12-17",
     "lead": {
